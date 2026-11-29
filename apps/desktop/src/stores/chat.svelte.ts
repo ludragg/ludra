@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
 import type { CodePurpose } from "@/protocol/ludra/v1/client_pb";
 import {
@@ -187,6 +187,141 @@ class ChatStore {
       }
     }
 
+    if (!token && import.meta.env.DEV && !isTauri()) {
+      const me: User = {
+        $typeName: "ludra.v1.User",
+        id: "local-preview",
+        username: "felikovizk",
+        avatar: "",
+        presence: Presence.ONLINE,
+      };
+      const dexty: User = {
+        $typeName: "ludra.v1.User",
+        id: "peer-1",
+        username: "dexty",
+        avatar: "",
+        presence: Presence.ONLINE,
+      };
+      const felipe: User = {
+        $typeName: "ludra.v1.User",
+        id: "peer-2",
+        username: "felipe_dev",
+        avatar: "",
+        presence: Presence.ONLINE,
+      };
+      const gabriel: User = {
+        $typeName: "ludra.v1.User",
+        id: "peer-3",
+        username: "gpaschoal01",
+        avatar: "",
+        presence: Presence.ONLINE,
+      };
+      const ghost: User = {
+        $typeName: "ludra.v1.User",
+        id: "peer-4",
+        username: "ghost_gamer",
+        avatar: "",
+        presence: Presence.INVISIBLE,
+      };
+
+      this.user = me;
+      this.names = {
+        [me.id]: me.username,
+        [dexty.id]: dexty.username,
+        [felipe.id]: felipe.username,
+        [gabriel.id]: gabriel.username,
+        [ghost.id]: ghost.username,
+      };
+      this.friends = [
+        { $typeName: "ludra.v1.Friend", user: dexty, state: FriendState.ACCEPTED },
+        { $typeName: "ludra.v1.Friend", user: felipe, state: FriendState.ACCEPTED },
+        { $typeName: "ludra.v1.Friend", user: gabriel, state: FriendState.ACCEPTED },
+        { $typeName: "ludra.v1.Friend", user: ghost, state: FriendState.ACCEPTED },
+      ];
+
+      const now = Math.floor(Date.now() / 1000);
+      const mkMsg = (
+        id: string,
+        conversationId: string,
+        sender: User,
+        content: string,
+        offsetSec: number,
+      ): Message => ({
+        $typeName: "ludra.v1.Message",
+        id,
+        conversationId,
+        senderId: sender.id,
+        senderName: sender.username,
+        content,
+        sentAt: { $typeName: "google.protobuf.Timestamp", seconds: BigInt(now - offsetSec), nanos: 0 },
+        kind: MessageKind.TEXT,
+        callOutcome: 0,
+        callDuration: 0,
+        event: 0,
+        targetId: "",
+        targetName: "",
+        files: [],
+      });
+
+      const msg1 = mkMsg("msg-1", "preview-group-1", dexty, "Bora fechar squad no Valorant?", 180);
+      const msg2 = mkMsg("msg-2", "preview-group-1", felipe, "Tô terminando de estudar aqui, já entro!", 90);
+      const msg3 = mkMsg("msg-3", "preview-group-1", gabriel, "Fechou, só terminar essa ranqueada!", 20);
+      const msgWork = mkMsg("msg-work-1", "preview-group-2", me, "Beleza, vou enviar os arquivos agora.", 600);
+      const msgStudy = mkMsg("msg-study-1", "preview-group-3", felipe, "Amanhã às 14h fechou?", 86400);
+
+      const group1: Conversation = {
+        $typeName: "ludra.v1.Conversation",
+        id: "preview-group-1",
+        kind: ConversationKind.GROUP,
+        name: "Galera do Game",
+        avatar: "",
+        ownerId: me.id,
+        members: [me, dexty, felipe, gabriel, ghost],
+        lastMessage: msg1,
+      };
+      const group2: Conversation = {
+        $typeName: "ludra.v1.Conversation",
+        id: "preview-group-2",
+        kind: ConversationKind.GROUP,
+        name: "Trabalho - Projeto",
+        avatar: "",
+        ownerId: me.id,
+        members: [me, felipe],
+        lastMessage: msgWork,
+      };
+      const group3: Conversation = {
+        $typeName: "ludra.v1.Conversation",
+        id: "preview-group-3",
+        kind: ConversationKind.GROUP,
+        name: "Estudos",
+        avatar: "",
+        ownerId: felipe.id,
+        members: [me, felipe, gabriel],
+        lastMessage: msgStudy,
+      };
+      const dm1: Conversation = {
+        $typeName: "ludra.v1.Conversation",
+        id: "preview-dm-1",
+        kind: ConversationKind.DIRECT,
+        name: "",
+        avatar: "",
+        ownerId: "",
+        peer: dexty,
+        members: [me, dexty],
+        lastMessage: msg1,
+      };
+
+      this.conversations = [group1, group2, group3, dm1];
+      this.threads = {
+        [group1.id]: { messages: [msg1, msg2, msg3], hasMore: false, loading: false },
+        [group2.id]: { messages: [msgWork], hasMore: false, loading: false },
+        [group3.id]: { messages: [msgStudy], hasMore: false, loading: false },
+        [dm1.id]: { messages: [msg1], hasMore: false, loading: false },
+      };
+      this.sidebarTab = "group";
+      this.activeId = group1.id;
+    }
+
     this.restoring = false;
   }
 
@@ -363,7 +498,28 @@ class ChatStore {
   }
 
   async createGroup(name: string, memberIds: string[]) {
-    const conversation = await this.#client!.createGroup(name, memberIds);
+    if (!this.#client) {
+      const id = `local-group-${Date.now()}`;
+      const members = [
+        ...(this.user ? [this.user] : []),
+        ...this.friends.map(({ user }) => user).filter((u): u is User => Boolean(u && memberIds.includes(u.id))),
+      ];
+      const conversation: Conversation = {
+        $typeName: "ludra.v1.Conversation",
+        id,
+        kind: ConversationKind.GROUP,
+        name,
+        avatar: "",
+        ownerId: this.user?.id ?? "",
+        members,
+      };
+      this.conversations = [conversation, ...this.conversations];
+      this.threads[id] = { messages: [], hasMore: false, loading: false };
+      this.sidebarTab = "group";
+      await this.select(id);
+      return;
+    }
+    const conversation = await this.#client.createGroup(name, memberIds);
     this.#upsert(conversation);
     this.sidebarTab = "group";
     await this.select(conversation.id);
@@ -476,8 +632,12 @@ class ChatStore {
   }
 
   async setPresence(presence: Presence) {
-    await this.#client!.setPresence(presence);
-    this.#presence(this.user!.id, presence);
+    if (this.#client) {
+      await this.#client.setPresence(presence);
+    }
+    if (this.user) {
+      this.#presence(this.user.id, presence);
+    }
   }
 
   async changePassword(currentPassword: string, newPassword: string) {
@@ -551,7 +711,33 @@ class ChatStore {
   }
 
   async send(content: string) {
-    const message = await this.#client!.sendMessage(this.activeId!, content, this.replyTarget?.id);
+    if (!this.#client) {
+      if (!this.activeId || !this.user) return;
+      const message: Message = {
+        $typeName: "ludra.v1.Message",
+        id: `local-msg-${Date.now()}`,
+        conversationId: this.activeId,
+        senderId: this.user.id,
+        senderName: this.user.username,
+        content,
+        sentAt: {
+          $typeName: "google.protobuf.Timestamp",
+          seconds: BigInt(Math.floor(Date.now() / 1000)),
+          nanos: 0,
+        },
+        kind: MessageKind.TEXT,
+        callOutcome: 0,
+        callDuration: 0,
+        event: 0,
+        targetId: "",
+        targetName: "",
+        files: [],
+      };
+      this.replyingTo = null;
+      this.#receive(message);
+      return;
+    }
+    const message = await this.#client.sendMessage(this.activeId!, content, this.replyTarget?.id);
     this.replyingTo = null;
     this.#receive(message);
   }
@@ -761,6 +947,9 @@ class ChatStore {
 
   async #load(conversationId: string, beforeId = "") {
     this.threads[conversationId] ??= { messages: [], hasMore: false, loading: false };
+    if (!this.#client) {
+      return;
+    }
     const thread = this.threads[conversationId];
     thread.loading = true;
 

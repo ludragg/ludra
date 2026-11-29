@@ -171,7 +171,24 @@ class GroupCallStore {
   }
 
   async join(conversationId: string, selfId: string, camera = false) {
-    if (!this.#client || this.joining || this.current?.conversationId === conversationId) {
+    if (this.joining || this.current?.conversationId === conversationId) {
+      return;
+    }
+    if (!this.#client) {
+      if (!import.meta.env.DEV) {
+        return;
+      }
+      if (this.current) {
+        await this.leave();
+      }
+      this.#dismiss();
+      this.current = {
+        id: `local-group-call-${Date.now()}`,
+        conversationId,
+        selfId,
+        participantIds: [selfId],
+        startedAt: Date.now(),
+      };
       return;
     }
     if (this.current) {
@@ -239,6 +256,13 @@ class GroupCallStore {
     const current = this.current;
     this.#finish();
     if (current) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("ludra:group-call-left", {
+            detail: { groupId: current.conversationId, userId: current.selfId },
+          }),
+        );
+      }
       await this.#client?.leaveGroupCall(current.id).catch(() => undefined);
     }
   }

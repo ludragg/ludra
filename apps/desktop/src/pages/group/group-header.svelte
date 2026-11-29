@@ -4,13 +4,29 @@
   import { maxGroupMembers } from "@/helpers/group-summary";
   import { t } from "@/i18n";
   import type { Conversation } from "@/protocol/ludra/v1/models_pb";
+  import { groupCallService } from "@/services/ludra-music";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { ludraMusicStore } from "@/stores/ludra-music.svelte";
 
   let { group, onadd }: { group: Conversation; onadd: () => void } = $props();
 
+  let botTick = $state(0);
+
+  $effect(() => {
+    return groupCallService.subscribe(() => {
+      botTick += 1;
+    });
+  });
+
   const busy = $derived(groupCall.joining);
   const full = $derived(group.members.length >= maxGroupMembers);
+  const musicCornerOpen = $derived(ludraMusicStore.isGroupMusicCornerOpen(group.id));
+  const isPlaying = $derived.by(() => {
+    void botTick;
+    const bot = groupCallService.getBotInGroup(group.id);
+    return Boolean(bot && bot.playing && !bot.paused);
+  });
 
   function join(camera: boolean) {
     if (chat.user) {
@@ -48,6 +64,30 @@
       <CallIcon name="camera" />
     </button>
   {/if}
+  <button
+    type="button"
+    class="group-header__action"
+    class:group-header__action--music-on={musicCornerOpen || isPlaying}
+    data-testid="group-music-bot-btn"
+    aria-label="Ludra Música"
+    aria-pressed={musicCornerOpen}
+    data-tooltip={musicCornerOpen ? "Fechar Ludra Música" : "Ludra Música · Colar link"}
+    onclick={() => ludraMusicStore.toggleGroupMusicCorner(group.id)}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  </button>
   {#if !full}
     <button
       class="group-header__action"
@@ -127,5 +167,10 @@
   .group-header__action:hover {
     background: var(--active-color);
     color: var(--muted-color);
+  }
+
+  .group-header__action--music-on {
+    color: var(--brand-color);
+    background: rgba(199, 125, 255, 0.16);
   }
 </style>

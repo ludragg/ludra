@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Logo } from "@/components";
   import { t, type Key } from "@/i18n";
   import { FriendState, Presence, type Friend } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
@@ -43,6 +44,15 @@
   }
 </script>
 
+{#snippet emptyState(message: string)}
+  <div class="friends__empty" data-testid="friends-empty">
+    <div class="friends__empty-logo" aria-hidden="true">
+      <Logo size="large" />
+    </div>
+    <p class="friends__empty-text">{message}</p>
+  </div>
+{/snippet}
+
 {#snippet friendList(title: string, list: Friend[], empty: string)}
   {#if list.length > 0}
     <div class="friends__group">
@@ -73,7 +83,7 @@
       </ul>
     </div>
   {:else}
-    <p class="friends__empty">{empty}</p>
+    {@render emptyState(empty)}
   {/if}
 {/snippet}
 
@@ -130,7 +140,7 @@
     {@render friendList(t("friends.allFriends"), accepted, t("friends.none"))}
   {:else if tab === "pending"}
     {#if incoming.length === 0 && outgoing.length === 0}
-      <p class="friends__empty">{t("friends.noPending")}</p>
+      {@render emptyState(t("friends.noPending"))}
     {/if}
     {#if incoming.length > 0}
       <div class="friends__group">
@@ -194,7 +204,7 @@
         </ul>
       </div>
     {:else}
-      <p class="friends__empty">{t("friends.noBlocked")}</p>
+      {@render emptyState(t("friends.noBlocked"))}
     {/if}
   {:else}
     <FriendsAdd />
@@ -328,8 +338,34 @@
   }
 
   .friends__empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px 16px 56px;
+    text-align: center;
+    user-select: none;
+  }
+
+  .friends__empty-logo {
+    display: grid;
+    place-items: center;
+    opacity: 0.65;
+  }
+
+  .friends__empty-logo :global(.logo--large) {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+  }
+
+  .friends__empty-text {
     margin: 0;
-    padding: 0 8px;
+    max-width: 340px;
     color: var(--subtle-color);
+    font-size: var(--body-font-size);
+    line-height: 1.5;
   }
 </style>

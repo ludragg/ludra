@@ -1,0 +1,72 @@
+:root {
+  --d-bg: #0d0d0d;
+  --d-surface-1: #131317;
+  --d-surface-2: #19191f;
+  --d-surface-3: #21212a;
+  --d-text: #f0f1f7;
+  --d-text-muted: #8e919b;
+  --d-brand: #c77dff;
+  --d-brand-hover: #dc8cff;
+  --d-on-brand: #0d0d0d;
+  --d-accent: #8b5cf6;
+  --d-accent-hover: #7c3aed;
+  --d-live: #22c55e;
+  --d-danger: #ef4444;
+  --d-warning: #f59e0b;
+  --d-border: rgba(255, 255, 255, 0.08);
+  --d-border-strong: rgba(255, 255, 255, 0.16);
+  --d-backdrop: rgba(0, 0, 0, 0.65);
+
+  --d-pulse-grad: linear-gradient(90deg, #c77dff, #dc8cff);
+
+  --d-radius-sm: 4px;
+  --d-radius-card: 10px;
+
+  --d-font-display: "Space Grotesk", system-ui, sans-serif;
+  --d-font-body: "Noto Sans", system-ui, sans-serif;
+  --d-font-mono: "Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --d-fs-11: 11px;
+  --d-fs-13: 13px;
+  --d-fs-15: 15px;
+  --d-fs-20: 20px;
+  --d-fs-32: 32px;
+  --d-fs-56: 56px;
+
+  --d-sp-1: 8px;
+  --d-sp-2: 16px;
+  --d-sp-3: 24px;
+  --d-sp-4: 32px;
+  --d-sp-5: 40px;
+  --d-sp-6: 48px;
+}
+
+::selection {
+  background: rgba(199, 125, 255, 0.35);
+  color: #f0f1f7;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--d-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(199, 125, 255, 0.55);
+}
+
+.dc-root :focus-visible,
+.pv :focus-visible,
+.ccm :focus-visible {
+  outline: 2px solid var(--d-brand);
+  outline-offset: 2px;
+}

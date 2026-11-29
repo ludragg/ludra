@@ -12,13 +12,13 @@ const ws = `${socket.protocol}//${socket.host}`;
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
-  `connect-src 'self' ipc: http://ipc.localhost ${ws}`,
+  "script-src 'self' 'wasm-unsafe-eval' https://www.youtube.com https://s.ytimg.com https://open.spotify.com",
+  `connect-src 'self' ipc: http://ipc.localhost ${ws} https://www.youtube.com https://open.spotify.com https://soundcloud.com`,
   "style-src 'self'",
   "font-src 'self'",
-  `img-src 'self' data: blob: http://asset.localhost ${web}`,
+  `img-src 'self' data: blob: http://asset.localhost ${web} https://i.ytimg.com https://i.scdn.co https://mosaic.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://e-cdns-images.dzcdn.net https://cdn-images.dzcdn.net https://i1.sndcdn.com https://thumbnailer.mixcloud.com https://f4.bcbits.com`,
   "media-src 'self' blob: http://asset.localhost",
-  "frame-src https://www.youtube-nocookie.com",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com https://embed.music.apple.com https://w.soundcloud.com https://widget.deezer.com https://www.mixcloud.com https://bandcamp.com",
 ].join("; ");
 
 writeFileSync(

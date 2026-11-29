@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.6.0",
+    "notes": {
+      "pt": {
+        "features": [
+          "Detecção automática de jogos em andamento com extração do ícone do executável/Steam, monograma colorido e controle de compartilhamento direto no cartão da barra lateral.",
+          "Ludra Música nas chamadas em grupo com suporte a links do YouTube, mini display com disco de vinil girando, fila compartilhada e controles de repetir (faixa/fila) e embaralhar.",
+          "Botão \"Sair da conta\" adicionado em Configurações › Conta."
+        ],
+        "fixes": [
+          "Os botões de repetir e embaralhar no Ludra Música agora reiniciam a faixa corretamente, exibem o selo \"1\" no modo repetir faixa e restauram a ordem original ao desativar o aleatório.",
+          "A tela vazia da aba Amigos agora exibe a logo centralizada do Ludra junto com a mensagem de cada filtro.",
+          "Ajustes visuais na barra lateral: cantos quadrados e fundo neutro no cartão do usuário, e remoção do botão de música duplicado na barra de chamada em grupo."
+        ]
+      },
+      "en": {
+        "features": [
+          "Automatic running game detection with executable/Steam icon extraction, colored monogram fallback and sharing controls right on the sidebar user card.",
+          "Ludra Music in group calls with YouTube link support, spinning vinyl mini display, shared queue and working repeat (track/queue) and shuffle controls.",
+          "Added a \"Sign out\" button under Settings › Account."
+        ],
+        "fixes": [
+          "Repeat and shuffle buttons in Ludra Music now restart tracks reliably, show a \"1\" badge for repeat track and restore the original queue order when turning shuffle off.",
+          "The empty state in the Friends tabs now shows the centered Ludra logo above each tab message.",
+          "Sidebar visual polish: squared corners and neutral dark styling on the user card, and removed the duplicate music button from the group call bar."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.5.2",
     "notes": {
       "pt": {

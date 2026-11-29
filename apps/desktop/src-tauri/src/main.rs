@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod activity;
 mod dev;
 #[cfg(windows)]
 mod dialog;
@@ -101,6 +102,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             launched_by_autostart,
+            activity::detect_running_processes,
             dev::dev_profile,
             files::pick_files,
             files::share_file,

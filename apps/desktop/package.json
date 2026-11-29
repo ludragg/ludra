@@ -1,14 +1,17 @@
 {
   "name": "ludra-desktop",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run check:banned-deps && vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check:banned-deps": "node scripts/check-banned-deps.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "lint:design": "node scripts/check-design-system.mjs",
+    "test:music": "node tests/ludra-music.test.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

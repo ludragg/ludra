@@ -40,6 +40,7 @@
   let disablePassword = $state("");
   let twoFactorError = $state("");
   let changingTwoFactor = $state(false);
+  let loggingOut = $state(false);
 
   async function pick(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -236,6 +237,16 @@
     confirmingDisable = false;
     disablePassword = "";
     twoFactorError = "";
+  }
+
+  async function logout() {
+    if (loggingOut) return;
+    loggingOut = true;
+    try {
+      await chat.logout();
+    } finally {
+      loggingOut = false;
+    }
   }
 </script>
 
@@ -461,6 +472,37 @@
         </div>
       </div>
     </SettingsGroup>
+
+    <SettingsGroup title={t("settings.session")}>
+      <div class="settings-account__section settings-account__section--tight">
+        <span class="settings-account__message">{t("settings.logoutHint")}</span>
+        <div class="settings-account__row">
+          <Button
+            size="small"
+            theme="danger"
+            data-testid="settings-account-logout-btn"
+            disabled={loggingOut}
+            onclick={logout}
+          >
+            <svg
+              class="settings-account__btn-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="M16 17l5-5-5-5" />
+              <path d="M21 12H9" />
+            </svg>
+            {t("settings.logout")}
+          </Button>
+        </div>
+      </div>
+    </SettingsGroup>
   </div>
 {/if}
 
@@ -620,6 +662,13 @@
 
   .settings-account__row {
     gap: 12px;
+  }
+
+  .settings-account__btn-icon {
+    width: 15px;
+    height: 15px;
+    margin-right: 2px;
+    flex: none;
   }
 
   .settings-account__confirm {

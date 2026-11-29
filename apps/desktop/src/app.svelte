@@ -1,6 +1,10 @@
 <script lang="ts">
   import { TitleBar } from "@/components";
   import ImageMenu from "@/components/image-menu/image-menu.svelte";
+  import AudioDiagnostics from "@/components/ludra-music/audio-diagnostics.svelte";
+  import MusicConsentModal from "@/components/ludra-music/music-consent-modal.svelte";
+  import MusicHost from "@/components/ludra-music/music-host.svelte";
+  import MusicSoundTest from "@/components/ludra-music/music-sound-test.svelte";
   import Tooltip from "@/components/tooltip/tooltip.svelte";
   import ForgotPassword from "@/pages/auth/forgot-password.svelte";
   import Login from "@/pages/auth/login.svelte";
@@ -13,9 +17,12 @@
   import Reconnecting from "@/pages/reconnecting/reconnecting.svelte";
   import UpdateGate from "@/pages/updates/update-gate.svelte";
   import WhatsNew from "@/pages/updates/whats-new.svelte";
+  import { ConversationKind } from "@/protocol/ludra/v1/models_pb";
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { ludraMusicStore } from "@/stores/ludra-music.svelte";
+  import { desktopAppProvider } from "@/services/activity-providers";
   import { updates } from "@/stores/updates.svelte";
 
   let screen = $state<Screen>({ name: "login" });
@@ -36,9 +43,23 @@
     }
   });
 
+  const currentUserId = $derived(chat.user?.id ?? null);
+
   $effect(() => {
-    if (chat.user) {
+    if (currentUserId) {
       screen = { name: "login" };
+      desktopAppProvider.startForUser(currentUserId);
+      return () => desktopAppProvider.stop();
+    }
+    desktopAppProvider.stop();
+  });
+
+  $effect(() => {
+    const uid = chat.user?.id ?? "local-preview";
+    for (const conv of chat.conversations) {
+      if (conv.kind === ConversationKind.GROUP && !ludraMusicStore.getGroupInstall(conv.id)) {
+        ludraMusicStore.ensureGroupInstalled(conv.id, conv.name || "Grupo", conv.ownerId || uid);
+      }
     }
   });
 
@@ -72,10 +93,14 @@
       <Reconnecting />
     {/if}
   </div>
+  <MusicHost />
 </div>
 
 <Tooltip />
 <ImageMenu />
+<MusicConsentModal />
+<MusicSoundTest />
+<AudioDiagnostics />
 
 {#if gated}
   <UpdateGate />

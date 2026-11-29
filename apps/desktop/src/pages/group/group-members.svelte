@@ -1,15 +1,31 @@
 <script lang="ts">
   import { Avatar, Status } from "@/components";
+  import ActivityInline from "@/components/activity/activity-inline.svelte";
+  import UserMenu from "@/components/user-menu/user-menu.svelte";
   import { t } from "@/i18n";
   import { Presence, type Conversation, type User } from "@/protocol/ludra/v1/models_pb";
+  import { buildMusicInstanceEmblemSvg, groupCallService } from "@/services/ludra-music";
   import { chat } from "@/stores/chat.svelte";
-  import UserMenu from "@/components/user-menu/user-menu.svelte";
+  import { ludraMusicStore } from "@/stores/ludra-music.svelte";
+  import { presenceStore } from "@/stores/presence.svelte";
 
   let { group }: { group: Conversation } = $props();
 
   let confirming = $state(false);
   let confirmingDelete = $state(false);
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
+  let botTick = $state(0);
+
+  $effect(() => {
+    return groupCallService.subscribe(() => {
+      botTick += 1;
+    });
+  });
+
+  const groupMusicBot = $derived.by(() => {
+    void botTick;
+    return groupCallService.getBotInGroup(group.id);
+  });
 
   function openMenu(event: MouseEvent, user: User) {
     if (user.id === chat.user?.id) {
@@ -36,10 +52,6 @@
   const members = $derived(
     [...group.members].sort((a, b) => Number(b.id === group.ownerId) - Number(a.id === group.ownerId)),
   );
-
-  function presence(user: User): Presence | null {
-    return user.id === chat.user?.id ? chat.user.presence : chat.presenceOf(user.id);
-  }
 
   async function remove(user: User) {
     pending = true;
@@ -74,26 +86,30 @@
   <h2 class="group-members__title">{t("group.membersTitle", { count: group.members.length })}</h2>
   <ul class="group-members__list">
     {#each members as member (member.id)}
-      {@const status = presence(member)}
+      {@const memberActivity = presenceStore.getVisible(member.id, member.presence === Presence.INVISIBLE).activity}
       <li
         class="group-members__member"
-        class:group-members__member--offline={status !== Presence.ONLINE && status !== Presence.BUSY}
+        class:group-members__member--offline={member.presence === Presence.INVISIBLE}
         oncontextmenu={(event) => openMenu(event, member)}
       >
-        <Avatar user={member} size="small" />
-        <span class="group-members__info">
-          <span class="group-members__name">
-            <span class="group-members__username">{member.username}</span>
-            {#if member.id === group.ownerId}
-              <svg class="group-members__crown" viewBox="0 0 24 24" role="img" aria-label={t("group.owner")}>
-                <path d="M2 18h20l-2-11-5 4-3-7-3 7-5-4z" />
-              </svg>
+        <div class="group-members__profile">
+          <Avatar user={member} size="small" />
+          <span class="group-members__info">
+            <span class="group-members__name">
+              <span class="group-members__username">{member.username}</span>
+              {#if member.id === group.ownerId}
+                <svg class="group-members__crown" viewBox="0 0 24 24" role="img" aria-label={t("group.owner")}>
+                  <path d="M2 18h20l-2-11-5 4-3-7-3 7-5-4z" />
+                </svg>
+              {/if}
+            </span>
+            {#if memberActivity}
+              <ActivityInline activity={memberActivity} />
+            {:else}
+              <Status presence={member.presence} />
             {/if}
           </span>
-          {#if status !== null}
-            <Status presence={status} />
-          {/if}
-        </span>
+        </div>
         {#if owner && member.id !== chat.user?.id}
           <button
             class="group-members__remove"
@@ -117,6 +133,44 @@
       </li>
     {/each}
   </ul>
+
+  <h3 class="group-members__bot-heading">BOTS — 1</h3>
+  <ul class="group-members__bot-list">
+    <li class="group-members__member">
+      <button
+        type="button"
+        class="group-members__bot-btn"
+        data-testid="group-members-music-bot"
+        data-tooltip="Abrir Ludra Música para colar link"
+        onclick={() => ludraMusicStore.openGroupMusicCorner(group.id)}
+      >
+        <span class="group-members__bot-av-wrap">
+          <span class="group-members__bot-av">
+            <img src={buildMusicInstanceEmblemSvg(0)} alt="" />
+          </span>
+          <span
+            class="group-members__bot-dot"
+            class:group-members__bot-dot--live={Boolean(groupMusicBot)}
+            aria-hidden="true"
+          ></span>
+        </span>
+        <span class="group-members__info">
+          <span class="group-members__name">
+            <span class="group-members__username group-members__username--bot">Ludra Música</span>
+            <span class="group-members__bot-tag">BOT</span>
+          </span>
+          <span class="group-members__bot-sub">
+            {groupMusicBot
+              ? groupMusicBot.playing && !groupMusicBot.paused
+                ? "Tocando na call"
+                : "Na chamada do grupo"
+              : "Colar link de música"}
+          </span>
+        </span>
+      </button>
+    </li>
+  </ul>
+
   <button class="group-members__leave" disabled={pending} onclick={leave} onblur={() => (confirming = false)}>
     {confirming ? t("group.confirmLeave") : t("group.leave")}
   </button>
@@ -267,5 +321,102 @@
 
   .group-members__leave:hover {
     background: rgba(246, 116, 107, 0.1);
+  }
+
+  .group-members__profile {
+    min-width: 0;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .group-members__bot-heading {
+    margin: 10px 0 6px;
+    padding: 0 8px;
+    font-size: var(--tiny-font-size);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--subtle-color);
+  }
+
+  .group-members__bot-list {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+
+  .group-members__bot-btn {
+    min-width: 0;
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .group-members__bot-av-wrap {
+    position: relative;
+    flex: none;
+    width: 32px;
+    height: 32px;
+  }
+
+  .group-members__bot-av {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: block;
+    background: var(--dark-background-color);
+  }
+
+  .group-members__bot-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .group-members__bot-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--brand-color);
+    border: 2px solid var(--background-color);
+  }
+
+  .group-members__bot-dot--live {
+    background: var(--success-color);
+  }
+
+  .group-members__username--bot {
+    color: var(--brand-color);
+  }
+
+  .group-members__bot-tag {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(199, 125, 255, 0.16);
+    color: var(--brand-color);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  .group-members__bot-sub {
+    font-size: var(--tiny-font-size);
+    color: var(--subtle-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

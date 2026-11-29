@@ -2,6 +2,7 @@
   import { t } from "@/i18n";
   import type { Conversation } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { ludraMusicStore } from "@/stores/ludra-music.svelte";
 
   type Action = "leave" | "delete";
 
@@ -25,9 +26,9 @@
   let confirming = $state<Action | null>(null);
 
   const owner = $derived(group.ownerId === chat.user?.id);
-  const width = 200;
+  const width = 216;
   const left = $derived(Math.min(x, window.innerWidth - width - 8));
-  const count = $derived(owner ? (group.avatar ? 5 : 4) : 1);
+  const count = $derived((owner ? (group.avatar ? 5 : 4) : 1) + 1);
   const top = $derived(Math.min(y, window.innerHeight - count * 36 - 20));
 
   function photo() {
@@ -42,6 +43,13 @@
 
   function removePhoto() {
     chat.removeGroupPhoto(group.id);
+    onclose();
+  }
+
+  function openMusicBot() {
+    chat.sidebarTab = "group";
+    void chat.select(group.id);
+    ludraMusicStore.openGroupMusicCorner(group.id);
     onclose();
   }
 
@@ -79,6 +87,31 @@
   style:width="{width}px"
   bind:this={menu}
 >
+  <button
+    class="sidebar-group-menu__item sidebar-group-menu__item--accent"
+    role="menuitem"
+    onclick={openMusicBot}
+    {@attach (button) => {
+      if (!owner) {
+        button.focus();
+      }
+    }}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+    Abrir Ludra Música
+  </button>
   {#if owner}
     <button
       class="sidebar-group-menu__item sidebar-group-menu__item--neutral"
@@ -132,16 +165,7 @@
       </button>
     {/if}
   {/if}
-  <button
-    class="sidebar-group-menu__item"
-    role="menuitem"
-    onclick={() => choose("leave")}
-    {@attach (button) => {
-      if (!owner) {
-        button.focus();
-      }
-    }}
-  >
+  <button class="sidebar-group-menu__item" role="menuitem" onclick={() => choose("leave")}>
     <svg
       viewBox="0 0 24 24"
       fill="none"
@@ -208,6 +232,10 @@
 
   .sidebar-group-menu__item--neutral {
     color: var(--muted-color);
+  }
+
+  .sidebar-group-menu__item--accent {
+    color: var(--brand-color);
   }
 
   .sidebar-group-menu__item:hover,

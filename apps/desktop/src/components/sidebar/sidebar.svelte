@@ -3,6 +3,9 @@
   import { calls } from "@/stores/call.svelte";
   import { chat, type SidebarTab } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { ludraMusicStore } from "@/stores/ludra-music.svelte";
+  import { presenceStore } from "@/stores/presence.svelte";
+  import DetectedGameCard from "@/components/activity/detected-game-card.svelte";
   import GroupDialog from "@/pages/group/group-dialog.svelte";
   import SidebarCall from "./sidebar-call.svelte";
   import SidebarConversation from "./sidebar-conversation.svelte";
@@ -10,6 +13,18 @@
   import SidebarProfile from "./sidebar-profile.svelte";
 
   let creating = $state(false);
+  const hasDetectedGame = $derived(Boolean(presenceStore.getSelfDetected(chat.user?.id ?? "local-preview")));
+  const hasActiveCall = $derived(Boolean((calls.current && calls.current.status !== "incoming") || groupCall.current));
+  const isSpeakingInCall = $derived(
+    Boolean(
+      (calls.current && calls.current.status !== "incoming" && calls.selfSpeaking) ||
+      (groupCall.current && chat.user && groupCall.speaking.has(chat.user.id)),
+    ),
+  );
+  const hasActiveMusic = $derived.by(() => {
+    const ses = ludraMusicStore.getCurrentVoiceSession();
+    return Boolean(ses && ses.queue[ses.currentIndex]);
+  });
 
   const tabs: { id: SidebarTab; label: string }[] = $derived([
     { id: "direct", label: t("sidebar.direct") },
@@ -119,38 +134,57 @@
     </ul>
   </section>
 
+  {#if hasActiveMusic}
+    <div class="sidebar__music-spacer" aria-hidden="true"></div>
+  {/if}
+
   <div class="sidebar__footer">
-    {#if calls.current && calls.current.status !== "incoming"}
-      {@const call = calls.current}
-      {@const connecting = call.status === "connecting" || calls.connecting}
-      <SidebarCall
-        label={call.status === "outgoing" ? t("call.calling") : connecting ? t("call.connecting") : t("call.inCall")}
-        detail={call.peer.username}
-        ringing={call.status === "outgoing"}
-        {connecting}
-        latency={calls.latency}
-        muted={calls.muted}
-        deafened={calls.deafened}
-        onvoice={() => calls.cycleVoice()}
-        onopen={() => chat.start(call.peer.username).catch(() => undefined)}
-        onhangup={() => calls.hangUp()}
+    <div
+      class="sidebar__user-dock"
+      class:sidebar__user-dock--playing={hasDetectedGame}
+      class:sidebar__user-dock--in-call={hasActiveCall}
+      data-testid="sidebar-user-dock"
+    >
+      <DetectedGameCard docked={true} />
+      {#if calls.current && calls.current.status !== "incoming"}
+        {@const call = calls.current}
+        {@const connecting = call.status === "connecting" || calls.connecting}
+        <SidebarCall
+          docked={true}
+          label={call.status === "outgoing" ? t("call.calling") : connecting ? t("call.connecting") : t("call.inCall")}
+          detail={call.peer.username}
+          ringing={call.status === "outgoing"}
+          {connecting}
+          latency={calls.latency}
+          muted={calls.muted}
+          deafened={calls.deafened}
+          onvoice={() => calls.cycleVoice()}
+          onopen={() => chat.start(call.peer.username).catch(() => undefined)}
+          onhangup={() => calls.hangUp()}
+        />
+      {:else if groupCall.current}
+        {@const call = groupCall.current}
+        <SidebarCall
+          docked={true}
+          label={groupCall.connecting ? t("call.connecting") : t("call.inCall")}
+          detail={chat.conversations.find(({ id }) => id === call.conversationId)?.name ?? ""}
+          ringing={false}
+          connecting={groupCall.connecting}
+          latency={groupCall.latency}
+          muted={groupCall.muted}
+          deafened={groupCall.deafened}
+          onvoice={() => groupCall.cycleVoice()}
+          onopen={() => openGroup(call.conversationId)}
+          onhangup={() => groupCall.leave()}
+        />
+      {/if}
+      <SidebarProfile
+        docked={true}
+        dockedWithGame={hasDetectedGame}
+        inCall={hasActiveCall}
+        speaking={isSpeakingInCall}
       />
-    {:else if groupCall.current}
-      {@const call = groupCall.current}
-      <SidebarCall
-        label={groupCall.connecting ? t("call.connecting") : t("call.inCall")}
-        detail={chat.conversations.find(({ id }) => id === call.conversationId)?.name ?? ""}
-        ringing={false}
-        connecting={groupCall.connecting}
-        latency={groupCall.latency}
-        muted={groupCall.muted}
-        deafened={groupCall.deafened}
-        onvoice={() => groupCall.cycleVoice()}
-        onopen={() => openGroup(call.conversationId)}
-        onhangup={() => groupCall.leave()}
-      />
-    {/if}
-    <SidebarProfile />
+    </div>
   </div>
 </nav>
 
@@ -171,11 +205,33 @@
     color: var(--muted-color);
   }
 
+  .sidebar__music-spacer {
+    height: 64px;
+    flex: none;
+  }
+
   .sidebar__footer {
     padding: 0 16px 16px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .sidebar__user-dock {
+    display: flex;
+    flex-direction: column;
+    border-radius: 4px;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    transition:
+      background 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .sidebar__user-dock--in-call,
+  .sidebar__user-dock--playing {
+    background: var(--surface-color);
+    border-color: var(--border-color);
   }
 
   .sidebar__top {

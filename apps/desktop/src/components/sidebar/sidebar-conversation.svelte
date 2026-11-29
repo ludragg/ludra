@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
+  import ActivityInline from "@/components/activity/activity-inline.svelte";
   import Avatar from "@/components/avatar/avatar.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
   import MentionText from "@/components/mention-text/mention-text.svelte";
@@ -9,9 +10,10 @@
   import { formatRecent, toDate } from "@/helpers/time";
   import { messageText } from "@/helpers/message-text";
   import { t } from "@/i18n";
-  import type { Conversation } from "@/protocol/ludra/v1/models_pb";
+  import { Presence, type Conversation } from "@/protocol/ludra/v1/models_pb";
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
+  import { presenceStore } from "@/stores/presence.svelte";
 
   let { conversation, active }: { conversation: Conversation; active: boolean } = $props();
 
@@ -26,6 +28,7 @@
   const elapsed = new Elapsed();
   onDestroy(() => elapsed.stop());
 
+  const peerActivity = $derived(presenceStore.getVisible(peer.id, peer.presence === Presence.INVISIBLE).activity);
   const last = $derived(conversation.lastMessage);
   const callStart = $derived(calls.current?.peer.id === peer.id ? calls.current.startedAt : null);
   const unread = $derived(chat.unread[conversation.id] ?? 0);
@@ -66,6 +69,8 @@
           <span class="sidebar-conversation__live-icon"><CallIcon name="phone" /></span>
           {elapsed.format(callStart)}
         </span>
+      {:else if peerActivity}
+        <ActivityInline activity={peerActivity} />
       {:else}
         <span class="sidebar-conversation__preview"><MentionText text={preview} {names} /></span>
       {/if}

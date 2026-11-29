@@ -1,12 +1,36 @@
 <script lang="ts">
+  import ActivityInline from "@/components/activity/activity-inline.svelte";
   import Avatar from "@/components/avatar/avatar.svelte";
   import Status from "@/components/status/status.svelte";
   import { t } from "@/i18n";
+  import { Presence } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { ludraMusicStore } from "@/stores/ludra-music.svelte";
+  import { presenceStore, usePresence } from "@/stores/presence.svelte";
   import SidebarStatusMenu from "./sidebar-status-menu.svelte";
+
+  let {
+    docked = false,
+    dockedWithGame = false,
+    inCall = false,
+    speaking = false,
+  }: {
+    docked?: boolean;
+    dockedWithGame?: boolean;
+    inCall?: boolean;
+    speaking?: boolean;
+  } = $props();
 
   let menuOpen = $state(false);
   let profile = $state<HTMLElement>();
+
+  const myPresence = usePresence(
+    () => chat.user?.id ?? null,
+    () => chat.user?.presence === Presence.INVISIBLE,
+  );
+  const selfDetected = $derived(chat.user ? presenceStore.getSelfDetected(chat.user.id) : null);
+  const ownActivity = $derived(dockedWithGame ? null : (myPresence.activity ?? selfDetected?.activity ?? null));
+  const ownActivityMuted = $derived(Boolean(selfDetected && !myPresence.activity));
 
   function onpointerdown(event: PointerEvent) {
     if (menuOpen && !profile?.contains(event.target as Node)) {
@@ -24,7 +48,7 @@
 <svelte:window {onpointerdown} {onkeydown} />
 
 {#if chat.user}
-  <div class="sidebar-profile" bind:this={profile}>
+  <div class="sidebar-profile" class:sidebar-profile--docked={docked} bind:this={profile}>
     {#if menuOpen}
       <SidebarStatusMenu onclose={() => (menuOpen = false)} />
     {/if}
@@ -33,12 +57,25 @@
       aria-haspopup="menu"
       aria-expanded={menuOpen}
       aria-label={t("sidebar.changeStatus")}
-      onclick={() => (menuOpen = !menuOpen)}
+      onclick={() => {
+        if (!menuOpen) ludraMusicStore.musicPopoverOpen = false;
+        menuOpen = !menuOpen;
+      }}
     >
-      <Avatar user={chat.user} />
+      <span
+        class="sidebar-profile__avatar-wrap"
+        class:sidebar-profile__avatar-wrap--call={inCall}
+        class:sidebar-profile__avatar-wrap--speaking={speaking}
+      >
+        <Avatar user={chat.user} />
+      </span>
       <span class="sidebar-profile__info">
         <span class="sidebar-profile__name">{chat.user.username}</span>
-        <Status presence={chat.user.presence} />
+        {#if ownActivity}
+          <ActivityInline activity={ownActivity} muted={ownActivityMuted} />
+        {:else}
+          <Status presence={chat.user.presence} />
+        {/if}
       </span>
     </button>
     <button
@@ -97,6 +134,16 @@
     background: var(--surface-color);
   }
 
+  .sidebar-profile--docked {
+    padding: 8px 10px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .sidebar-profile--docked .sidebar-profile__identity {
+    gap: 10px;
+  }
+
   .sidebar-profile__identity {
     min-width: 0;
     margin: -4px;
@@ -114,6 +161,21 @@
 
   .sidebar-profile__identity:hover {
     background: var(--surface-color);
+  }
+
+  .sidebar-profile__avatar-wrap {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    border-radius: 50%;
+  }
+
+  .sidebar-profile__avatar-wrap--call {
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.72);
+  }
+
+  .sidebar-profile__avatar-wrap--speaking {
+    box-shadow: 0 0 0 2px #22c55e;
   }
 
   .sidebar-profile__info {

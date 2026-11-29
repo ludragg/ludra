@@ -13,6 +13,7 @@
   import { t } from "@/i18n";
   import type { Conversation, User } from "@/protocol/ludra/v1/models_pb";
   import CallVolumeMenu from "@/pages/chat/call-volume-menu.svelte";
+  import { buildMusicInstanceEmblemSvg, groupCallService } from "@/services/ludra-music";
   import { chat } from "@/stores/chat.svelte";
   import { preferences } from "@/stores/preferences.svelte";
   import { groupCall, type GroupCurrent } from "@/stores/group-call.svelte";
@@ -21,6 +22,18 @@
 
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
   let picking = $state(false);
+  let botTick = $state(0);
+
+  $effect(() => {
+    return groupCallService.subscribe(() => {
+      botTick += 1;
+    });
+  });
+
+  const groupBot = $derived.by(() => {
+    void botTick;
+    return groupCallService.getBotInGroup(group.id);
+  });
 
   const elapsed = new Elapsed();
   onDestroy(() => elapsed.stop());
@@ -128,7 +141,14 @@
   let peopleHeight = $state(0);
 
   const layout = $derived(
-    fitTiles(people.length, peopleWidth - 2 * previewInset, peopleHeight - tileRoom, tileBase, tileMax, tileGap),
+    fitTiles(
+      people.length + (groupBot ? 1 : 0),
+      peopleWidth - 2 * previewInset,
+      peopleHeight - tileRoom,
+      tileBase,
+      tileMax,
+      tileGap,
+    ),
   );
 </script>
 
@@ -214,6 +234,22 @@
         </span>
       </div>
     {/each}
+    {#if groupBot}
+      <div class="group-call__person">
+        <span
+          class="group-call__avatar group-call__avatar--bot"
+          class:group-call__avatar--speaking={groupBot.playing && !groupBot.paused && !groupBot.connecting}
+          title={groupBot.botName}
+        >
+          <img
+            class="group-call__bot-img"
+            src={buildMusicInstanceEmblemSvg(groupBot.instanceIndex)}
+            alt={groupBot.botName}
+          />
+          <span class="group-call__bot-badge">BOT</span>
+        </span>
+      </div>
+    {/if}
   </div>
   {#if previewCount > 0}
     <div class="group-call__previews">
@@ -634,5 +670,33 @@
 
   .group-call--watching .group-call__people--squares .group-call__avatar {
     border-radius: 12px;
+  }
+
+  .group-call__avatar--bot {
+    overflow: hidden;
+    background: var(--dark-background-color);
+  }
+
+  .group-call__bot-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 50%;
+  }
+
+  .group-call__bot-badge {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--brand-color);
+    color: var(--dark-background-color);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
   }
 </style>

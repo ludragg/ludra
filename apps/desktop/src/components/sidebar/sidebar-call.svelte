@@ -14,6 +14,7 @@
     latency,
     muted,
     deafened,
+    docked = false,
     onopen,
     onvoice,
     onhangup,
@@ -25,6 +26,7 @@
     latency: number | null;
     muted: boolean;
     deafened: boolean;
+    docked?: boolean;
     onopen: () => void;
     onvoice: () => void;
     onhangup: () => void;
@@ -55,7 +57,7 @@
   }
 </script>
 
-<div class="sidebar-call">
+<div class="sidebar-call" class:sidebar-call--docked={docked} data-testid="sidebar-call">
   {#if tip}
     <div class="sidebar-call__tip" role="status">
       <strong class="sidebar-call__tip-title">{t("directTip.title")}</strong>
@@ -70,7 +72,9 @@
       </span>
     </div>
   {/if}
+
   <button
+    type="button"
     class="sidebar-call__signal sidebar-call__signal--{signal}"
     aria-label={t("call.connectionQuality")}
     aria-expanded={weak ? tip : undefined}
@@ -94,6 +98,7 @@
     {/if}
   </button>
   <button
+    type="button"
     class="sidebar-call__info"
     class:sidebar-call__info--ringing={ringing}
     class:sidebar-call__info--connecting={connecting && !ringing}
@@ -105,6 +110,7 @@
     {/if}
   </button>
   <button
+    type="button"
     class="sidebar-call__voice"
     class:sidebar-call__voice--off={muted || deafened}
     aria-label={voiceLabel}
@@ -114,6 +120,7 @@
     <CallIcon name={deafened ? "headphonesOff" : muted ? "micOff" : "mic"} />
   </button>
   <button
+    type="button"
     class="sidebar-call__hang-up"
     aria-label={t("call.hangUp")}
     data-tooltip={t("call.hangUp")}
@@ -132,6 +139,13 @@
     gap: 8px;
     border-radius: 4px;
     background: var(--surface-color);
+  }
+
+  .sidebar-call--docked {
+    padding: 8px 10px 8px 12px;
+    border-radius: 0;
+    background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   .sidebar-call__info {
