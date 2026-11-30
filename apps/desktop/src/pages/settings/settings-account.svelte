@@ -6,6 +6,7 @@
   import SettingsPrivacy from "./settings-privacy.svelte";
   import SettingsProfile from "./settings-profile.svelte";
   import SettingsSecurity from "./settings-security.svelte";
+  import SettingsSession from "./settings-session.svelte";
 </script>
 
 {#if chat.user}
@@ -25,6 +26,9 @@
       </div>
       <div class="settings-account__privacy">
         <SettingsPrivacy />
+      </div>
+      <div class="settings-account__session">
+        <SettingsSession />
       </div>
     </div>
     <div class="settings-account__badges">
@@ -84,6 +88,10 @@
   }
 
   .settings-account__privacy {
+    margin-top: 32px;
+  }
+
+  .settings-account__session {
     margin-top: 32px;
   }
 
