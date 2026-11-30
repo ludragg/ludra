@@ -1,21 +1,47 @@
 <script lang="ts">
   import type { User } from "@/protocol/ludra/v1/models_pb";
-  import { avatarUrl } from "@/services/server";
+  import { animatedAvatar, animationUrl, avatarUrl } from "@/services/server";
 
   type Person = Pick<User, "id" | "username" | "avatar">;
 
-  let { user, size = "medium" }: { user: Person; size?: "small" | "medium" | "large" | "huge" | "ringing" | "fill" } =
-    $props();
+  let {
+    user,
+    size = "medium",
+    playing = false,
+  }: { user: Person; size?: "small" | "medium" | "large" | "huge" | "ringing" | "fill"; playing?: boolean } = $props();
 
   let failed = $state<string | null>(null);
+  let brokenAnimation = $state<string | null>(null);
+  let hovered = $state(false);
 
   const tone = $derived(parseInt(user.id.slice(-8), 16) % 6);
   const initial = $derived(user.username.charAt(0).toUpperCase());
-  const source = $derived(user.avatar && failed !== user.avatar ? avatarUrl(user.id, user.avatar) : null);
+  const moving = $derived((playing || hovered) && animatedAvatar(user.avatar) && brokenAnimation !== user.avatar);
+  const source = $derived.by(() => {
+    if (!user.avatar || failed === user.avatar) {
+      return null;
+    }
+    return moving ? animationUrl(user.id, user.avatar) : avatarUrl(user.id, user.avatar);
+  });
+
+  function fail() {
+    if (moving) {
+      brokenAnimation = user.avatar;
+    } else {
+      failed = user.avatar;
+    }
+  }
 </script>
 
 {#if source}
-  <img class="avatar avatar--{size}" src={source} alt="" onerror={() => (failed = user.avatar)} />
+  <img
+    class="avatar avatar--{size}"
+    src={source}
+    alt=""
+    onerror={fail}
+    onpointerenter={() => (hovered = true)}
+    onpointerleave={() => (hovered = false)}
+  />
 {:else}
   <span class="avatar avatar--{size} avatar--tone-{tone}" aria-hidden="true">{initial}</span>
 {/if}

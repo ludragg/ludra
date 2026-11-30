@@ -47,6 +47,10 @@ message ServerFrame {
     GifResults gif_results = 37;
     FileSignal file_signal = 39;
     FileTransfer file_transfer = 40;
+    ProfileData profile_data = 41;
+    Connections connections = 42;
+    EmailChanged email_changed = 43;
+    ConnectionsVisibilityChanged connections_visibility_changed = 44;
   }
 }
 
@@ -76,6 +80,7 @@ message LoggedIn {
   string email = 3;
   bool two_factor = 4;
   google.protobuf.Timestamp username_changed_at = 5;
+  Visibility connections_visibility = 6;
 }
 
 message LoggedOut {}
@@ -107,6 +112,7 @@ message MessageCreated {
 message PresenceChanged {
   string user_id = 1;
   Presence presence = 2;
+  bool away = 3;
 }
 
 message FriendList {
@@ -171,6 +177,38 @@ message CallEnded {
 }
 
 message Ack {}
+
+message ProfileData {
+  Profile profile = 1;
+}
+
+message EmailChanged {
+  string email = 1;
+}
+
+message ConnectionsVisibilityChanged {
+  Visibility visibility = 1;
+}
+
+message GitHubCode {
+  string user_code = 1;
+  string verification_url = 2;
+}
+
+enum GitHubError {
+  GIT_HUB_ERROR_UNSPECIFIED = 0;
+  GIT_HUB_ERROR_EXPIRED = 1;
+  GIT_HUB_ERROR_DENIED = 2;
+  GIT_HUB_ERROR_ALREADY_LINKED = 3;
+  GIT_HUB_ERROR_FAILED = 4;
+}
+
+message Connections {
+  bool github_available = 1;
+  GitHubConnection github = 2;
+  GitHubCode github_code = 3;
+  GitHubError github_error = 4;
+}
 
 message FileTransfer {
   repeated IceServer ice_servers = 1;

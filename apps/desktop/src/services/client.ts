@@ -1,5 +1,6 @@
 import { create, fromBinary, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
+import type { Area } from "@/helpers/crop";
 import { splitKey } from "@/helpers/files";
 import { t } from "@/i18n";
 import { ClientFrameSchema, type CodePurpose } from "@/protocol/ludra/v1/client_pb";
@@ -13,16 +14,21 @@ import {
   type GroupCall,
   type Message,
   type Presence,
+  type Profile,
+  type ProfileImageKind,
   type SignalKind,
   type User,
+  type Visibility,
 } from "@/protocol/ludra/v1/models_pb";
 import {
   ErrorCode,
   ServerFrameSchema,
   type CallEndReason,
+  type Connections,
   type GroupCallJoined,
   type ServerFrame,
 } from "@/protocol/ludra/v1/server_pb";
+import { restoreAway } from "./away";
 
 type Request = MessageInitShape<typeof ClientFrameSchema>["payload"];
 type Reply = ServerFrame["payload"];
@@ -32,6 +38,7 @@ type Settle = (reply: Reply | null) => void;
 
 const pingEvery = 10_000;
 const pingTimeout = 20_000;
+const uploadChunk = 512 * 1024;
 
 export type Account = {
   user: User;
@@ -39,6 +46,7 @@ export type Account = {
   email: string;
   twoFactor: boolean;
   renamedAt: number | null;
+  connectionsVisibility: Visibility;
 };
 
 export type SignIn = { account: Account } | { pendingEmail: string } | { twoFactorEmail: string };
@@ -73,6 +81,9 @@ export class Client {
   onGroupCallUpdated: (conversationId: string, call: GroupCall | undefined) => void = () => {};
   onGroupCallRinging: (conversationId: string, starter: User) => void = () => {};
   onUpdateAvailable: (version: string) => void = () => {};
+  onConnections: (connections: Connections) => void = () => {};
+  onEmailChanged: (email: string) => void = () => {};
+  onVisibilityChanged: (visibility: Visibility) => void = () => {};
   onStreamPreview: (conversationId: string, userId: string, image: string) => void = () => {};
   onClose: () => void = () => {};
 
@@ -320,6 +331,77 @@ export class Client {
     return user!;
   }
 
+  async getProfile(userId: string): Promise<Profile> {
+    const { profile } = await this.#request({ case: "getProfile", value: { userId } }, "profileData");
+    return profile!;
+  }
+
+  async setBio(bio: string): Promise<Profile> {
+    const { profile } = await this.#request({ case: "setBio", value: { bio } }, "profileData");
+    return profile!;
+  }
+
+  async uploadProfileImage(
+    kind: ProfileImageKind,
+    data: Uint8Array,
+    still: Uint8Array = new Uint8Array(),
+    crop?: Area,
+  ): Promise<Profile> {
+    const total = data.length;
+    const chunk = (offset: number) => ({
+      kind,
+      data: data.subarray(offset, offset + uploadChunk),
+      offset,
+      total,
+      still: offset === 0 ? still : new Uint8Array(),
+      crop: offset === 0 ? crop : undefined,
+    });
+    let offset = 0;
+    for (; offset + uploadChunk < total; offset += uploadChunk) {
+      await this.#request({ case: "setProfileImage", value: chunk(offset) }, "ack");
+    }
+    const { profile } = await this.#request({ case: "setProfileImage", value: chunk(offset) }, "profileData");
+    return profile!;
+  }
+
+  async removeBanner(): Promise<Profile> {
+    const { profile } = await this.#request({ case: "removeBanner", value: {} }, "profileData");
+    return profile!;
+  }
+
+  async startEmailChange(email: string, password: string, locale: string) {
+    await this.#request({ case: "startEmailChange", value: { email, password, locale } }, "codeSent");
+  }
+
+  async confirmEmailChange(code: string, locale: string): Promise<string> {
+    const { email } = await this.#request({ case: "confirmEmailChange", value: { code, locale } }, "emailChanged");
+    return email;
+  }
+
+  async setConnectionsVisibility(visibility: Visibility): Promise<Visibility> {
+    const reply = await this.#request(
+      { case: "setConnectionsVisibility", value: { visibility } },
+      "connectionsVisibilityChanged",
+    );
+    return reply.visibility;
+  }
+
+  getConnections() {
+    return this.#request({ case: "getConnections", value: {} }, "connections");
+  }
+
+  connectGithub() {
+    return this.#request({ case: "connectGithub", value: {} }, "connections");
+  }
+
+  cancelGithub() {
+    return this.#request({ case: "cancelGithub", value: {} }, "connections");
+  }
+
+  disconnectGithub() {
+    return this.#request({ case: "disconnectGithub", value: {} }, "connections");
+  }
+
   async startCall(userId: string, direct: boolean): Promise<Call> {
     const { call } = await this.#request({ case: "startCall", value: { userId, direct } }, "callStarted");
     return call!;
@@ -439,9 +521,9 @@ export class Client {
 
     switch (reply.case) {
       case "loggedIn": {
-        const { user, token, email, twoFactor, usernameChangedAt } = reply.value;
+        const { user, token, email, twoFactor, usernameChangedAt, connectionsVisibility } = reply.value;
         const renamedAt = usernameChangedAt ? timestampMs(usernameChangedAt) : null;
-        return { account: { user: user!, token, email, twoFactor, renamedAt } };
+        return { account: { user: user!, token, email, twoFactor, renamedAt, connectionsVisibility } };
       }
       case "verificationRequired":
         return { pendingEmail: reply.value.email };
@@ -480,6 +562,7 @@ export class Client {
 
   #receive(data: ArrayBuffer) {
     const frame = fromBinary(ServerFrameSchema, new Uint8Array(data));
+    restoreAway(frame.payload);
 
     if (frame.requestId === 0) {
       this.#event(frame.payload);
@@ -562,6 +645,15 @@ export class Client {
         break;
       case "updateAvailable":
         this.onUpdateAvailable(payload.value.version);
+        break;
+      case "connections":
+        this.onConnections(payload.value);
+        break;
+      case "emailChanged":
+        this.onEmailChanged(payload.value.email);
+        break;
+      case "connectionsVisibilityChanged":
+        this.onVisibilityChanged(payload.value.visibility);
         break;
       case "streamPreview":
         this.onStreamPreview(payload.value.conversationId, payload.value.userId, payload.value.image);

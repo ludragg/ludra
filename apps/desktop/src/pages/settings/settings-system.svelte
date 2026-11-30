@@ -1,15 +1,14 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Checkbox, Select } from "@/components";
-  import { autoDownloadLimits, formatSize } from "@/helpers/files";
   import { localeTag, locales, t } from "@/i18n";
   import { syncAutostart, syncTray } from "@/services/desktop";
   import { setDirectCalls } from "@/stores/direct-calls";
   import { preferences } from "@/stores/preferences.svelte";
+  import SettingsDownloadLimit from "./settings-download-limit.svelte";
   import SettingsGroup from "./settings-group.svelte";
 
   const languages = locales.map(({ id, label }) => ({ value: id, label }));
-  const limits = autoDownloadLimits.map((bytes) => ({ value: String(bytes), label: formatSize(bytes) }));
 
   let folder = $state("");
 
@@ -82,13 +81,7 @@
       />
       {#if preferences.values.autoDownload}
         <div class="settings-system__limit">
-          <Select
-            id="auto-download-limit"
-            label={t("settings.autoDownloadLimit")}
-            options={limits}
-            value={String(preferences.values.autoDownloadLimit)}
-            onchange={(value) => preferences.set("autoDownloadLimit", Number(value))}
-          />
+          <SettingsDownloadLimit />
         </div>
       {/if}
     </div>
@@ -182,7 +175,6 @@
   }
 
   .settings-system__limit {
-    max-width: 288px;
     margin: 4px 0 0 32px;
   }
 

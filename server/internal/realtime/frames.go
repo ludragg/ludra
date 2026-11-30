@@ -23,6 +23,8 @@ func loggedInFrame(user *protocol.User, session account.Session) *protocol.Serve
 		Token:     session.Token,
 		Email:     session.Email,
 		TwoFactor: session.TwoFactor,
+
+		ConnectionsVisibility: visibilityOf(session.ConnectionsVisibility),
 	}
 	if session.Renamed != nil {
 		loggedIn.UsernameChangedAt = timestamppb.New(*session.Renamed)
@@ -147,9 +149,10 @@ func messageCreatedFrame(message *protocol.Message) *protocol.ServerFrame {
 }
 
 func presenceChangedFrame(userID string, presence protocol.Presence) *protocol.ServerFrame {
+	shown, away := wirePresence(presence)
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_PresenceChanged{
-			PresenceChanged: &protocol.PresenceChanged{UserId: userID, Presence: presence},
+			PresenceChanged: &protocol.PresenceChanged{UserId: userID, Presence: shown, Away: away},
 		},
 	}
 }

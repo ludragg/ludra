@@ -24,7 +24,7 @@ const (
 )
 
 func (s *Service) SendMessage(ctx context.Context, senderID, conversationID, content, replyToID string) (database.Message, []string, error) {
-	content = strings.TrimFunc(content, invisible)
+	content = trimMessage(content)
 	if content == "" {
 		return database.Message{}, nil, ErrEmptyMessage
 	}
@@ -134,7 +134,7 @@ func truncate(value string, limit int) string {
 }
 
 func (s *Service) EditMessage(ctx context.Context, userID, messageID, content string) (database.Message, []string, error) {
-	content = strings.TrimFunc(content, invisible)
+	content = trimMessage(content)
 	if content == "" {
 		return database.Message{}, nil, ErrEmptyMessage
 	}
@@ -316,6 +316,22 @@ var fillers = map[rune]bool{'\u115f': true, '\u1160': true, '\u2800': true, '\u3
 
 func invisible(r rune) bool {
 	return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) || fillers[r]
+}
+
+func trimMessage(content string) string {
+	trimmed := strings.TrimFunc(content, invisible)
+	if !strings.Contains(trimmed, "\n") {
+		return trimmed
+	}
+	lead := content[:len(content)-len(strings.TrimLeftFunc(content, invisible))]
+	return strings.Map(indentation, lead[strings.LastIndexByte(lead, '\n')+1:]) + trimmed
+}
+
+func indentation(r rune) rune {
+	if r == ' ' || r == '\t' {
+		return r
+	}
+	return -1
 }
 
 func (s *Service) StartCallMessage(ctx context.Context, callerID, calleeID string) (database.Message, error) {

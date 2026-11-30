@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { Avatar, Status } from "@/components";
   import { t } from "@/i18n";
-  import { Presence, type Conversation, type User } from "@/protocol/ludra/v1/models_pb";
+  import { isAround } from "@/helpers/presence";
+  import type { Conversation, Presence, User } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
 
   let { group }: { group: Conversation } = $props();
@@ -68,6 +71,8 @@
     pending = false;
     confirming = false;
   }
+
+  const hover = new Hover();
 </script>
 
 <aside class="group-members" aria-label={t("group.members")}>
@@ -76,24 +81,32 @@
     {#each members as member (member.id)}
       {@const status = presence(member)}
       <li
+        {@attach hover.on(member.id)}
         class="group-members__member"
-        class:group-members__member--offline={status !== Presence.ONLINE && status !== Presence.BUSY}
+        class:group-members__member--offline={!isAround(status)}
         oncontextmenu={(event) => openMenu(event, member)}
       >
-        <Avatar user={member} size="small" />
-        <span class="group-members__info">
-          <span class="group-members__name">
-            <span class="group-members__username">{member.username}</span>
-            {#if member.id === group.ownerId}
-              <svg class="group-members__crown" viewBox="0 0 24 24" role="img" aria-label={t("group.owner")}>
-                <path d="M2 18h20l-2-11-5 4-3-7-3 7-5-4z" />
-              </svg>
+        <button
+          class="group-members__profile"
+          aria-label={t("profile.viewOf", { name: member.username })}
+          aria-haspopup="dialog"
+          onclick={(event) => profiles.toggle(member, event.currentTarget.parentElement!)}
+        >
+          <Avatar user={member} size="small" playing={hover.is(member.id)} />
+          <span class="group-members__info">
+            <span class="group-members__name">
+              <span class="group-members__username">{member.username}</span>
+              {#if member.id === group.ownerId}
+                <svg class="group-members__crown" viewBox="0 0 24 24" role="img" aria-label={t("group.owner")}>
+                  <path d="M2 18h20l-2-11-5 4-3-7-3 7-5-4z" />
+                </svg>
+              {/if}
+            </span>
+            {#if status !== null}
+              <Status presence={status} />
             {/if}
           </span>
-          {#if status !== null}
-            <Status presence={status} />
-          {/if}
-        </span>
+        </button>
         {#if owner && member.id !== chat.user?.id}
           <button
             class="group-members__remove"
@@ -188,9 +201,20 @@
     background: var(--surface-color);
   }
 
-  .group-members__member--offline > :global(.avatar),
-  .group-members__member--offline .group-members__info {
+  .group-members__member--offline .group-members__profile {
     opacity: 0.55;
+  }
+
+  .group-members__profile {
+    min-width: 0;
+    padding: 0;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    background: transparent;
+    text-align: left;
   }
 
   .group-members__info {

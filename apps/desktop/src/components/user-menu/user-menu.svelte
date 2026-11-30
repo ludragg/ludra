@@ -2,8 +2,9 @@
   import { t } from "@/i18n";
   import { FriendState, type User } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
 
-  type Person = Pick<User, "id" | "username">;
+  type Person = Pick<User, "id" | "username"> & { avatar?: string };
   type Item = {
     id: string;
     label: string;
@@ -16,9 +17,17 @@
     user,
     x,
     y,
+    viewable = true,
     ontransfer,
     onclose,
-  }: { user: Person; x: number; y: number; ontransfer?: () => void; onclose: () => void } = $props();
+  }: {
+    user: Person;
+    x: number;
+    y: number;
+    viewable?: boolean;
+    ontransfer?: () => void;
+    onclose: () => void;
+  } = $props();
 
   let menu = $state<HTMLElement>();
   let confirming = $state<"transfer" | "block" | null>(null);
@@ -29,6 +38,14 @@
 
   const items = $derived.by(() => {
     const list: Item[] = [];
+    if (viewable) {
+      list.push({
+        id: "profile",
+        label: t("profile.view"),
+        icon: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"],
+        run: () => profiles.showAt(user, x, y),
+      });
+    }
     if (ontransfer) {
       list.push({
         id: "transfer",

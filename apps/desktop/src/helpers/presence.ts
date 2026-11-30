@@ -7,7 +7,14 @@ const keys: Record<Presence, Key> = {
   [Presence.OFFLINE]: "presence.offline",
   [Presence.INVISIBLE]: "presence.invisible",
   [Presence.BUSY]: "presence.busy",
+  [Presence.AWAY]: "presence.away",
 };
+
+const around: ReadonlySet<Presence> = new Set([Presence.ONLINE, Presence.AWAY, Presence.BUSY]);
+
+export function isAround(presence: Presence | null | undefined): boolean {
+  return presence != null && around.has(presence);
+}
 
 export function presenceLabel(presence: Presence): string {
   return t(keys[presence]);

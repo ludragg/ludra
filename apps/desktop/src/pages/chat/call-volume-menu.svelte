@@ -5,6 +5,7 @@
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
 
   let { user, x, y, onclose }: { user: User; x: number; y: number; onclose: () => void } = $props();
 
@@ -17,6 +18,11 @@
     }
     return calls.latency;
   });
+
+  function view() {
+    profiles.showAt(user, x, y);
+    onclose();
+  }
 
   function change(percent: number) {
     calls.setPeerVolume(user.id, percent);
@@ -32,5 +38,6 @@
   {x}
   {y}
   onchange={change}
+  onprofile={view}
   {onclose}
 />

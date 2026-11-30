@@ -1,3 +1,9 @@
+const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function validEmail(email: string): boolean {
+  return pattern.test(email);
+}
+
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf("@");
   if (at < 0) {

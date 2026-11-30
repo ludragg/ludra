@@ -17,6 +17,7 @@ import (
 	"ludra/internal/chat"
 	"ludra/internal/friends"
 	"ludra/internal/gifs"
+	"ludra/internal/github"
 	"ludra/internal/protocol"
 	"ludra/internal/unfurl"
 	"ludra/internal/voice"
@@ -36,6 +37,7 @@ type Gateway struct {
 	proxies  []netip.Prefix
 	previews *unfurl.Fetcher
 	gifs     *gifs.Client
+	github   *github.Service
 	pending  *atomic.Int32
 }
 
@@ -46,6 +48,7 @@ func NewGateway(
 	relay *voice.Relay,
 	previews *unfurl.Fetcher,
 	gifs *gifs.Client,
+	links *github.Service,
 	origins []string,
 	proxies []netip.Prefix,
 ) *Gateway {
@@ -88,6 +91,10 @@ func NewGateway(
 		}()
 	}
 
+	links.Notify(func(userID string, state github.State) {
+		hub.publish([]string{userID}, connectionsFrame(state), nil)
+	})
+
 	return &Gateway{
 		chat:     chat,
 		friends:  friends,
@@ -102,6 +109,7 @@ func NewGateway(
 		guard:    newGuard(),
 		previews: previews,
 		gifs:     gifs,
+		github:   links,
 		pending:  pending,
 	}
 }
@@ -148,6 +156,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ip:       ip,
 		previews: g.previews,
 		gifs:     g.gifs,
+		github:   g.github,
 		send:     make(chan []byte, sendBuffer),
 	}
 	s.run(r.Context())

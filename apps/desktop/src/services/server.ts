@@ -9,3 +9,15 @@ export function groupAvatarUrl(groupId: string, avatar: string): string {
 export function avatarUrl(userId: string, avatar: string): string {
   return `${httpBase}/avatars/${userId}?v=${avatar}`;
 }
+
+export function animatedAvatar(avatar: string): boolean {
+  return avatar.startsWith("a-");
+}
+
+export function animationUrl(userId: string, animation: string): string {
+  return `${httpBase}/animations/${userId}?v=${animation}`;
+}
+
+export function bannerUrl(userId: string, banner: string): string {
+  return `${httpBase}/banners/${userId}?v=${banner}`;
+}

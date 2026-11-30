@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { onDestroy } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import Avatar from "@/components/avatar/avatar.svelte";
@@ -42,9 +43,12 @@
             ? t("chat.blockedMessage")
             : messageText(last),
   );
+
+  const hover = new Hover();
 </script>
 
 <button
+  {@attach hover.on()}
   class="sidebar-conversation"
   class:sidebar-conversation--active={active}
   class:sidebar-conversation--unread={unread > 0 || mentioned}
@@ -52,7 +56,7 @@
   onclick={() => chat.select(conversation.id)}
   oncontextmenu={openMenu}
 >
-  <Avatar user={peer} size="small" />
+  <Avatar user={peer} size="small" playing={active || hover.is()} />
   <span class="sidebar-conversation__body">
     <span class="sidebar-conversation__row">
       <span class="sidebar-conversation__name">{peer.username}</span>

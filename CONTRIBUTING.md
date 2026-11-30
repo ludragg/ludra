@@ -51,7 +51,8 @@ Add the area when it helps: `feat(server): ...`, `fix(desktop): ...`.
 - Keep it light. Think twice before adding a dependency. CI installs npm packages with `--ignore-scripts`, so a package
   that needs an install script won't work there. See [`docs/security.md`](docs/security.md).
 - Components live in `apps/desktop/src/components/<name>/<name>.svelte` and use BEM class names.
-- UI changes start in the design mockup. Ask a maintainer for access before changing a screen.
+- New screens and larger visual changes start with a design proposal in an issue, approved before any code. Small
+  tweaks only need before and after screenshots in the pull request. See [`docs/design.md`](docs/design.md).
 
 Before opening a pull request:
 

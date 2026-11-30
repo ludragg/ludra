@@ -78,7 +78,7 @@ function stop() {
   context = null;
 }
 
-type Cue = "connected" | "ended" | "off" | "on" | "streamStart" | "streamEnd";
+type Cue = "connected" | "ended" | "off" | "on" | "streamStart" | "streamEnd" | "viewerJoin" | "viewerLeave";
 
 const cues: Record<Cue, [frequency: number, start: number, length: number][]> = {
   off: [
@@ -98,15 +98,17 @@ const cues: Record<Cue, [frequency: number, start: number, length: number][]> = 
     [523, 0.12, 0.22],
   ],
   streamStart: [
-    [659, 0, 0.07],
-    [988, 0.08, 0.07],
-    [1319, 0.16, 0.16],
+    [440, 0, 0.07],
+    [554, 0.07, 0.07],
+    [740, 0.14, 0.16],
   ],
   streamEnd: [
-    [1319, 0, 0.07],
-    [988, 0.08, 0.07],
-    [659, 0.16, 0.16],
+    [740, 0, 0.07],
+    [554, 0.07, 0.07],
+    [440, 0.14, 0.16],
   ],
+  viewerJoin: [[554, 0, 0.16]],
+  viewerLeave: [[440, 0, 0.16]],
 };
 
 export function playCue(cue: Cue) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { TextField } from "@/components";
   import { validPassword } from "@/helpers/password";
+  import { validEmail } from "@/helpers/email";
   import { t, type Key } from "@/i18n";
   import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
   import { ServerError } from "@/services/client";
@@ -12,7 +13,6 @@
 
   let { navigate }: { navigate: Navigate } = $props();
 
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const usernamePattern = /^[a-zA-Z0-9_.]{3,32}$/;
 
   const messages: Record<string, { field: Field; text: Key }> = {
@@ -29,7 +29,7 @@
 
   function validate(): Partial<Record<Field, string>> {
     const result: Partial<Record<Field, string>> = {};
-    if (!emailPattern.test(email.trim())) {
+    if (!validEmail(email.trim())) {
       result.email = t("common.invalidEmail");
     }
     if (!usernamePattern.test(username.trim())) {

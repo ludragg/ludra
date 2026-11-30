@@ -17,6 +17,7 @@ import (
 	"ludra/internal/failure"
 	"ludra/internal/friends"
 	"ludra/internal/gifs"
+	"ludra/internal/github"
 	"ludra/internal/protocol"
 	"ludra/internal/unfurl"
 	"ludra/internal/voice"
@@ -45,6 +46,7 @@ type session struct {
 	ip        string
 	previews  *unfurl.Fetcher
 	gifs      *gifs.Client
+	github    *github.Service
 	user      *protocol.User
 	sessionID string
 	challenge *account.Challenge
@@ -52,6 +54,7 @@ type session struct {
 	handling  atomic.Bool
 	receiving atomic.Bool
 	later     []*protocol.ServerFrame
+	upload    *imageUpload
 	send      chan []byte
 }
 
@@ -364,6 +367,49 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		return s.setAvatar(ctx, payload.SetAvatar)
 	case *protocol.ClientFrame_RemoveAvatar:
 		return s.removeAvatar(ctx)
+	case *protocol.ClientFrame_GetProfile:
+		if !s.guard.profileReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.getProfile(ctx, payload.GetProfile)
+	case *protocol.ClientFrame_SetBio:
+		if !s.guard.bioChanges.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.setBio(ctx, payload.SetBio)
+	case *protocol.ClientFrame_SetProfileImage:
+		return s.setProfileImage(ctx, payload.SetProfileImage)
+	case *protocol.ClientFrame_RemoveBanner:
+		return s.removeBanner(ctx)
+	case *protocol.ClientFrame_StartEmailChange:
+		return s.startEmailChange(ctx, payload.StartEmailChange)
+	case *protocol.ClientFrame_ConfirmEmailChange:
+		return s.confirmEmailChange(ctx, payload.ConfirmEmailChange)
+	case *protocol.ClientFrame_SetConnectionsVisibility:
+		if !s.guard.friendChanges.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.setConnectionsVisibility(ctx, payload.SetConnectionsVisibility)
+	case *protocol.ClientFrame_GetConnections:
+		if !s.guard.profileReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.connections(ctx, s.github.State)
+	case *protocol.ClientFrame_ConnectGithub:
+		if !s.guard.githubLinks.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.connections(ctx, s.github.Connect)
+	case *protocol.ClientFrame_CancelGithub:
+		if !s.guard.profileReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.connections(ctx, s.github.Cancel)
+	case *protocol.ClientFrame_DisconnectGithub:
+		if !s.guard.profileReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.connections(ctx, s.github.Disconnect)
 	case *protocol.ClientFrame_StartCall:
 		return s.startCall(ctx, payload.StartCall)
 	case *protocol.ClientFrame_AnswerCall:
@@ -409,7 +455,7 @@ func (s *session) announce(presence protocol.Presence) {
 
 func (s *session) conversation(conversation chat.Conversation) *protocol.Conversation {
 	result := toConversation(conversation)
-	result.Peer.Presence = s.hub.presence(result.Peer.Id)
+	show(result.Peer, s.hub.presence(result.Peer.Id))
 	return result
 }
 

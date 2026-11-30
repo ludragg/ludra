@@ -40,8 +40,18 @@ func (q *Queries) DeleteCode(ctx context.Context, arg DeleteCodeParams) error {
 	return err
 }
 
+const deleteUserCodes = `-- name: DeleteUserCodes :exec
+DELETE FROM verification_codes
+WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserCodes(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, deleteUserCodes, userID)
+	return err
+}
+
 const getCode = `-- name: GetCode :one
-SELECT user_id, purpose, code_hash, attempts, created_at, expires_at FROM verification_codes
+SELECT user_id, purpose, code_hash, attempts, created_at, expires_at, target FROM verification_codes
 WHERE user_id = $1 AND purpose = $2
 `
 
@@ -60,15 +70,17 @@ func (q *Queries) GetCode(ctx context.Context, arg GetCodeParams) (VerificationC
 		&i.Attempts,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.Target,
 	)
 	return i, err
 }
 
 const saveCode = `-- name: SaveCode :exec
-INSERT INTO verification_codes (user_id, purpose, code_hash, expires_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO verification_codes (user_id, purpose, code_hash, expires_at, target)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (user_id, purpose) DO UPDATE SET
     code_hash = EXCLUDED.code_hash,
+    target = EXCLUDED.target,
     attempts = 0,
     created_at = now(),
     expires_at = EXCLUDED.expires_at
@@ -79,6 +91,7 @@ type SaveCodeParams struct {
 	Purpose   string
 	CodeHash  []byte
 	ExpiresAt time.Time
+	Target    string
 }
 
 func (q *Queries) SaveCode(ctx context.Context, arg SaveCodeParams) error {
@@ -87,6 +100,7 @@ func (q *Queries) SaveCode(ctx context.Context, arg SaveCodeParams) error {
 		arg.Purpose,
 		arg.CodeHash,
 		arg.ExpiresAt,
+		arg.Target,
 	)
 	return err
 }

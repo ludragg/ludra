@@ -11,21 +11,19 @@ import (
 )
 
 type hub struct {
-	mu        sync.RWMutex
-	sessions  map[string]map[*session]struct{}
-	invisible map[string]bool
-	busy      map[string]bool
+	mu       sync.RWMutex
+	sessions map[string]map[*session]struct{}
+	chosen   map[string]protocol.Presence
 }
 
 func newHub() *hub {
 	return &hub{
-		sessions:  make(map[string]map[*session]struct{}),
-		invisible: make(map[string]bool),
-		busy:      make(map[string]bool),
+		sessions: make(map[string]map[*session]struct{}),
+		chosen:   make(map[string]protocol.Presence),
 	}
 }
 
-func (h *hub) register(userID string, s *session, invisible, busy bool) (appeared bool) {
+func (h *hub) register(userID string, s *session, chosen protocol.Presence) (appeared bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -34,8 +32,7 @@ func (h *hub) register(userID string, s *session, invisible, busy bool) (appeare
 		h.sessions[userID] = make(map[*session]struct{})
 	}
 	h.sessions[userID][s] = struct{}{}
-	h.invisible[userID] = invisible
-	h.busy[userID] = busy
+	h.chosen[userID] = chosen
 	return !before && h.visible(userID)
 }
 
@@ -47,31 +44,25 @@ func (h *hub) unregister(userID string, s *session) (vanished bool) {
 	delete(h.sessions[userID], s)
 	if len(h.sessions[userID]) == 0 {
 		delete(h.sessions, userID)
-		delete(h.invisible, userID)
-		delete(h.busy, userID)
+		delete(h.chosen, userID)
 	}
 	return before && !h.visible(userID)
 }
 
-func (h *hub) setStatus(userID string, invisible, busy bool) (changed bool) {
+func (h *hub) setStatus(userID string, chosen protocol.Presence) (changed bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	before := h.status(userID)
-	h.invisible[userID] = invisible
-	h.busy[userID] = busy
+	h.chosen[userID] = chosen
 	return before != h.status(userID)
 }
 
 func (h *hub) status(userID string) protocol.Presence {
-	switch {
-	case !h.visible(userID):
+	if !h.visible(userID) {
 		return protocol.Presence_PRESENCE_OFFLINE
-	case h.busy[userID]:
-		return protocol.Presence_PRESENCE_BUSY
-	default:
-		return protocol.Presence_PRESENCE_ONLINE
 	}
+	return h.chosen[userID]
 }
 
 func (h *hub) connected(userID string) bool {
@@ -81,7 +72,7 @@ func (h *hub) connected(userID string) bool {
 }
 
 func (h *hub) visible(userID string) bool {
-	return len(h.sessions[userID]) > 0 && !h.invisible[userID]
+	return len(h.sessions[userID]) > 0 && h.chosen[userID] != protocol.Presence_PRESENCE_INVISIBLE
 }
 
 func (h *hub) disconnect(userID string, keep *session) {

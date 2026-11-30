@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { Avatar, Button, TextField } from "@/components";
   import { maxGroupMembers } from "@/helpers/group-summary";
   import { clean } from "@/helpers/text";
@@ -64,6 +65,8 @@
       onclose();
     }
   }
+
+  const hover = new Hover();
 </script>
 
 <svelte:window {onkeydown} />
@@ -97,6 +100,7 @@
         {#each friends as friend (friend.id)}
           {@const checked = picked.includes(friend.id)}
           <button
+            {@attach hover.on(friend.id)}
             type="button"
             class="group-dialog__pick"
             role="checkbox"
@@ -104,7 +108,7 @@
             disabled={!checked && left === 0}
             onclick={() => toggle(friend.id)}
           >
-            <Avatar user={friend} size="small" />
+            <Avatar user={friend} size="small" playing={hover.is(friend.id)} />
             <span class="group-dialog__name">{friend.username}</span>
             <span class="group-dialog__box" class:group-dialog__box--checked={checked}>
               {#if checked}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Sidebar } from "@/components";
   import DropZone from "@/components/drop-zone/drop-zone.svelte";
+  import ProfilePopup from "@/components/profile-popup/profile-popup.svelte";
   import ServerBar from "@/components/server-bar/server-bar.svelte";
   import StreamAudio from "@/components/stream-audio/stream-audio.svelte";
   import { t } from "@/i18n";
@@ -59,6 +60,8 @@
   </main>
 </div>
 
+<ProfilePopup />
+
 {#if calls.current && calls.watching}
   <StreamAudio stream={calls.screen} userId={calls.current.peer.id} />
 {:else if groupCall.watchingId}
@@ -97,7 +100,7 @@
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    background: var(--background-color);
+    background: linear-gradient(0deg, var(--dark-background-color) 50%, var(--background-color) 100%);
   }
 
   .chat__locked {

@@ -27,7 +27,7 @@
 - [x] Files of any type up to 2 GB, sent straight from your PC (nothing stored on the server), with drag and drop and
       photos and videos playing inside the chat
 - [x] GIFs, link previews (YouTube videos play inside the chat) and mentions
-- [x] Friends, blocking, and Online, Busy and Invisible status
+- [x] Friends, blocking, and Online, Away, Busy and Invisible status
 - [x] Voice and video calls in direct messages and groups, with noise suppression
 - [x] Screen sharing up to 1440p at 120 FPS, with system audio, switching screens without stopping
 - [x] Call verification with signed signaling and a safety code
@@ -79,6 +79,12 @@ emails. To send real emails, set the variables listed in [`.env.example`](.env.e
 
 The GIF picker uses [KLIPY](https://klipy.com/developers). Create a free key in their partner dashboard and set
 `LUDRA_KLIPY_KEY`; without it, the picker says GIFs are not available on that server.
+
+Linking a GitHub account in the settings gives the developer badge for a commit of yours on the `main` branch, the
+pioneer badge if you are one of the first five people to author a commit on it (bots and AI assistants do not count)
+and the bug hunter badge for an issue you opened that has the `valid bug` label. Create a [GitHub OAuth app](https://github.com/settings/developers), turn on
+**Enable Device Flow** and set `LUDRA_GITHUB_CLIENT_ID` to its client ID. No client secret is used. The repository
+checked is `ludragg/ludra`, or `LUDRA_GITHUB_REPO` if set.
 
 ## Project layout
 

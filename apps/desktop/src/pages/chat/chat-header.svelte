@@ -1,29 +1,42 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { Avatar, Status } from "@/components";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
+  import { startDirectCall } from "@/helpers/direct-call";
   import { t } from "@/i18n";
   import type { User } from "@/protocol/ludra/v1/models_pb";
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
 
   let { peer }: { peer: User } = $props();
 
-  async function call(camera: boolean) {
-    if (calls.coolingDown(peer)) {
-      return;
-    }
-    await groupCall.leave();
-    await calls.start(peer, camera);
-  }
-
   const canCall = $derived(calls.current?.peer.id !== peer.id && !groupCall.joining && chat.isFriend(peer.id));
+
+  const hover = new Hover();
 </script>
 
 <header class="chat-header">
-  <Avatar user={peer} size="small" />
+  <button
+    class="chat-header__avatar"
+    aria-label={t("profile.viewOf", { name: peer.username })}
+    aria-haspopup="dialog"
+    onclick={(event) => profiles.toggle(peer, event.currentTarget)}
+  >
+    <Avatar user={peer} size="small" playing={hover.is()} />
+  </button>
   <div class="chat-header__info">
-    <h1 class="chat-header__name">{peer.username}</h1>
+    <h1 class="chat-header__name">
+      <button
+        {@attach hover.on()}
+        class="chat-header__profile"
+        aria-haspopup="dialog"
+        onclick={(event) => profiles.toggle(peer, event.currentTarget)}
+      >
+        {peer.username}
+      </button>
+    </h1>
     <Status presence={peer.presence} />
   </div>
   {#if calls.error}
@@ -34,7 +47,7 @@
       class="chat-header__call"
       aria-label={t("call.start")}
       data-tooltip={t("call.start")}
-      onclick={() => call(false)}
+      onclick={() => startDirectCall(peer)}
     >
       <CallIcon name="phone" />
     </button>
@@ -43,7 +56,7 @@
         class="chat-header__call"
         aria-label={t("call.startVideo")}
         data-tooltip={t("call.startVideo")}
-        onclick={() => call(true)}
+        onclick={() => startDirectCall(peer, true)}
       >
         <CallIcon name="camera" />
       </button>
@@ -60,10 +73,32 @@
     border-bottom: 1px solid var(--border-color);
   }
 
+  .chat-header__avatar,
+  .chat-header__profile {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .chat-header__avatar {
+    display: flex;
+    border-radius: 50%;
+  }
+
+  .chat-header__profile {
+    font: inherit;
+    color: inherit;
+  }
+
+  .chat-header__profile:hover {
+    text-decoration: underline;
+  }
+
   .chat-header__info {
     flex-grow: 1;
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     line-height: 1.3;
   }
 

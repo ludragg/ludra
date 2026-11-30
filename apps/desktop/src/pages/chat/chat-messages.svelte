@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { onDestroy, tick } from "svelte";
   import { Avatar } from "@/components";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
@@ -15,7 +16,7 @@
   import { extensionFor, fileMessages, isMediaFile } from "@/helpers/files";
   import { openExternal } from "@/helpers/external";
   import { eventSummary, groupCallSummary, isEvent } from "@/helpers/group-summary";
-  import { clean, markup } from "@/helpers/text";
+  import { cleanMessage, markup } from "@/helpers/text";
   import { formatDay, formatTime, sameDay, toDate } from "@/helpers/time";
   import { t } from "@/i18n";
   import {
@@ -30,6 +31,7 @@
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { files } from "@/stores/files.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
 
   type Group = {
     key: string;
@@ -94,13 +96,27 @@
   const myId = $derived(chat.user?.id ?? "");
   const nameOf = (userId: string) => chat.nameOf(userId);
   const owner = $derived(isGroup && chat.active?.ownerId === myId);
-  const mentionable = $derived(
-    new Set(
-      (isGroup ? (chat.active?.members ?? []) : [chat.active?.peer, chat.user])
-        .filter((person) => person !== undefined && person !== null)
-        .map((person) => person.username.toLowerCase()),
+  const people = $derived(
+    (isGroup ? (chat.active?.members ?? []) : [chat.active?.peer, chat.user]).filter(
+      (person) => person !== undefined && person !== null,
     ),
   );
+  const mentionable = $derived(new Set(people.map((person) => person.username.toLowerCase())));
+
+  function viewMention(event: Event, mention: string) {
+    const username = mention.slice(1).toLowerCase();
+    const person = people.find((candidate) => candidate.username.toLowerCase() === username);
+    if (person) {
+      profiles.toggle(person, event.currentTarget as Element);
+    }
+  }
+
+  function mentionKey(event: KeyboardEvent, mention: string) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      viewMention(event, mention);
+    }
+  }
 
   function editable(message: Message): boolean {
     return message.kind === MessageKind.TEXT && message.senderId === myId;
@@ -190,7 +206,7 @@
 
   async function saveEdit(event: SubmitEvent, message: Message) {
     event.preventDefault();
-    const content = clean(editing?.content ?? "");
+    const content = cleanMessage(editing?.content ?? "");
     editing = null;
     if (!content || content === message.content) {
       return;
@@ -198,11 +214,19 @@
     await chat.editMessage(message.id, content).catch(() => undefined);
   }
 
-  function editKey(event: KeyboardEvent) {
+  function editKey(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
     if (event.key === "Escape") {
       event.preventDefault();
       editing = null;
+    } else if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
     }
+  }
+
+  function focusEnd(field: HTMLTextAreaElement) {
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
   }
 
   $effect(() => {
@@ -274,6 +298,8 @@
       list.scrollTop += list.scrollHeight - height;
     }
   }
+
+  const hover = new Hover();
 </script>
 
 {#snippet body(content: string)}
@@ -283,7 +309,16 @@
         {span.text}
       </a>
     {:else if span.mention}
-      <span class="chat-messages__mention">{span.text}</span>
+      <span
+        class="chat-messages__mention"
+        role="button"
+        tabindex="0"
+        aria-haspopup="dialog"
+        onclick={(event) => viewMention(event, span.text)}
+        onkeydown={(event) => mentionKey(event, span.text)}
+      >
+        {span.text}
+      </span>
     {:else}
       {span.text}
     {/if}
@@ -359,20 +394,41 @@
           aria-label={t("chat.replyOpen")}
           onclick={() => jump(reply.messageId)}
         >
-          <span class="chat-messages__reply-avatar"><Avatar user={replied} size="fill" /></span>
-          <span class="chat-messages__reply-author">{replied.username}</span>
+          <span class="chat-messages__reply-avatar">
+            <Avatar user={replied} size="fill" playing={hover.is(`reply:${reply.messageId}:${group.messages[0].id}`)} />
+          </span>
+          <span
+            class="chat-messages__reply-author"
+            {@attach hover.on(`reply:${reply.messageId}:${group.messages[0].id}`)}
+          >
+            {replied.username}
+          </span>
           <span class="chat-messages__reply-text">{quoted(reply)}</span>
         </button>
       {/if}
       <article class="chat-messages__group" class:chat-messages__group--replying={reply}>
-        <span class="chat-messages__avatar" role="presentation" oncontextmenu={(event) => openMenu(event, who)}>
-          <Avatar user={who} />
-        </span>
+        <button
+          type="button"
+          class="chat-messages__avatar"
+          aria-label={t("profile.viewOf", { name: who.username })}
+          aria-haspopup="dialog"
+          onclick={(event) => profiles.toggle(who, event.currentTarget)}
+          oncontextmenu={(event) => openMenu(event, who)}
+        >
+          <Avatar user={who} playing={hover.is(group.messages[0].id)} />
+        </button>
         <div class="chat-messages__content">
           <header class="chat-messages__meta">
-            <span class="chat-messages__author" role="presentation" oncontextmenu={(event) => openMenu(event, who)}>
+            <button
+              {@attach hover.on(group.messages[0].id)}
+              type="button"
+              class="chat-messages__author"
+              aria-haspopup="dialog"
+              onclick={(event) => profiles.toggle(who, event.currentTarget)}
+              oncontextmenu={(event) => openMenu(event, who)}
+            >
               {who.username}
-            </span>
+            </button>
             <time class="chat-messages__time">{group.time}</time>
           </header>
           {#each group.messages as message (message.id)}
@@ -385,15 +441,15 @@
             >
               {#if editing?.id === message.id}
                 <form class="chat-messages__edit" onsubmit={(event) => saveEdit(event, message)}>
-                  <input
+                  <textarea
                     class="chat-messages__edit-input"
+                    rows="1"
                     aria-label={t("chat.editMessage")}
                     maxlength="4000"
                     autocomplete="off"
                     bind:value={editing.content}
                     onkeydown={editKey}
-                    {@attach (input) => input.focus()}
-                  />
+                    {@attach focusEnd}></textarea>
                   <span class="chat-messages__edit-hint">
                     {t("chat.escapeTo")}
                     <button type="button" class="chat-messages__edit-link" onclick={() => (editing = null)}>
@@ -723,14 +779,26 @@
     gap: 8px;
   }
 
+  .chat-messages__avatar,
+  .chat-messages__author {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
   .chat-messages__avatar {
     display: flex;
     align-self: flex-start;
+    border-radius: 50%;
   }
 
   .chat-messages__author {
     font-weight: 600;
     color: var(--muted-color);
+  }
+
+  .chat-messages__author:hover {
+    text-decoration: underline;
   }
 
   .chat-messages__time {
@@ -819,8 +887,15 @@
   }
 
   .chat-messages__edit-input {
-    height: 38px;
-    padding: 0 12px;
+    min-height: 38px;
+    max-height: 40vh;
+    padding: 8px 12px;
+    field-sizing: content;
+    overflow-y: auto;
+    resize: none;
+    font: inherit;
+    line-height: 20px;
+    tab-size: 4;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.3);
     outline: 0;
@@ -855,6 +930,11 @@
     background: color-mix(in srgb, var(--brand-color) 18%, transparent);
     color: color-mix(in srgb, var(--brand-color) 45%, #ffffff);
     font-weight: 500;
+    cursor: pointer;
+  }
+
+  .chat-messages__mention:hover {
+    background: color-mix(in srgb, var(--brand-color) 30%, transparent);
   }
 
   .chat-messages__expired {
@@ -866,6 +946,7 @@
   .chat-messages__text {
     margin: 0;
     white-space: pre-wrap;
+    tab-size: 4;
     overflow-wrap: anywhere;
   }
 

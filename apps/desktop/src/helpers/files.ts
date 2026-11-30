@@ -45,18 +45,6 @@ export function isMediaFile(file: FileRef): boolean {
   return viewableTypes.has(file.mime) || playableTypes.has(file.mime);
 }
 
-export const autoDownloadLimits = [
-  1024 * 1024,
-  5 * 1024 * 1024,
-  10 * 1024 * 1024,
-  20 * 1024 * 1024,
-  50 * 1024 * 1024,
-  100 * 1024 * 1024,
-  500 * 1024 * 1024,
-  1024 * 1024 * 1024,
-  maxDirectBytes,
-];
-
 export const viewableTypes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"]);
 export const playableTypes = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 export const listenableTypes = new Set(["audio/mpeg", "audio/wav", "audio/ogg", "audio/flac", "audio/mp4"]);

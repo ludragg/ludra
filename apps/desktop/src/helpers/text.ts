@@ -4,6 +4,16 @@ export function clean(text: string): string {
   return text.replace(edges, "");
 }
 
+export function cleanMessage(text: string): string {
+  const trimmed = clean(text);
+  if (!trimmed.includes("\n")) {
+    return trimmed;
+  }
+  const start = text.indexOf(trimmed);
+  const indentation = text.slice(text.lastIndexOf("\n", start) + 1, start).replace(/[^ \t]/g, "");
+  return indentation + trimmed;
+}
+
 export type TextSpan = { text: string; href?: string; mention?: boolean };
 
 const links = /(?<=^|[\s(<[{"'])(?:https?:\/\/|www\.)[^\s\p{Cf}]+/giu;

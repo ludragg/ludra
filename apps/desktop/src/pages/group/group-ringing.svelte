@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { Avatar, GroupAvatar } from "@/components";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
@@ -17,15 +18,17 @@
     chat.select(ringing.conversationId).catch(() => undefined);
     groupCall.join(ringing.conversationId, chat.user.id);
   }
+
+  const hover = new Hover();
 </script>
 
 <div class="group-ringing">
-  <div class="group-ringing__card" role="alertdialog" aria-label={t("call.incomingDialog")}>
+  <div class="group-ringing__card" role="alertdialog" aria-label={t("call.incomingDialog")} {@attach hover.on()}>
     <span class="group-ringing__avatar">
       {#if group}
         <GroupAvatar id={group.id} avatar={group.avatar} size="ringing" />
       {:else}
-        <Avatar user={ringing.starter} size="ringing" />
+        <Avatar user={ringing.starter} size="ringing" playing={hover.is()} />
       {/if}
     </span>
     <div class="group-ringing__text">

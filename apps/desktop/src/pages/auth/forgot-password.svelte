@@ -1,5 +1,6 @@
 <script lang="ts">
   import { TextField } from "@/components";
+  import { validEmail } from "@/helpers/email";
   import { t } from "@/i18n";
   import { CodePurpose } from "@/protocol/ludra/v1/client_pb";
   import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
@@ -10,15 +11,13 @@
 
   let { navigate }: { navigate: Navigate } = $props();
 
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
   let email = $state("");
   let error = $state("");
   let submitting = $state(false);
 
   async function submit() {
     const address = email.trim();
-    if (!emailPattern.test(address)) {
+    if (!validEmail(address)) {
       error = t("common.invalidEmail");
       return;
     }

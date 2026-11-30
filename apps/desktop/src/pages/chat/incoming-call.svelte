@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { Avatar } from "@/components";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
@@ -7,11 +8,13 @@
   let { call }: { call: Current } = $props();
 
   const peer = $derived(call.peer);
+
+  const hover = new Hover();
 </script>
 
 <div class="incoming-call">
-  <div class="incoming-call__card" role="alertdialog" aria-label={t("call.incomingDialog")}>
-    <span class="incoming-call__avatar"><Avatar user={peer} size="ringing" /></span>
+  <div class="incoming-call__card" role="alertdialog" aria-label={t("call.incomingDialog")} {@attach hover.on()}>
+    <span class="incoming-call__avatar"><Avatar user={peer} size="ringing" playing={hover.is()} /></span>
     <div class="incoming-call__text">
       <span class="incoming-call__name">{peer.username}</span>
       <span class="incoming-call__hint">{t("call.incoming")}</span>

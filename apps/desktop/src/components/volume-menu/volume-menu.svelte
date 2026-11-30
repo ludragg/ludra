@@ -10,6 +10,7 @@
     x,
     y,
     onchange,
+    onprofile,
     onclose,
   }: {
     id: string;
@@ -19,6 +20,7 @@
     x: number;
     y: number;
     onchange: (percent: number) => void;
+    onprofile?: () => void;
     onclose: () => void;
   } = $props();
 
@@ -26,7 +28,8 @@
 
   const width = 240;
   const left = $derived(Math.min(x, window.innerWidth - width - 8));
-  const top = $derived(Math.min(y, window.innerHeight - (latency === undefined ? 96 : 128)));
+  const height = $derived((latency === undefined ? 96 : 128) + (onprofile ? 40 : 0));
+  const top = $derived(Math.min(y, window.innerHeight - height));
 
   function onpointerdown(event: PointerEvent) {
     if (!menu?.contains(event.target as Node)) {
@@ -59,9 +62,29 @@
     </div>
   {/if}
   <Slider {id} {label} {value} {onchange} />
+  {#if onprofile}
+    <button class="volume-menu__profile" onclick={onprofile}>{t("profile.view")}</button>
+  {/if}
 </div>
 
 <style>
+  .volume-menu__profile {
+    width: 100%;
+    height: 32px;
+    margin-top: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted-color);
+    font-size: var(--hint-font-size);
+    font-weight: 600;
+    transition: background ease 0.1s;
+  }
+
+  .volume-menu__profile:hover {
+    background: var(--active-color);
+  }
+
   .volume-menu__latency {
     margin-bottom: 10px;
     display: flex;

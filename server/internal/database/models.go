@@ -42,6 +42,17 @@ type Friendship struct {
 	CreatedAt time.Time
 }
 
+type GithubLink struct {
+	UserID    string
+	GithubID  int64
+	Login     string
+	Developer bool
+	BugHunter bool
+	CheckedAt time.Time
+	CreatedAt time.Time
+	Pioneer   bool
+}
+
 type GroupAvatar struct {
 	ConversationID string
 	Image          []byte
@@ -104,6 +115,13 @@ type Participant struct {
 	JoinedAt       time.Time
 }
 
+type ProfileImage struct {
+	UserID    string
+	Kind      string
+	Image     []byte
+	UpdatedAt time.Time
+}
+
 type Session struct {
 	ID        string
 	UserID    string
@@ -113,18 +131,24 @@ type Session struct {
 }
 
 type User struct {
-	ID                string
-	Username          string
-	CreatedAt         time.Time
-	Email             string
-	PasswordHash      string
-	EmailVerifiedAt   *time.Time
-	Invisible         bool
-	Avatar            string
-	TwoFactor         bool
-	Busy              bool
-	IdentityKey       string
-	UsernameChangedAt *time.Time
+	ID                    string
+	Username              string
+	CreatedAt             time.Time
+	Email                 string
+	PasswordHash          string
+	EmailVerifiedAt       *time.Time
+	Invisible             bool
+	Avatar                string
+	TwoFactor             bool
+	Busy                  bool
+	IdentityKey           string
+	UsernameChangedAt     *time.Time
+	Bio                   string
+	Banner                string
+	Animation             string
+	Badges                []string
+	ConnectionsVisibility string
+	Away                  bool
 }
 
 type VerificationCode struct {
@@ -134,4 +158,5 @@ type VerificationCode struct {
 	Attempts  int32
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	Target    string
 }

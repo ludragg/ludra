@@ -12,7 +12,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at
+RETURNING id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away
 `
 
 type CreateUserParams struct {
@@ -37,12 +37,18 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Busy,
 		&i.IdentityKey,
 		&i.UsernameChangedAt,
+		&i.Bio,
+		&i.Banner,
+		&i.Animation,
+		&i.Badges,
+		&i.ConnectionsVisibility,
+		&i.Away,
 	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
 WHERE id = $1
 `
 
@@ -62,12 +68,18 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.Busy,
 		&i.IdentityKey,
 		&i.UsernameChangedAt,
+		&i.Bio,
+		&i.Banner,
+		&i.Animation,
+		&i.Badges,
+		&i.ConnectionsVisibility,
+		&i.Away,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -87,12 +99,18 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error
 		&i.Busy,
 		&i.IdentityKey,
 		&i.UsernameChangedAt,
+		&i.Bio,
+		&i.Banner,
+		&i.Animation,
+		&i.Badges,
+		&i.ConnectionsVisibility,
+		&i.Away,
 	)
 	return i, err
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
 WHERE lower(username) = lower($1) OR lower(email) = lower($1)
 `
 
@@ -112,12 +130,18 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 		&i.Busy,
 		&i.IdentityKey,
 		&i.UsernameChangedAt,
+		&i.Bio,
+		&i.Banner,
+		&i.Animation,
+		&i.Badges,
+		&i.ConnectionsVisibility,
+		&i.Away,
 	)
 	return i, err
 }
 
 const getVerifiedUserByUsername = `-- name: GetVerifiedUserByUsername :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
 WHERE lower(username) = lower($1) AND email_verified_at IS NOT NULL
 `
 
@@ -137,6 +161,12 @@ func (q *Queries) GetVerifiedUserByUsername(ctx context.Context, lower string) (
 		&i.Busy,
 		&i.IdentityKey,
 		&i.UsernameChangedAt,
+		&i.Bio,
+		&i.Banner,
+		&i.Animation,
+		&i.Badges,
+		&i.ConnectionsVisibility,
+		&i.Away,
 	)
 	return i, err
 }
@@ -242,7 +272,7 @@ func (q *Queries) MarkEmailVerified(ctx context.Context, id string) error {
 }
 
 const setAvatar = `-- name: SetAvatar :exec
-UPDATE users SET avatar = $2
+UPDATE users SET avatar = $2, animation = ''
 WHERE id = $1
 `
 
@@ -253,6 +283,36 @@ type SetAvatarParams struct {
 
 func (q *Queries) SetAvatar(ctx context.Context, arg SetAvatarParams) error {
 	_, err := q.db.Exec(ctx, setAvatar, arg.ID, arg.Avatar)
+	return err
+}
+
+const setConnectionsVisibility = `-- name: SetConnectionsVisibility :exec
+UPDATE users SET connections_visibility = $2
+WHERE id = $1
+`
+
+type SetConnectionsVisibilityParams struct {
+	ID                    string
+	ConnectionsVisibility string
+}
+
+func (q *Queries) SetConnectionsVisibility(ctx context.Context, arg SetConnectionsVisibilityParams) error {
+	_, err := q.db.Exec(ctx, setConnectionsVisibility, arg.ID, arg.ConnectionsVisibility)
+	return err
+}
+
+const setEmail = `-- name: SetEmail :exec
+UPDATE users SET email = $2
+WHERE id = $1
+`
+
+type SetEmailParams struct {
+	ID    string
+	Email string
+}
+
+func (q *Queries) SetEmail(ctx context.Context, arg SetEmailParams) error {
+	_, err := q.db.Exec(ctx, setEmail, arg.ID, arg.Email)
 	return err
 }
 
@@ -272,7 +332,7 @@ func (q *Queries) SetIdentityKey(ctx context.Context, arg SetIdentityKeyParams) 
 }
 
 const setStatus = `-- name: SetStatus :exec
-UPDATE users SET invisible = $2, busy = $3
+UPDATE users SET invisible = $2, busy = $3, away = $4
 WHERE id = $1
 `
 
@@ -280,10 +340,16 @@ type SetStatusParams struct {
 	ID        string
 	Invisible bool
 	Busy      bool
+	Away      bool
 }
 
 func (q *Queries) SetStatus(ctx context.Context, arg SetStatusParams) error {
-	_, err := q.db.Exec(ctx, setStatus, arg.ID, arg.Invisible, arg.Busy)
+	_, err := q.db.Exec(ctx, setStatus,
+		arg.ID,
+		arg.Invisible,
+		arg.Busy,
+		arg.Away,
+	)
 	return err
 }
 

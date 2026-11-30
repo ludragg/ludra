@@ -14,14 +14,18 @@ type Challenge struct {
 }
 
 func (c Challenge) Hint() string {
-	at := strings.LastIndex(c.Email, "@")
+	return maskEmail(c.Email)
+}
+
+func maskEmail(email string) string {
+	at := strings.LastIndex(email, "@")
 	if at < 0 {
 		return ""
 	}
 
-	local := []rune(c.Email[:at])
+	local := []rune(email[:at])
 	visible := min(2, max(len(local)-1, 1))
-	return string(local[:visible]) + "•••" + c.Email[at:]
+	return string(local[:visible]) + "•••" + email[at:]
 }
 
 func (s *Service) VerifyTwoFactor(ctx context.Context, userID, code string) (Outcome, error) {
@@ -29,7 +33,7 @@ func (s *Service) VerifyTwoFactor(ctx context.Context, userID, code string) (Out
 	if err != nil {
 		return Outcome{}, err
 	}
-	if err := s.checkCode(ctx, user.ID, PurposeTwoFactor, code); err != nil {
+	if _, err := s.checkCode(ctx, user.ID, PurposeTwoFactor, code); err != nil {
 		return Outcome{}, err
 	}
 	return s.startSession(ctx, user)

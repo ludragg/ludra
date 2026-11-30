@@ -6,14 +6,18 @@ import {
   FriendState,
   MessageKind,
   Presence,
+  ProfileImageKind,
   type Conversation,
   type Friend,
   type GroupCall,
   type Message,
+  type Profile,
   type User,
+  Visibility,
 } from "@/protocol/ludra/v1/models_pb";
 import { Client, ServerError, type Account, type SignIn } from "@/services/client";
 import { isCall } from "@/helpers/call-summary";
+import type { Area } from "@/helpers/crop";
 import { avatarTypes, maxUploadBytes, toAvatar } from "@/helpers/image";
 import { messageText } from "@/helpers/message-text";
 import {
@@ -34,6 +38,7 @@ import { serverUrl } from "@/services/server";
 import { clearSessionToken, readSessionToken, saveSessionToken } from "@/services/session-token";
 import { callTarget, friendsTarget, onToastOpen, showToast } from "@/services/toast";
 import { calls } from "@/stores/call.svelte";
+import { connections } from "@/stores/connections.svelte";
 import { files } from "@/stores/files.svelte";
 import { focus } from "@/stores/focus";
 import { groupCall } from "@/stores/group-call.svelte";
@@ -51,6 +56,8 @@ export type View = "friends" | "settings";
 
 export type SidebarTab = "direct" | "group";
 
+export type SettingsTab = "account" | "voice" | "system" | "notifications";
+
 export type Next = { verify: string } | { twoFactor: string } | null;
 
 const retryDelays = [1000, 2000, 4000, 8000, 15_000];
@@ -63,6 +70,7 @@ class ChatStore {
   photoError = $state("");
   sending = $state("");
   renamedAt = $state<number | null>(null);
+  connectionsVisibility = $state(Visibility.PUBLIC);
   restoring = $state(true);
   reconnecting = $state(false);
   offline = $state(false);
@@ -73,6 +81,7 @@ class ChatStore {
   blocked = $state<User[]>([]);
   activeId = $state<string | null>(null);
   sidebarTab = $state<SidebarTab>("direct");
+  settingsTab = $state<SettingsTab>("account");
   names = $state<Record<string, string>>({});
   groupPhotoError = $state<{ conversationId: string; message: string } | null>(null);
   threads = $state<Record<string, Thread>>({});
@@ -238,6 +247,8 @@ class ChatStore {
     client.onFriendRemoved = (userId) => this.#unfriend(userId);
     client.onUserUpdated = (user) => this.#userUpdated(user);
     client.onTwoFactorChanged = (enabled) => (this.twoFactor = enabled);
+    client.onEmailChanged = (email) => (this.email = email);
+    client.onVisibilityChanged = (visibility) => (this.connectionsVisibility = visibility);
     client.onConversationUpdated = (conversation) => this.#upsert(conversation);
     client.onBlocked = (users) => (this.blocked = users);
     client.onConversationRemoved = (conversationId) => this.#removeConversation(conversationId);
@@ -255,6 +266,7 @@ class ChatStore {
     calls.attach(client);
     groupCall.attach(client);
     files.attach(client);
+    connections.attach(client);
     groupCall.friendly = (userId) => this.isFriend(userId);
     groupCall.nameOf = (userId) => this.nameOf(userId);
 
@@ -264,6 +276,7 @@ class ChatStore {
     this.email = account.email;
     this.twoFactor = account.twoFactor;
     this.renamedAt = account.renamedAt;
+    this.connectionsVisibility = account.connectionsVisibility;
     this.names = {};
     this.#remember(account.user);
     for (const friend of friends) {
@@ -439,8 +452,16 @@ class ChatStore {
   }
 
   showSettings() {
+    if (this.activeId !== null || this.view !== "settings") {
+      this.settingsTab = "account";
+    }
     this.activeId = null;
     this.view = "settings";
+  }
+
+  editProfile() {
+    this.showSettings();
+    this.settingsTab = "account";
   }
 
   isBlocked(userId: string) {
@@ -484,6 +505,18 @@ class ChatStore {
     await this.#client!.changePassword(currentPassword, newPassword);
   }
 
+  async requestEmailChange(email: string, password: string) {
+    await this.#client!.startEmailChange(email, password, preferences.values.language);
+  }
+
+  async confirmEmailChange(code: string) {
+    this.email = await this.#client!.confirmEmailChange(code, preferences.values.language);
+  }
+
+  async setConnectionsVisibility(visibility: Visibility) {
+    this.connectionsVisibility = await this.#client!.setConnectionsVisibility(visibility);
+  }
+
   async setTwoFactor(enabled: boolean, password = "") {
     await this.#client!.setTwoFactor(enabled, password);
     this.twoFactor = enabled;
@@ -495,6 +528,28 @@ class ChatStore {
 
   async removeAvatar() {
     this.#userUpdated(await this.#client!.removeAvatar());
+  }
+
+  profile(userId: string): Promise<Profile> {
+    return this.#client!.getProfile(userId);
+  }
+
+  setBio(bio: string): Promise<Profile> {
+    return this.#client!.setBio(bio);
+  }
+
+  async setAnimatedAvatar(animation: Uint8Array, still: Uint8Array, crop: Area): Promise<Profile> {
+    const profile = await this.#client!.uploadProfileImage(ProfileImageKind.PHOTO, animation, still, crop);
+    this.#userUpdated(profile.user!);
+    return profile;
+  }
+
+  setBanner(image: Uint8Array, crop?: Area): Promise<Profile> {
+    return this.#client!.uploadProfileImage(ProfileImageKind.BANNER, image, undefined, crop);
+  }
+
+  removeBanner(): Promise<Profile> {
+    return this.#client!.removeBanner();
   }
 
   async setUsername(username: string) {
@@ -1010,6 +1065,7 @@ class ChatStore {
     calls.detach();
     groupCall.detach();
     trust.detach();
+    connections.detach();
     this.#client = null;
   }
 
@@ -1029,11 +1085,13 @@ class ChatStore {
     groupCall.detach();
     files.detach();
     trust.detach();
+    connections.reset();
     this.#client = null;
     this.user = null;
     this.email = "";
     this.twoFactor = false;
     this.renamedAt = null;
+    this.connectionsVisibility = Visibility.PUBLIC;
     this.view = "friends";
     this.conversations = [];
     this.friends = [];

@@ -19,7 +19,8 @@ bash setup.sh
 `setup.sh` installs Docker, opens the firewall ports below and creates `.env` with a random database password, a random TURN secret and the VPS public IP.
 
 Edit `.env` and fill in the domain, the SMTP settings and, for the GIF picker, `LUDRA_KLIPY_KEY` (a free key from
-[KLIPY](https://klipy.com/developers)):
+[KLIPY](https://klipy.com/developers)). To let people link their GitHub accounts, also set `LUDRA_GITHUB_CLIENT_ID`
+(see the [main README](../README.md)):
 
 ```bash
 nano .env

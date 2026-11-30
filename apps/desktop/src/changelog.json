@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.6.0",
+    "notes": {
+      "pt": {
+        "features": [
+          "Perfis: clique na foto ou no nome de alguém para ver o banner, a bio, as insígnias e os botões para mandar mensagem ou ligar. O seu é editado em Configurações › Conta.",
+          "A foto e o banner podem ser GIFs, e dá para recortar a imagem antes de enviar. A foto animada se mexe quando você passa o mouse na pessoa, na conversa que está aberta e, na chamada, enquanto ela fala.",
+          "Insígnias: todas as contas ganham a Primeira Ninhada. As outras aparecem ao conectar o GitHub: para quem já contribuiu com o código do Ludra ou reportou um bug que foi confirmado.",
+          "Ao conectar o GitHub, seu perfil pode mostrar um link para ele. Em Configurações › Conta › Privacidade, escolha quem vê: Público, Privado ou Só amigos. As insígnias aparecem para todos.",
+          "Dá para trocar o e-mail da conta. O código de confirmação vai para o e-mail novo, e o antigo recebe um aviso.",
+          "Novo status \"Ausente\", para avisar que você não está por perto. Notificações e chamadas continuam funcionando normalmente.",
+          "Na chamada, clicar em uma pessoa abre o perfil dela, mesmo durante uma transmissão. Para assistir, clique na miniatura \"Assistir\".",
+          "Quem transmite e quem assiste agora ouvem um som quando alguém começa ou para de assistir. Os sons de início e fim de transmissão ficaram mais suaves.",
+          "O tamanho do download automático agora pode ser digitado, de 1MB a 2GB."
+        ],
+        "fixes": [
+          "Textos com várias linhas, como trechos de código, não são mais juntados numa linha só: o recuo é mantido ao enviar e ao editar. Use Shift+Enter para quebrar a linha.",
+          "O degradê no fundo das telas voltou."
+        ]
+      },
+      "en": {
+        "features": [
+          "Profiles: click someone's photo or name to see their banner, bio, badges and buttons to message or call them. Edit yours in Settings › Account.",
+          "Your photo and banner can be GIFs, and you can crop an image before sending it. An animated photo moves while you hover over the person, in the conversation you have open and, in a call, while they speak.",
+          "Badges: every account gets First Brood. The others come from connecting GitHub: for people who have contributed to Ludra's code or reported a bug that was confirmed.",
+          "When you connect GitHub, your profile can show a link to it. In Settings › Account › Privacy, choose who sees it: Public, Private or Friends only. Badges are visible to everyone.",
+          "You can change your account's e-mail. The confirmation code goes to the new address, and the old one gets a notice.",
+          "New \"Away\" status, to let people know you are not around. Notifications and calls keep working as usual.",
+          "In a call, clicking a person opens their profile, even while they are streaming. To watch, click the \"Watch\" thumbnail.",
+          "Streamers and viewers now hear a sound when someone starts or stops watching. The sounds for a stream starting and ending are softer.",
+          "The automatic download size can now be typed in, from 1MB to 2GB."
+        ],
+        "fixes": [
+          "Text with several lines, such as code snippets, is no longer joined into a single line: indentation is kept when sending and editing. Use Shift+Enter for a new line.",
+          "The gradient in the screen backgrounds is back."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.5.2",
     "notes": {
       "pt": {

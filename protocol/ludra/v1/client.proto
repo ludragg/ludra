@@ -61,6 +61,17 @@ message ClientFrame {
     SendGif send_gif = 53;
     SendDirectFile send_direct_file = 55;
     FileSignal file_signal = 57;
+    GetProfile get_profile = 59;
+    SetBio set_bio = 60;
+    SetProfileImage set_profile_image = 61;
+    RemoveBanner remove_banner = 62;
+    GetConnections get_connections = 63;
+    ConnectGitHub connect_github = 64;
+    CancelGitHub cancel_github = 65;
+    DisconnectGitHub disconnect_github = 66;
+    StartEmailChange start_email_change = 67;
+    ConfirmEmailChange confirm_email_change = 68;
+    SetConnectionsVisibility set_connections_visibility = 69;
   }
   reserved 58;
 }
@@ -126,6 +137,55 @@ message SetAvatar {
 }
 
 message RemoveAvatar {}
+
+message GetProfile {
+  string user_id = 1;
+}
+
+message SetBio {
+  string bio = 1;
+}
+
+message SetProfileImage {
+  ProfileImageKind kind = 1;
+  bytes data = 2;
+  uint32 offset = 3;
+  uint32 total = 4;
+  bytes still = 5;
+  ImageCrop crop = 6;
+}
+
+message ImageCrop {
+  uint32 x = 1;
+  uint32 y = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+}
+
+message RemoveBanner {}
+
+message GetConnections {}
+
+message ConnectGitHub {}
+
+message CancelGitHub {}
+
+message DisconnectGitHub {}
+
+message StartEmailChange {
+  string email = 1;
+  string password = 2;
+  string locale = 3;
+}
+
+message ConfirmEmailChange {
+  string code = 1;
+  string locale = 2;
+}
+
+message SetConnectionsVisibility {
+  Visibility visibility = 1;
+}
 
 message Resume {
   string token = 1;

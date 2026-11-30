@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import Avatar from "@/components/avatar/avatar.svelte";
@@ -63,6 +64,8 @@
       invoke("toast_layout", { height: items.length ? height : 0 }).catch(() => undefined);
     }
   });
+
+  const hover = new Hover();
 </script>
 
 <div
@@ -75,11 +78,15 @@
 >
   {#each items as item (item.key)}
     <div class="toasts__item">
-      <button class="toasts__open" onclick={() => open(item)}>
+      <button class="toasts__open" onclick={() => open(item)} {@attach hover.on(String(item.key))}>
         {#if item.kind === "group"}
           <GroupAvatar id={item.id} avatar={item.avatar} size="large" />
         {:else}
-          <Avatar user={{ id: item.id, username: item.name, avatar: item.avatar }} size="large" />
+          <Avatar
+            user={{ id: item.id, username: item.name, avatar: item.avatar }}
+            size="large"
+            playing={hover.is(String(item.key))}
+          />
         {/if}
         <span class="toasts__text">
           <span class="toasts__title">{item.title}</span>

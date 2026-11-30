@@ -443,6 +443,7 @@ class GroupCallStore {
       this.#sender?.remove(viewer);
     }
     if (dropped.length) {
+      playCue("viewerLeave");
       this.#syncCapture();
       this.#viewersChanged();
     } else if (this.#lockedViewers().join() !== this.#announcedLocks) {
@@ -558,6 +559,7 @@ class GroupCallStore {
       }
       if (message.sharing && this.watchingId === signal.peerId && this.lockedBy(signal.peerId)) {
         this.#showLocked(signal.peerId);
+        playCue("viewerLeave");
         this.#closeReceiver();
         this.watchingId = null;
         this.screen = null;
@@ -754,13 +756,21 @@ class GroupCallStore {
       this.#showLocked(peerId);
       return;
     }
-    this.unwatch();
+    this.#stopWatching();
     this.watchingId = peerId;
+    playCue("viewerJoin");
     this.#refreshScreen(peerId);
     this.#client?.sendSignal(current.id, SignalKind.STATE, watchMessage(true), peerId).catch(() => undefined);
   }
 
   unwatch() {
+    if (this.watchingId) {
+      playCue("viewerLeave");
+      this.#stopWatching();
+    }
+  }
+
+  #stopWatching() {
     const current = this.current;
     const peerId = this.watchingId;
     if (!peerId) {
@@ -778,10 +788,14 @@ class GroupCallStore {
     if (watching && this.#share && this.#viewerLocked(peerId)) {
       this.#shareState();
     } else if (watching && this.#share) {
+      if (!this.#viewers.has(peerId)) {
+        playCue("viewerJoin");
+      }
       this.#viewers.add(peerId);
       this.#viewersChanged();
       await this.#serve(peerId);
     } else if (this.#viewers.delete(peerId)) {
+      playCue("viewerLeave");
       this.#sender?.remove(peerId);
       this.#syncCapture();
       this.#viewersChanged();

@@ -2,8 +2,11 @@
   import Avatar from "@/components/avatar/avatar.svelte";
   import type { User } from "@/protocol/ludra/v1/models_pb";
 
-  let { user, stream = null }: { user: Pick<User, "id" | "username" | "avatar">; stream?: MediaStream | null } =
-    $props();
+  let {
+    user,
+    stream = null,
+    speaking = false,
+  }: { user: Pick<User, "id" | "username" | "avatar">; stream?: MediaStream | null; speaking?: boolean } = $props();
 
   function play(video: HTMLVideoElement) {
     if (video.srcObject !== stream) {
@@ -17,7 +20,7 @@
   <video class="call-tile" autoplay muted playsinline disablepictureinpicture {@attach play}></video>
 {:else}
   <span class="call-tile call-tile--photo">
-    <Avatar {user} size="fill" />
+    <Avatar {user} size="fill" playing={speaking} />
   </span>
 {/if}
 

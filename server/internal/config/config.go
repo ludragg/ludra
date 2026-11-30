@@ -16,6 +16,8 @@ type Config struct {
 	Proxies     []netip.Prefix
 	UpdatesRepo string
 	KlipyKey    string
+	GitHubID    string
+	GitHubRepo  string
 	Mail        mail.Config
 	Turn        voice.Config
 }
@@ -28,6 +30,8 @@ func Load() Config {
 		Proxies:     prefixes(env("LUDRA_TRUSTED_PROXIES", "")),
 		UpdatesRepo: env("LUDRA_UPDATES_REPO", "ludragg/ludra"),
 		KlipyKey:    env("LUDRA_KLIPY_KEY", ""),
+		GitHubID:    env("LUDRA_GITHUB_CLIENT_ID", ""),
+		GitHubRepo:  env("LUDRA_GITHUB_REPO", "ludragg/ludra"),
 		Mail: mail.Config{
 			Host:     env("LUDRA_SMTP_HOST", ""),
 			Port:     env("LUDRA_SMTP_PORT", "587"),

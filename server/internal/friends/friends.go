@@ -224,6 +224,10 @@ func (s *Service) Unblock(ctx context.Context, userID, otherID string) error {
 	return nil
 }
 
+func (s *Service) HasBlocked(ctx context.Context, userID, otherID string) (bool, error) {
+	return s.queries.HasBlocked(ctx, database.HasBlockedParams{UserID: userID, BlockedID: otherID})
+}
+
 func (s *Service) ListBlocked(ctx context.Context, userID string) ([]Blocked, error) {
 	rows, err := s.queries.ListBlocked(ctx, userID)
 	if err != nil {

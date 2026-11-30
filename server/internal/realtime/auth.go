@@ -32,18 +32,13 @@ func (s *session) signIn(start func() (account.Outcome, error)) *protocol.Server
 	}
 
 	session := outcome.Session
-	presence := protocol.Presence_PRESENCE_ONLINE
-	switch {
-	case session.Invisible:
-		presence = protocol.Presence_PRESENCE_INVISIBLE
-	case session.Busy:
-		presence = protocol.Presence_PRESENCE_BUSY
-	}
+	chosen := chosenPresence(session.Status)
 
 	s.sessionID = session.ID
-	s.user = &protocol.User{Id: session.UserID, Username: session.Username, Avatar: session.Avatar, Presence: presence}
+	s.user = &protocol.User{Id: session.UserID, Username: session.Username, Avatar: session.Avatar}
+	show(s.user, chosen)
 	s.conn.SetReadLimit(signedInFrameSize)
-	if s.hub.register(s.user.Id, s, session.Invisible, session.Busy) {
+	if s.hub.register(s.user.Id, s, chosen) {
 		s.announce(s.hub.presence(s.user.Id))
 	}
 	if incoming := s.calls.ringing(s.user.Id); incoming != nil {
@@ -81,6 +76,7 @@ func (s *session) signOut() {
 		s.announce(protocol.Presence_PRESENCE_OFFLINE)
 	}
 	s.user = nil
+	s.upload = nil
 	s.sessionID = ""
 	s.conn.SetReadLimit(maxFrameSize)
 	s.expires = time.Now().Add(authTimeout)

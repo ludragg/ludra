@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { tick } from "svelte";
   import { Avatar, Button } from "@/components";
@@ -6,7 +7,7 @@
   import GifPicker from "@/components/gif-picker/gif-picker.svelte";
   import VoiceRecorder from "@/components/voice-recorder/voice-recorder.svelte";
   import type { Picked } from "@/helpers/files";
-  import { clean, markup } from "@/helpers/text";
+  import { clean, cleanMessage, markup } from "@/helpers/text";
   import { t } from "@/i18n";
   import { ConversationKind, type User } from "@/protocol/ludra/v1/models_pb";
   import type { Gif } from "@/protocol/ludra/v1/server_pb";
@@ -21,7 +22,7 @@
   let attach = $state<HTMLElement>();
   let gifOpen = $state(false);
   let gifArea = $state<HTMLElement>();
-  let input = $state<HTMLInputElement>();
+  let input = $state<HTMLTextAreaElement>();
   let mirror = $state<HTMLElement>();
   let mention = $state<{ start: number; query: string } | null>(null);
   let selected = $state(0);
@@ -46,7 +47,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const text = clean(content);
+    const text = cleanMessage(content);
     if (!text && chat.staged.length === 0) {
       return;
     }
@@ -69,9 +70,14 @@
 
   function sync() {
     if (mirror && input) {
-      mirror.scrollLeft = input.scrollLeft;
+      mirror.scrollTop = input.scrollTop;
     }
   }
+
+  $effect(() => {
+    void content;
+    sync();
+  });
 
   function detect() {
     const caret = input?.selectionStart ?? content.length;
@@ -112,8 +118,17 @@
     }
   }
 
+  function press(event: KeyboardEvent) {
+    navigate(event);
+    if (!event.defaultPrevented && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      input?.form?.requestSubmit();
+    }
+  }
+
   function moved(event: KeyboardEvent) {
-    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+    const vertical = candidates.length === 0 && (event.key === "ArrowUp" || event.key === "ArrowDown");
+    if (vertical || ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
       detect();
     }
   }
@@ -197,6 +212,8 @@
       gifOpen = false;
     }
   }
+
+  const hover = new Hover();
 </script>
 
 <svelte:window onclick={outside} onkeydown={escape} />
@@ -207,6 +224,7 @@
       <span class="chat-composer__mentions-title">{t("chat.members")}</span>
       {#each candidates as person, index (person.id)}
         <button
+          {@attach hover.on(person.id)}
           type="button"
           role="option"
           class="chat-composer__mention"
@@ -217,7 +235,7 @@
           onmouseenter={() => (selected = index)}
           onclick={() => choose(person)}
         >
-          <Avatar user={person} size="small" />
+          <Avatar user={person} size="small" playing={hover.is(person.id)} />
           {person.username}
         </button>
       {/each}
@@ -329,14 +347,15 @@
       </div>
       <label for="message" class="sr-only">{t("chat.message")}</label>
       <div class="chat-composer__field">
-        <div class="chat-composer__mirror" aria-hidden="true" bind:this={mirror}>
+        <div class="chat-composer__text chat-composer__mirror" aria-hidden="true" bind:this={mirror}>
           {#each markup(content, names) as span}{#if span.mention}<span class="chat-composer__highlight"
                 >{span.text}</span
-              >{:else}{span.text}{/if}{/each}
+              >{:else}{span.text}{/if}{/each}{"\u200b"}
         </div>
-        <input
+        <textarea
           id="message"
-          class="chat-composer__input"
+          class="chat-composer__text chat-composer__input"
+          rows="1"
           bind:this={input}
           bind:value={content}
           placeholder={t("chat.messageTo", { name: recipient })}
@@ -348,7 +367,7 @@
             detect();
             sync();
           }}
-          onkeydown={navigate}
+          onkeydown={press}
           onkeyup={(event) => {
             moved(event);
             sync();
@@ -359,12 +378,9 @@
           }}
           onscroll={sync}
           onblur={() => (mention = null)}
-          role="combobox"
-          aria-expanded={candidates.length > 0}
           aria-controls="mention-list"
           aria-autocomplete="list"
-          {@attach (input) => input.focus()}
-        />
+          {@attach (input) => input.focus()}></textarea>
       </div>
       <div class="chat-composer__gifs" bind:this={gifArea}>
         <button
@@ -468,7 +484,7 @@
   .chat-composer__form {
     padding: 4px 10px;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 10px;
     border-radius: 8px;
     background: var(--dark-background-color);
@@ -529,9 +545,17 @@
     border-color: rgba(255, 255, 255, 0.3);
   }
 
-  .chat-composer__attach {
+  .chat-composer__attach,
+  .chat-composer__gifs {
     position: relative;
+    height: 40px;
     flex: none;
+    display: flex;
+    align-items: center;
+  }
+
+  .chat-composer__form > :global(.button) {
+    margin-bottom: 2px;
   }
 
   .chat-composer__plus {
@@ -563,7 +587,7 @@
   .chat-composer__menu {
     position: absolute;
     left: -10px;
-    bottom: calc(100% + 14px);
+    bottom: calc(100% + 6px);
     z-index: 10;
     width: 200px;
     padding: 6px;
@@ -595,11 +619,6 @@
     flex: none;
   }
 
-  .chat-composer__gifs {
-    position: relative;
-    flex: none;
-  }
-
   .chat-composer__gif {
     height: 28px;
     padding: 0 8px;
@@ -628,25 +647,31 @@
   .chat-composer__picker {
     position: absolute;
     right: -96px;
-    bottom: calc(100% + 14px);
+    bottom: calc(100% + 8px);
     z-index: 10;
   }
 
   .chat-composer__field {
     position: relative;
     min-width: 0;
-    height: 40px;
     flex-grow: 1;
+  }
+
+  .chat-composer__text {
+    padding: 10px 4px;
+    font: inherit;
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 4;
+    scrollbar-gutter: stable;
   }
 
   .chat-composer__mirror {
     position: absolute;
     inset: 0;
-    padding: 0 4px;
     overflow: hidden;
     color: var(--muted-color);
-    line-height: 40px;
-    white-space: pre;
     pointer-events: none;
   }
 
@@ -661,13 +686,23 @@
   .chat-composer__input {
     position: relative;
     width: 100%;
-    height: 40px;
-    padding: 0 4px;
+    min-height: 40px;
+    max-height: clamp(80px, 18vh, 200px);
+    display: block;
+    field-sizing: content;
+    overflow-y: auto;
+    resize: none;
     border: 0;
     outline: 0;
     background: transparent;
     color: transparent;
     caret-color: var(--muted-color);
+  }
+
+  .chat-composer__input::placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .chat-composer__icon {

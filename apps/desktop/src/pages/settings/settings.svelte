@@ -1,20 +1,22 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { t, type Key } from "@/i18n";
+  import { chat, type SettingsTab } from "@/stores/chat.svelte";
+  import { cropRequest } from "./crop-request.svelte";
   import SettingsAccount from "./settings-account.svelte";
+  import SettingsCropDialog from "./settings-crop-dialog.svelte";
   import SettingsNotifications from "./settings-notifications.svelte";
   import SettingsSystem from "./settings-system.svelte";
   import SettingsVoice from "./settings-voice.svelte";
 
-  type Tab = "account" | "voice" | "system" | "notifications";
-
-  const tabs: { id: Tab; label: Key }[] = [
+  const tabs: { id: SettingsTab; label: Key }[] = [
     { id: "account", label: "settings.account" },
     { id: "voice", label: "settings.voice" },
     { id: "system", label: "settings.system" },
     { id: "notifications", label: "settings.notifications" },
   ];
 
-  let tab = $state<Tab>("account");
+  onDestroy(() => cropRequest.finish(null));
 </script>
 
 <header class="settings__header">
@@ -40,10 +42,10 @@
     {#each tabs as item (item.id)}
       <button
         class="settings__tab"
-        class:settings__tab--active={tab === item.id}
+        class:settings__tab--active={chat.settingsTab === item.id}
         role="tab"
-        aria-selected={tab === item.id}
-        onclick={() => (tab = item.id)}
+        aria-selected={chat.settingsTab === item.id}
+        onclick={() => (chat.settingsTab = item.id)}
       >
         {t(item.label)}
       </button>
@@ -52,18 +54,26 @@
 </header>
 
 <section class="settings__content" aria-label={t("settings.title")}>
-  <div class="settings__panel">
-    {#if tab === "account"}
+  <div class="settings__panel" class:settings__panel--wide={chat.settingsTab === "account"}>
+    {#if chat.settingsTab === "account"}
       <SettingsAccount />
-    {:else if tab === "voice"}
+    {:else if chat.settingsTab === "voice"}
       <SettingsVoice />
-    {:else if tab === "system"}
+    {:else if chat.settingsTab === "system"}
       <SettingsSystem />
     {:else}
       <SettingsNotifications />
     {/if}
   </div>
 </section>
+
+{#if cropRequest.current}
+  <SettingsCropDialog
+    kind={cropRequest.current.kind}
+    source={cropRequest.current.source}
+    onclose={(area) => cropRequest.finish(area)}
+  />
+{/if}
 
 <style>
   .settings__header {
@@ -142,5 +152,9 @@
 
   .settings__panel {
     max-width: 560px;
+  }
+
+  .settings__panel--wide {
+    max-width: 816px;
   }
 </style>

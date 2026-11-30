@@ -1,21 +1,34 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import type { Snippet } from "svelte";
   import { Avatar, Status } from "@/components";
+  import { t } from "@/i18n";
   import { FriendState, type Friend } from "@/protocol/ludra/v1/models_pb";
+  import { profiles } from "@/stores/profiles.svelte";
 
   let { friend, children }: { friend: Friend; children: Snippet } = $props();
 
   const user = $derived(friend.user!);
+
+  const hover = new Hover();
 </script>
 
-<li class="friend-row">
-  <Avatar {user} />
-  <div class="friend-row__info">
-    <span class="friend-row__name">{user.username}</span>
-    {#if friend.state === FriendState.ACCEPTED}
-      <Status presence={user.presence} />
-    {/if}
-  </div>
+<li class="friend-row" {@attach hover.on()}>
+  <button
+    class="friend-row__profile"
+    aria-label={t("profile.viewOf", { name: user.username })}
+    aria-haspopup="dialog"
+    onclick={(event) => profiles.toggle(user, event.currentTarget)}
+  >
+    <Avatar {user} playing={hover.is()} />
+    <span class="friend-row__info">
+      <span class="friend-row__name">{user.username}</span>
+      {#if friend.state === FriendState.ACCEPTED}
+        <Status presence={user.presence} />
+      {/if}
+    </span>
+  </button>
+  <span class="friend-row__space"></span>
   {@render children()}
 </li>
 
@@ -34,9 +47,27 @@
     background: var(--surface-color);
   }
 
+  .friend-row__profile {
+    min-width: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .friend-row__profile:hover .friend-row__name {
+    text-decoration: underline;
+  }
+
+  .friend-row__space {
+    flex-grow: 1;
+  }
+
   .friend-row__info {
     min-width: 0;
-    flex-grow: 1;
     display: flex;
     flex-direction: column;
     line-height: 1.3;

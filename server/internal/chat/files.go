@@ -59,7 +59,7 @@ func (s *Service) SendDirectFile(ctx context.Context, senderID, conversationID s
 			return database.Message{}, nil, nil, ErrInvalidFile
 		}
 	}
-	content = strings.TrimFunc(content, invisible)
+	content = trimMessage(content)
 	if utf8.RuneCountInString(content) > maxMessageLength {
 		return database.Message{}, nil, nil, ErrMessageTooLong
 	}

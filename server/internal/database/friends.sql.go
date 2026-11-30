@@ -163,6 +163,25 @@ func (q *Queries) GetFriend(ctx context.Context, arg GetFriendParams) (GetFriend
 	return i, err
 }
 
+const hasBlocked = `-- name: HasBlocked :one
+SELECT EXISTS (
+    SELECT 1 FROM blocks
+    WHERE user_id = $1 AND blocked_id = $2
+)
+`
+
+type HasBlockedParams struct {
+	UserID    string
+	BlockedID string
+}
+
+func (q *Queries) HasBlocked(ctx context.Context, arg HasBlockedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasBlocked, arg.UserID, arg.BlockedID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasFriendRequest = `-- name: HasFriendRequest :one
 SELECT EXISTS (
     SELECT 1 FROM friend_requests

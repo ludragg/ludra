@@ -15,6 +15,7 @@
   import CallVolumeMenu from "@/pages/chat/call-volume-menu.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { preferences } from "@/stores/preferences.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
   import { groupCall, type GroupCurrent } from "@/stores/group-call.svelte";
 
   let { call, group }: { call: GroupCurrent | null; group: Conversation } = $props();
@@ -80,17 +81,13 @@
     }
   }
 
-  function watchHint(peerId: string, name: string): string {
-    return t(groupCall.lockedBy(peerId) ? "screen.locked" : "screen.watch", { name });
-  }
-
   function openMenu(event: MouseEvent, user: User) {
     event.preventDefault();
     menu = { user, x: event.clientX, y: event.clientY };
   }
 
   function menuKey(event: KeyboardEvent, user: User) {
-    if (event.key === "Enter" || event.key === "ContextMenu") {
+    if (event.key === "ContextMenu") {
       event.preventDefault();
       const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
       menu = { user, x: box.left, y: box.bottom + 8 };
@@ -163,6 +160,7 @@
     style:min-height={watchingNow ? undefined : `${layout.minHeight + tileRoom}px`}
   >
     {#each people as person (person.id)}
+      {@const adjustable = !!call && !person.self && !person.ringing}
       <div class="group-call__person">
         <span
           class="group-call__avatar"
@@ -170,24 +168,16 @@
           class:group-call__avatar--ringing={person.ringing}
           class:group-call__avatar--camera={!!person.camera}
         >
-          {#if person.self || person.ringing || !call}
-            <CallTile user={person.user} stream={person.camera} />
-          {:else}
-            <button
-              class="group-call__adjust"
-              aria-haspopup="dialog"
-              aria-label={person.live
-                ? watchHint(person.id, person.user.username)
-                : t("call.userVolume", { name: person.user.username })}
-              data-tooltip={person.live ? watchHint(person.id, person.user.username) : undefined}
-              class:group-call__adjust--live={person.live}
-              onclick={() => person.live && groupCall.watch(person.id)}
-              oncontextmenu={(event) => openMenu(event, person.user)}
-              onkeydown={(event) => menuKey(event, person.user)}
-            >
-              <CallTile user={person.user} stream={person.camera} />
-            </button>
-          {/if}
+          <button
+            class="group-call__adjust"
+            aria-haspopup="dialog"
+            aria-label={t("profile.viewOf", { name: person.user.username })}
+            onclick={(event) => profiles.toggle(person.user, event.currentTarget)}
+            oncontextmenu={(event) => adjustable && openMenu(event, person.user)}
+            onkeydown={(event) => adjustable && menuKey(event, person.user)}
+          >
+            <CallTile user={person.user} stream={person.camera} speaking={person.speaking && !person.muted} />
+          </button>
           {#if person.deafened || person.muted}
             <span
               class="group-call__badge"
@@ -436,7 +426,6 @@
     border: 0;
     border-radius: inherit;
     background: transparent;
-    cursor: context-menu;
   }
 
   .group-call__badge {
@@ -561,10 +550,6 @@
     letter-spacing: 0.04em;
     white-space: nowrap;
     pointer-events: none;
-  }
-
-  .group-call__adjust--live {
-    cursor: pointer;
   }
 
   .group-call__previews {

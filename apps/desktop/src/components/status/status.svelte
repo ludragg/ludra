@@ -11,6 +11,7 @@
     class:status__dot--online={presence === Presence.ONLINE}
     class:status__dot--invisible={presence === Presence.INVISIBLE}
     class:status__dot--busy={presence === Presence.BUSY}
+    class:status__dot--away={presence === Presence.AWAY}
   ></span>
   <span class="status__label">{presenceLabel(presence)}</span>
 </span>
@@ -38,6 +39,10 @@
 
   .status__dot--online {
     background: var(--success-color);
+  }
+
+  .status__dot--away {
+    background: var(--away-color);
   }
 
   .status__dot--busy {

@@ -10,6 +10,7 @@ enum Presence {
   PRESENCE_OFFLINE = 2;
   PRESENCE_INVISIBLE = 3;
   PRESENCE_BUSY = 4;
+  PRESENCE_AWAY = 5;
 }
 
 enum FriendState {
@@ -24,6 +25,44 @@ message User {
   string username = 2;
   Presence presence = 3;
   string avatar = 4;
+  bool away = 5;
+}
+
+enum Badge {
+  BADGE_UNSPECIFIED = 0;
+  BADGE_PIONEER = 1;
+  BADGE_DEVELOPER = 2;
+  BADGE_BUG_HUNTER = 3;
+  BADGE_ALPHA = 4;
+}
+
+enum Visibility {
+  VISIBILITY_UNSPECIFIED = 0;
+  VISIBILITY_PUBLIC = 1;
+  VISIBILITY_FRIENDS = 2;
+  VISIBILITY_PRIVATE = 3;
+}
+
+enum ProfileImageKind {
+  PROFILE_IMAGE_KIND_UNSPECIFIED = 0;
+  PROFILE_IMAGE_KIND_PHOTO = 1;
+  PROFILE_IMAGE_KIND_BANNER = 2;
+}
+
+message Profile {
+  User user = 1;
+  string bio = 2;
+  string banner = 3;
+  string animation = 4;
+  repeated Badge badges = 5;
+  string github = 6;
+}
+
+message GitHubConnection {
+  string login = 1;
+  bool developer = 2;
+  bool bug_hunter = 3;
+  bool pioneer = 4;
 }
 
 enum MessageKind {

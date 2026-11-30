@@ -1,0 +1,152 @@
+package realtime
+
+import (
+	"context"
+	"image"
+	"slices"
+
+	"ludra/internal/imaging"
+	"ludra/internal/protocol"
+)
+
+const maxStillBytes = 64 << 10
+
+var badgeOrder = []struct {
+	name  string
+	badge protocol.Badge
+}{
+	{"pioneer", protocol.Badge_BADGE_PIONEER},
+	{"developer", protocol.Badge_BADGE_DEVELOPER},
+	{"bug_hunter", protocol.Badge_BADGE_BUG_HUNTER},
+	{"alpha", protocol.Badge_BADGE_ALPHA},
+}
+
+type imageUpload struct {
+	kind  protocol.ProfileImageKind
+	total int
+	data  []byte
+	still []byte
+	crop  image.Rectangle
+}
+
+func (s *session) getProfile(ctx context.Context, req *protocol.GetProfile) *protocol.ServerFrame {
+	return s.profile(ctx, req.UserId)
+}
+
+func (s *session) setBio(ctx context.Context, req *protocol.SetBio) *protocol.ServerFrame {
+	if err := s.account.SetBio(ctx, s.user.Id, req.Bio); err != nil {
+		return failed(err)
+	}
+	return s.profile(ctx, s.user.Id)
+}
+
+func (s *session) removeBanner(ctx context.Context) *protocol.ServerFrame {
+	if !s.guard.avatarChanges.Allow(s.user.Id) {
+		return tooManyRequests()
+	}
+	if err := s.account.RemoveBanner(ctx, s.user.Id); err != nil {
+		return failed(err)
+	}
+	return s.profile(ctx, s.user.Id)
+}
+
+func (s *session) setProfileImage(ctx context.Context, req *protocol.SetProfileImage) *protocol.ServerFrame {
+	if req.Offset == 0 {
+		s.upload = nil
+		known := req.Kind == protocol.ProfileImageKind_PROFILE_IMAGE_KIND_PHOTO ||
+			req.Kind == protocol.ProfileImageKind_PROFILE_IMAGE_KIND_BANNER
+		if !known || req.Total == 0 || req.Total > imaging.MaxAnimationBytes || len(req.Still) > maxStillBytes {
+			return invalidUpload()
+		}
+		if !s.guard.avatarChanges.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		s.upload = &imageUpload{kind: req.Kind, total: int(req.Total), still: req.Still, crop: cropArea(req.Crop)}
+	}
+
+	upload := s.upload
+	if upload == nil || upload.kind != req.Kind || int(req.Offset) != len(upload.data) ||
+		len(req.Data) == 0 || len(req.Data) > upload.total-len(upload.data) {
+		s.upload = nil
+		return invalidUpload()
+	}
+	upload.data = append(upload.data, req.Data...)
+	if len(upload.data) < upload.total {
+		return ackFrame()
+	}
+
+	s.upload = nil
+	if upload.kind == protocol.ProfileImageKind_PROFILE_IMAGE_KIND_BANNER {
+		if err := s.account.SetBanner(ctx, s.user.Id, upload.data, upload.crop); err != nil {
+			return failed(err)
+		}
+	} else {
+		avatar, err := s.account.SetAnimatedAvatar(ctx, s.user.Id, upload.data, upload.still, upload.crop)
+		if err != nil {
+			return failed(err)
+		}
+		s.updateAvatar(avatar)
+	}
+	return s.profile(ctx, s.user.Id)
+}
+
+func (s *session) profile(ctx context.Context, userID string) *protocol.ServerFrame {
+	row, err := s.account.Profile(ctx, userID)
+	if err != nil {
+		return failed(err)
+	}
+
+	user := &protocol.User{Id: row.ID, Username: row.Username, Avatar: row.Avatar}
+	shown, err := s.seesPresence(ctx, row.ID)
+	if err != nil {
+		return failed(err)
+	}
+	if shown {
+		show(user, s.hub.presence(row.ID))
+	}
+
+	profile := &protocol.Profile{
+		User:      user,
+		Bio:       row.Bio,
+		Banner:    row.Banner,
+		Animation: row.Animation,
+	}
+	if row.GithubLogin != "" {
+		shown, err := s.sharesConnections(ctx, row.ID, row.ConnectionsVisibility)
+		if err != nil {
+			return failed(err)
+		}
+		if shown {
+			profile.Github = row.GithubLogin
+		}
+	}
+	for _, entry := range badgeOrder {
+		if slices.Contains(row.Badges, entry.name) {
+			profile.Badges = append(profile.Badges, entry.badge)
+		}
+	}
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_ProfileData{ProfileData: &protocol.ProfileData{Profile: profile}},
+	}
+}
+
+func (s *session) seesPresence(ctx context.Context, ownerID string) (bool, error) {
+	if ownerID == s.user.Id {
+		return true, nil
+	}
+	blocked, err := s.friends.HasBlocked(ctx, ownerID, s.user.Id)
+	if err != nil || blocked {
+		return false, err
+	}
+	audience, err := s.account.PresenceIDs(ctx, ownerID)
+	return slices.Contains(audience, s.user.Id), err
+}
+
+func cropArea(crop *protocol.ImageCrop) image.Rectangle {
+	x, y := int(crop.GetX()), int(crop.GetY())
+	return image.Rect(x, y, x+int(crop.GetWidth()), y+int(crop.GetHeight()))
+}
+
+func invalidUpload() *protocol.ServerFrame {
+	return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid image upload")
+}

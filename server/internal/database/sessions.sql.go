@@ -88,23 +88,27 @@ SELECT
     u.avatar,
     u.invisible,
     u.busy,
+    u.away,
     u.two_factor,
-    u.username_changed_at
+    u.username_changed_at,
+    u.connections_visibility
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
 `
 
 type GetSessionRow struct {
-	SessionID         string
-	ID                string
-	Username          string
-	Email             string
-	Avatar            string
-	Invisible         bool
-	Busy              bool
-	TwoFactor         bool
-	UsernameChangedAt *time.Time
+	SessionID             string
+	ID                    string
+	Username              string
+	Email                 string
+	Avatar                string
+	Invisible             bool
+	Busy                  bool
+	Away                  bool
+	TwoFactor             bool
+	UsernameChangedAt     *time.Time
+	ConnectionsVisibility string
 }
 
 func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error) {
@@ -118,8 +122,10 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 		&i.Avatar,
 		&i.Invisible,
 		&i.Busy,
+		&i.Away,
 		&i.TwoFactor,
 		&i.UsernameChangedAt,
+		&i.ConnectionsVisibility,
 	)
 	return i, err
 }

@@ -1,12 +1,21 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import Avatar from "@/components/avatar/avatar.svelte";
   import Status from "@/components/status/status.svelte";
   import { t } from "@/i18n";
   import { chat } from "@/stores/chat.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
   import SidebarStatusMenu from "./sidebar-status-menu.svelte";
 
   let menuOpen = $state(false);
   let profile = $state<HTMLElement>();
+
+  function viewProfile() {
+    menuOpen = false;
+    if (chat.user && profile) {
+      profiles.showBeside(chat.user, profile.getBoundingClientRect());
+    }
+  }
 
   function onpointerdown(event: PointerEvent) {
     if (menuOpen && !profile?.contains(event.target as Node)) {
@@ -19,6 +28,8 @@
       menuOpen = false;
     }
   }
+
+  const hover = new Hover();
 </script>
 
 <svelte:window {onpointerdown} {onkeydown} />
@@ -26,16 +37,17 @@
 {#if chat.user}
   <div class="sidebar-profile" bind:this={profile}>
     {#if menuOpen}
-      <SidebarStatusMenu onclose={() => (menuOpen = false)} />
+      <SidebarStatusMenu onprofile={viewProfile} onclose={() => (menuOpen = false)} />
     {/if}
     <button
+      {@attach hover.on()}
       class="sidebar-profile__identity"
       aria-haspopup="menu"
       aria-expanded={menuOpen}
       aria-label={t("sidebar.changeStatus")}
       onclick={() => (menuOpen = !menuOpen)}
     >
-      <Avatar user={chat.user} />
+      <Avatar user={chat.user} playing={hover.is()} />
       <span class="sidebar-profile__info">
         <span class="sidebar-profile__name">{chat.user.username}</span>
         <Status presence={chat.user.presence} />

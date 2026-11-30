@@ -28,11 +28,19 @@ SELECT * FROM users
 WHERE id = $1;
 
 -- name: SetStatus :exec
-UPDATE users SET invisible = $2, busy = $3
+UPDATE users SET invisible = $2, busy = $3, away = $4
 WHERE id = $1;
 
 -- name: SetAvatar :exec
-UPDATE users SET avatar = $2
+UPDATE users SET avatar = $2, animation = ''
+WHERE id = $1;
+
+-- name: SetEmail :exec
+UPDATE users SET email = $2
+WHERE id = $1;
+
+-- name: SetConnectionsVisibility :exec
+UPDATE users SET connections_visibility = $2
 WHERE id = $1;
 
 -- name: SetTwoFactor :exec

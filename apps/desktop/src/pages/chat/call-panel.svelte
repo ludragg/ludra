@@ -14,6 +14,7 @@
   import type { User } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
   import { preferences } from "@/stores/preferences.svelte";
+  import { profiles } from "@/stores/profiles.svelte";
   import CallVolumeMenu from "./call-volume-menu.svelte";
 
   let { call }: { call: Current } = $props();
@@ -34,7 +35,7 @@
   }
 
   function menuKey(event: KeyboardEvent, user: User) {
-    if (event.key === "Enter" || event.key === "ContextMenu") {
+    if (event.key === "ContextMenu") {
       event.preventDefault();
       const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
       menu = { user, x: box.left, y: box.bottom + 8 };
@@ -79,10 +80,6 @@
   const tileGap = 32;
   const tileRoom = 16;
 
-  function watchHint(name: string): string {
-    return t(calls.peerLocked ? "screen.locked" : "screen.watch", { name });
-  }
-
   let peopleWidth = $state(0);
   let peopleHeight = $state(0);
 
@@ -114,22 +111,16 @@
     class:call-panel__person--ringing={ringing}
     class:call-panel__person--camera={!!stream}
   >
-    {#if adjustable}
-      <button
-        class="call-panel__adjust"
-        aria-haspopup="dialog"
-        aria-label={live ? watchHint(user.username) : t("call.userVolume", { name: user.username })}
-        data-tooltip={live ? watchHint(user.username) : undefined}
-        class:call-panel__adjust--live={live}
-        onclick={() => live && calls.watch()}
-        oncontextmenu={(event) => openMenu(event, user)}
-        onkeydown={(event) => menuKey(event, user)}
-      >
-        <CallTile {user} {stream} />
-      </button>
-    {:else}
-      <CallTile {user} {stream} />
-    {/if}
+    <button
+      class="call-panel__adjust"
+      aria-haspopup="dialog"
+      aria-label={t("profile.viewOf", { name: user.username })}
+      onclick={(event) => profiles.toggle(user, event.currentTarget)}
+      oncontextmenu={(event) => adjustable && openMenu(event, user)}
+      onkeydown={(event) => adjustable && menuKey(event, user)}
+    >
+      <CallTile {user} {stream} speaking={speaking && !muted} />
+    </button>
     {#if deafened || muted}
       <span
         class="call-panel__badge"
@@ -429,11 +420,6 @@
     border: 0;
     border-radius: inherit;
     background: transparent;
-    cursor: context-menu;
-  }
-
-  .call-panel__adjust--live {
-    cursor: pointer;
   }
 
   .call-panel__badge {

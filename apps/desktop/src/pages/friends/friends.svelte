@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, type Key } from "@/i18n";
-  import { FriendState, Presence, type Friend } from "@/protocol/ludra/v1/models_pb";
+  import { isAround } from "@/helpers/presence";
+  import { FriendState, type Friend } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
   import FriendAction from "./friend-action.svelte";
   import FriendRow from "./friend-row.svelte";
@@ -18,9 +19,7 @@
   let tab = $state<Tab>("online");
 
   const accepted = $derived(chat.friends.filter(({ state }) => state === FriendState.ACCEPTED));
-  const online = $derived(
-    accepted.filter(({ user }) => user?.presence === Presence.ONLINE || user?.presence === Presence.BUSY),
-  );
+  const online = $derived(accepted.filter(({ user }) => isAround(user?.presence)));
   const incoming = $derived(chat.friends.filter(({ state }) => state === FriendState.INCOMING));
   const outgoing = $derived(chat.friends.filter(({ state }) => state === FriendState.OUTGOING));
 

@@ -21,6 +21,7 @@ const (
 	PurposeVerifyEmail   Purpose = "verify_email"
 	PurposeResetPassword Purpose = "reset_password"
 	PurposeTwoFactor     Purpose = "two_factor"
+	PurposeChangeEmail   Purpose = "change_email"
 )
 
 const (
@@ -30,6 +31,15 @@ const (
 )
 
 func (s *Service) sendCode(ctx context.Context, user database.User, purpose Purpose, locale string) error {
+	return s.deliverCode(ctx, user, purpose, locale, user.Email, "")
+}
+
+func (s *Service) deliverCode(
+	ctx context.Context,
+	user database.User,
+	purpose Purpose,
+	locale, recipient, target string,
+) error {
 	existing, err := s.queries.GetCode(ctx, database.GetCodeParams{UserID: user.ID, Purpose: string(purpose)})
 	if err == nil && time.Since(existing.CreatedAt) < codeCooldown {
 		return ErrCodeCooldown
@@ -48,35 +58,36 @@ func (s *Service) sendCode(ctx context.Context, user database.User, purpose Purp
 		Purpose:   string(purpose),
 		CodeHash:  hashCode(user.ID, code),
 		ExpiresAt: time.Now().Add(codeLifetime),
+		Target:    target,
 	})
 	if err != nil {
 		return err
 	}
 
 	message := codeMessage(purpose, locale, user.Username, code)
-	return s.mailer.Send(ctx, user.Email, message.subject, message.body)
+	return s.mailer.Send(ctx, recipient, message.subject, message.body)
 }
 
-func (s *Service) checkCode(ctx context.Context, userID string, purpose Purpose, code string) error {
+func (s *Service) checkCode(ctx context.Context, userID string, purpose Purpose, code string) (string, error) {
 	key := database.GetCodeParams{UserID: userID, Purpose: string(purpose)}
 	row, err := s.queries.GetCode(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrInvalidCode
+		return "", ErrInvalidCode
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	if time.Now().After(row.ExpiresAt) || row.Attempts >= maxCodeAttempts {
-		return errors.Join(ErrInvalidCode, s.deleteCode(ctx, userID, purpose))
+		return "", errors.Join(ErrInvalidCode, s.deleteCode(ctx, userID, purpose))
 	}
 
 	if subtle.ConstantTimeCompare(hashCode(userID, code), row.CodeHash) != 1 {
 		attempt := database.CountCodeAttemptParams{UserID: userID, Purpose: string(purpose)}
-		return errors.Join(ErrInvalidCode, s.queries.CountCodeAttempt(ctx, attempt))
+		return "", errors.Join(ErrInvalidCode, s.queries.CountCodeAttempt(ctx, attempt))
 	}
 
-	return s.deleteCode(ctx, userID, purpose)
+	return row.Target, s.deleteCode(ctx, userID, purpose)
 }
 
 func (s *Service) deleteCode(ctx context.Context, userID string, purpose Purpose) error {

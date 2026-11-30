@@ -21,7 +21,7 @@ func (s *session) friend(friend friends.Friend) *protocol.Friend {
 		Presence: protocol.Presence_PRESENCE_OFFLINE,
 	}
 	if friend.State == friends.Accepted {
-		user.Presence = s.hub.presence(friend.ID)
+		show(user, s.hub.presence(friend.ID))
 	}
 	return &protocol.Friend{User: user, State: friendStates[friend.State]}
 }
@@ -123,21 +123,15 @@ func (s *session) relate(friend friends.Friend, mirror friends.State) *protocol.
 }
 
 func (s *session) setPresence(ctx context.Context, req *protocol.SetPresence) *protocol.ServerFrame {
-	var invisible, busy bool
-	switch req.Presence {
-	case protocol.Presence_PRESENCE_ONLINE:
-	case protocol.Presence_PRESENCE_INVISIBLE:
-		invisible = true
-	case protocol.Presence_PRESENCE_BUSY:
-		busy = true
-	default:
+	status, ok := requestedStatus(req.Presence)
+	if !ok {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid presence")
 	}
 
-	if err := s.account.SetStatus(ctx, s.user.Id, invisible, busy); err != nil {
+	if err := s.account.SetStatus(ctx, s.user.Id, status); err != nil {
 		return failed(err)
 	}
-	if s.hub.setStatus(s.user.Id, invisible, busy) {
+	if s.hub.setStatus(s.user.Id, req.Presence) {
 		s.announce(s.hub.presence(s.user.Id))
 	}
 

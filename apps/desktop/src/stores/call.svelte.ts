@@ -306,6 +306,7 @@ class CallStore {
     const dropped = locked && this.peerWatching;
     if (dropped) {
       this.peerWatching = false;
+      playCue("viewerLeave");
       this.#sender?.remove(this.current?.peer.id ?? "");
       this.#syncCapture();
     }
@@ -572,6 +573,7 @@ class CallStore {
       return;
     }
     this.watching = true;
+    playCue("viewerJoin");
     this.#refreshScreen();
     this.#client?.sendSignal(current.id, SignalKind.STATE, watchMessage(true)).catch(() => undefined);
   }
@@ -582,6 +584,7 @@ class CallStore {
       return;
     }
     this.watching = false;
+    playCue("viewerLeave");
     this.#closeReceiver();
     this.screen = null;
     if (current) {
@@ -720,7 +723,11 @@ class CallStore {
     if (signal.kind === SignalKind.STATE) {
       const message = parseVoiceMessage(signal.payload);
       if (message.kind === "watch") {
+        const watched = this.peerWatching;
         this.peerWatching = message.watching && !!this.#share && !this.#viewerLocked();
+        if (this.peerWatching !== watched) {
+          playCue(this.peerWatching ? "viewerJoin" : "viewerLeave");
+        }
         if (message.watching && this.#viewerLocked()) {
           this.#shareState();
         } else if (this.peerWatching) {
@@ -762,6 +769,7 @@ class CallStore {
       this.peerLocked = !!message.sharing && !!message.locked?.length;
       if (this.peerLocked && this.watching) {
         this.#showError(t("screen.locked", { name: this.current.peer.username }));
+        playCue("viewerLeave");
         this.#closeReceiver();
         this.watching = false;
         this.screen = null;

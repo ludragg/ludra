@@ -89,3 +89,9 @@ SELECT EXISTS (
     WHERE (user_id = sqlc.arg(user_id) AND blocked_id = sqlc.arg(other_id))
        OR (user_id = sqlc.arg(other_id) AND blocked_id = sqlc.arg(user_id))
 );
+
+-- name: HasBlocked :one
+SELECT EXISTS (
+    SELECT 1 FROM blocks
+    WHERE user_id = $1 AND blocked_id = $2
+);

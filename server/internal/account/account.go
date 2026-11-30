@@ -28,6 +28,12 @@ const (
 
 var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_.]{3,32}$`)
 
+type Status struct {
+	Invisible bool
+	Busy      bool
+	Away      bool
+}
+
 type Session struct {
 	ID        string
 	Token     string
@@ -35,10 +41,11 @@ type Session struct {
 	Username  string
 	Email     string
 	Avatar    string
-	Invisible bool
-	Busy      bool
+	Status    Status
 	TwoFactor bool
 	Renamed   *time.Time
+
+	ConnectionsVisibility string
 }
 
 type Outcome struct {
@@ -141,7 +148,7 @@ func (s *Service) VerifyEmail(ctx context.Context, email, code string) (Outcome,
 		return Outcome{}, ErrInvalidCode
 	}
 
-	if err := s.checkCode(ctx, user.ID, PurposeVerifyEmail, code); err != nil {
+	if _, err := s.checkCode(ctx, user.ID, PurposeVerifyEmail, code); err != nil {
 		return Outcome{}, err
 	}
 	if err := s.queries.MarkEmailVerified(ctx, user.ID); err != nil {
@@ -186,7 +193,7 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, password strin
 	if err != nil {
 		return Outcome{}, err
 	}
-	if err := s.checkCode(ctx, user.ID, PurposeResetPassword, code); err != nil {
+	if _, err := s.checkCode(ctx, user.ID, PurposeResetPassword, code); err != nil {
 		return Outcome{}, err
 	}
 
@@ -231,10 +238,11 @@ func (s *Service) Resume(ctx context.Context, token string) (Outcome, error) {
 		Username:  row.Username,
 		Email:     row.Email,
 		Avatar:    row.Avatar,
-		Invisible: row.Invisible,
-		Busy:      row.Busy,
+		Status:    Status{Invisible: row.Invisible, Busy: row.Busy, Away: row.Away},
 		TwoFactor: row.TwoFactor,
 		Renamed:   row.UsernameChangedAt,
+
+		ConnectionsVisibility: row.ConnectionsVisibility,
 	}}, nil
 }
 
@@ -242,8 +250,13 @@ func (s *Service) Logout(ctx context.Context, sessionID string) error {
 	return s.queries.DeleteSession(ctx, sessionID)
 }
 
-func (s *Service) SetStatus(ctx context.Context, userID string, invisible, busy bool) error {
-	return s.queries.SetStatus(ctx, database.SetStatusParams{ID: userID, Invisible: invisible, Busy: busy})
+func (s *Service) SetStatus(ctx context.Context, userID string, status Status) error {
+	return s.queries.SetStatus(ctx, database.SetStatusParams{
+		ID:        userID,
+		Invisible: status.Invisible,
+		Busy:      status.Busy,
+		Away:      status.Away,
+	})
 }
 
 func (s *Service) userByEmail(ctx context.Context, email string) (database.User, error) {
@@ -276,10 +289,11 @@ func (s *Service) startSession(ctx context.Context, user database.User) (Outcome
 		Username:  user.Username,
 		Email:     user.Email,
 		Avatar:    user.Avatar,
-		Invisible: user.Invisible,
-		Busy:      user.Busy,
+		Status:    Status{Invisible: user.Invisible, Busy: user.Busy, Away: user.Away},
 		TwoFactor: user.TwoFactor,
 		Renamed:   user.UsernameChangedAt,
+
+		ConnectionsVisibility: user.ConnectionsVisibility,
 	}}, nil
 }
 
