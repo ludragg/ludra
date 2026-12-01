@@ -157,10 +157,10 @@ func presenceChangedFrame(userID string, presence protocol.Presence) *protocol.S
 	}
 }
 
-func activityChangedFrame(userID, name string) *protocol.ServerFrame {
+func activityChangedFrame(userID string, state activityState) *protocol.ServerFrame {
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_ActivityChanged{
-			ActivityChanged: &protocol.ActivityChanged{UserId: userID, Name: name},
+			ActivityChanged: &protocol.ActivityChanged{UserId: userID, Name: state.name, Icon: state.icon},
 		},
 	}
 }

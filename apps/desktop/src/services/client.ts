@@ -65,7 +65,7 @@ export class Client {
   onMessageUpdated: (message: Message) => void = () => {};
   onMessageDeleted: (conversationId: string, messageId: string, last: Message | undefined) => void = () => {};
   onPresence: (userId: string, presence: Presence) => void = () => {};
-  onActivity: (userId: string, name: string) => void = () => {};
+  onActivity: (userId: string, name: string, icon: Uint8Array) => void = () => {};
   onFriend: (friend: Friend) => void = () => {};
   onFriendRemoved: (userId: string) => void = () => {};
   onUserUpdated: (user: User) => void = () => {};
@@ -305,9 +305,9 @@ export class Client {
     await this.#request({ case: "setPresence", value: { presence } }, "presenceChanged");
   }
 
-  async setActivity(name: string): Promise<string> {
-    const reply = await this.#request({ case: "setActivity", value: { name } }, "activityChanged");
-    return reply.name;
+  async setActivity(name: string, icon: Uint8Array = new Uint8Array()): Promise<{ name: string; icon: Uint8Array }> {
+    const reply = await this.#request({ case: "setActivity", value: { name, icon } }, "activityChanged");
+    return { name: reply.name, icon: reply.icon };
   }
 
   async changePassword(currentPassword: string, newPassword: string) {
@@ -598,7 +598,7 @@ export class Client {
         this.onPresence(payload.value.userId, payload.value.presence);
         break;
       case "activityChanged":
-        this.onActivity(payload.value.userId, payload.value.name);
+        this.onActivity(payload.value.userId, payload.value.name, payload.value.icon);
         break;
       case "friendUpdated":
         if (payload.value.friend) {

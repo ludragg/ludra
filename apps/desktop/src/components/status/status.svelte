@@ -1,15 +1,21 @@
 <script lang="ts">
+  import { activityIconUrl } from "@/helpers/activity-icon";
   import { presenceLabel } from "@/helpers/presence";
   import { t } from "@/i18n";
   import { Presence } from "@/protocol/ludra/v1/models_pb";
 
-  let { presence, activity = "" }: { presence: Presence; activity?: string } = $props();
+  let {
+    presence,
+    activity = "",
+    activityIcon,
+  }: { presence: Presence; activity?: string; activityIcon?: Uint8Array } = $props();
 
   const playing = $derived(
     activity && presence !== Presence.OFFLINE && presence !== Presence.INVISIBLE
       ? t("presence.playing", { game: activity })
       : "",
   );
+  const iconUrl = $derived(playing ? activityIconUrl(activityIcon) : "");
 </script>
 
 <span class="status">
@@ -21,6 +27,9 @@
     class:status__dot--away={presence === Presence.AWAY}
   ></span>
   {#if playing}
+    {#if iconUrl}
+      <img class="status__icon" src={iconUrl} alt="" draggable="false" />
+    {/if}
     <span class="status__label status__label--activity" data-tooltip={playing}>{playing}</span>
   {:else}
     <span class="status__label">{presenceLabel(presence)}</span>
@@ -43,6 +52,14 @@
     flex: none;
     border-radius: 50%;
     background: var(--subtle-color);
+  }
+
+  .status__icon {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    border-radius: 3px;
+    object-fit: contain;
   }
 
   .status__label {

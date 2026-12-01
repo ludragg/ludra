@@ -1,22 +1,88 @@
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub struct DetectedActivity {
+    pub name: String,
+    pub icon: Option<String>,
+}
+
 #[cfg(windows)]
 mod win_impl {
-    use std::collections::HashSet;
+    use super::DetectedActivity;
+    use base64::Engine;
+    use image::codecs::png::PngEncoder;
+    use image::imageops::{FilterType, resize};
+    use image::{ExtendedColorType, ImageEncoder, RgbaImage};
+    use std::collections::{HashMap, HashSet};
+    use std::ffi::c_void;
     use std::fs;
+    use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
+    use std::sync::{Mutex, OnceLock};
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
+        DeleteObject, GetDIBits, GetObjectW, HDC, HGDIOBJ,
+    };
     use windows::Win32::System::Threading::{
         OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
         QueryFullProcessImageNameW,
     };
+    use windows::Win32::UI::Shell::ExtractIconExW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
-        IsWindowVisible,
+        DestroyIcon, EnumWindows, GetIconInfo, GetWindowTextLengthW, GetWindowTextW,
+        GetWindowThreadProcessId, HICON, ICONINFO, IsWindowVisible,
     };
-    use windows::core::{BOOL, PWSTR};
+    use windows::core::{BOOL, PCWSTR, PWSTR};
+
+    const ICON_OUTPUT_SIZE: u32 = 32;
+    const MAX_ICON_SOURCE_SIZE: u32 = 512;
+    const ICON_CACHE_LIMIT: usize = 64;
 
     struct WindowEntry {
         pid: u32,
         title: String,
+    }
+
+    struct IconGuard(HICON);
+
+    impl Drop for IconGuard {
+        fn drop(&mut self) {
+            if !self.0.is_invalid() {
+                unsafe {
+                    let _ = DestroyIcon(self.0);
+                }
+            }
+        }
+    }
+
+    struct GdiObjectGuard(HGDIOBJ);
+
+    impl Drop for GdiObjectGuard {
+        fn drop(&mut self) {
+            if !self.0.is_invalid() {
+                unsafe {
+                    let _ = DeleteObject(self.0);
+                }
+            }
+        }
+    }
+
+    struct DcGuard(HDC);
+
+    impl Drop for DcGuard {
+        fn drop(&mut self) {
+            if !self.0.is_invalid() {
+                unsafe {
+                    let _ = DeleteDC(self.0);
+                }
+            }
+        }
+    }
+
+    fn icon_cache() -> &'static Mutex<HashMap<String, Option<String>>> {
+        static CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+        CACHE.get_or_init(|| Mutex::new(HashMap::new()))
     }
 
     const KNOWN_GAMES: &[(&str, &str)] = &[
@@ -197,6 +263,185 @@ mod win_impl {
         }
     }
 
+    fn bgra_to_rgba(color: &[u8], mask: Option<&[u8]>) -> Vec<u8> {
+        let has_alpha = color.chunks_exact(4).any(|px| px[3] != 0);
+        let mut rgba = Vec::with_capacity(color.len());
+        for (i, px) in color.chunks_exact(4).enumerate() {
+            let alpha = if has_alpha {
+                px[3]
+            } else if let Some(m) = mask {
+                if m.get(i * 4).copied().unwrap_or(0) == 0 {
+                    255
+                } else {
+                    0
+                }
+            } else {
+                255
+            };
+            rgba.extend_from_slice(&[px[2], px[1], px[0], alpha]);
+        }
+        rgba
+    }
+
+    fn bitmap_info(width: u32, height: u32) -> BITMAPINFO {
+        BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width as i32,
+                biHeight: -(height as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    fn extract_exe_icon_png(exe_path: &str) -> Option<Vec<u8>> {
+        let wide: Vec<u16> = Path::new(exe_path)
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+
+        let mut large = HICON::default();
+        let extracted =
+            unsafe { ExtractIconExW(PCWSTR(wide.as_ptr()), 0, Some(&mut large), None, 1) };
+        if extracted == 0 || large.is_invalid() {
+            return None;
+        }
+        let _icon_guard = IconGuard(large);
+
+        let mut info = ICONINFO::default();
+        unsafe { GetIconInfo(large, &mut info).ok()? };
+        let _color_guard = GdiObjectGuard(HGDIOBJ(info.hbmColor.0));
+        let _mask_guard = GdiObjectGuard(HGDIOBJ(info.hbmMask.0));
+
+        let has_color = !info.hbmColor.is_invalid();
+        let target_bm = if has_color {
+            info.hbmColor
+        } else {
+            info.hbmMask
+        };
+        if target_bm.is_invalid() {
+            return None;
+        }
+
+        let mut bmp = BITMAP::default();
+        let got = unsafe {
+            GetObjectW(
+                HGDIOBJ(target_bm.0),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some(&mut bmp as *mut _ as *mut c_void),
+            )
+        };
+        if got == 0 || bmp.bmWidth <= 0 || bmp.bmHeight <= 0 {
+            return None;
+        }
+
+        let width = bmp.bmWidth as u32;
+        let height = if has_color {
+            bmp.bmHeight as u32
+        } else {
+            (bmp.bmHeight / 2) as u32
+        };
+        if width == 0
+            || height == 0
+            || width > MAX_ICON_SOURCE_SIZE
+            || height > MAX_ICON_SOURCE_SIZE
+        {
+            return None;
+        }
+
+        let hdc = unsafe { CreateCompatibleDC(None) };
+        if hdc.is_invalid() {
+            return None;
+        }
+        let _dc_guard = DcGuard(hdc);
+
+        let byte_len = (width as usize)
+            .checked_mul(height as usize)?
+            .checked_mul(4)?;
+        let mut color_pixels = vec![0u8; byte_len];
+        let mut color_bmi = bitmap_info(width, height);
+        let lines = unsafe {
+            GetDIBits(
+                hdc,
+                target_bm,
+                0,
+                height,
+                Some(color_pixels.as_mut_ptr() as *mut c_void),
+                &mut color_bmi,
+                DIB_RGB_COLORS,
+            )
+        };
+        if lines == 0 {
+            return None;
+        }
+
+        let mask_pixels = if has_color && !info.hbmMask.is_invalid() {
+            let mut buf = vec![0u8; byte_len];
+            let mut mask_bmi = bitmap_info(width, height);
+            let mask_lines = unsafe {
+                GetDIBits(
+                    hdc,
+                    info.hbmMask,
+                    0,
+                    height,
+                    Some(buf.as_mut_ptr() as *mut c_void),
+                    &mut mask_bmi,
+                    DIB_RGB_COLORS,
+                )
+            };
+            if mask_lines > 0 { Some(buf) } else { None }
+        } else {
+            None
+        };
+
+        let rgba = bgra_to_rgba(&color_pixels, mask_pixels.as_deref());
+        let img = RgbaImage::from_raw(width, height, rgba)?;
+        let scaled = if width != ICON_OUTPUT_SIZE || height != ICON_OUTPUT_SIZE {
+            resize(
+                &img,
+                ICON_OUTPUT_SIZE,
+                ICON_OUTPUT_SIZE,
+                FilterType::Lanczos3,
+            )
+        } else {
+            img
+        };
+
+        let mut png = Vec::new();
+        PngEncoder::new(&mut png)
+            .write_image(
+                scaled.as_raw(),
+                scaled.width(),
+                scaled.height(),
+                ExtendedColorType::Rgba8,
+            )
+            .ok()?;
+        Some(png)
+    }
+
+    fn cached_exe_icon(exe_path: &str) -> Option<String> {
+        let key = exe_path.to_ascii_lowercase();
+        if let Ok(cache) = icon_cache().lock()
+            && let Some(hit) = cache.get(&key)
+        {
+            return hit.clone();
+        }
+        let encoded = extract_exe_icon_png(exe_path)
+            .map(|png| base64::engine::general_purpose::STANDARD.encode(png));
+        if let Ok(mut cache) = icon_cache().lock() {
+            if cache.len() >= ICON_CACHE_LIMIT {
+                cache.clear();
+            }
+            cache.insert(key, encoded.clone());
+        }
+        encoded
+    }
+
     fn steam_manifest_name(exe_path: &str) -> Option<String> {
         let lower = exe_path.to_ascii_lowercase();
         let marker = "\\steamapps\\common\\";
@@ -332,7 +577,7 @@ mod win_impl {
         if stem.is_empty() { None } else { Some(stem) }
     }
 
-    pub fn detect() -> Option<String> {
+    pub fn detect() -> Option<DetectedActivity> {
         let mut windows: Vec<WindowEntry> = Vec::new();
         unsafe {
             let _ = EnumWindows(Some(enum_window), LPARAM(&mut windows as *mut _ as isize));
@@ -347,7 +592,8 @@ mod win_impl {
                 continue;
             };
             if let Some(name) = detect_candidate(&entry, &exe_path) {
-                return Some(name);
+                let icon = cached_exe_icon(&exe_path);
+                return Some(DetectedActivity { name, icon });
             }
         }
         None
@@ -420,11 +666,37 @@ mod win_impl {
                 None
             );
         }
+
+        #[test]
+        fn converts_bgra_with_alpha_and_mask_fallback() {
+            let argb = [255, 125, 199, 200, 10, 20, 30, 0];
+            assert_eq!(
+                bgra_to_rgba(&argb, None),
+                vec![199, 125, 255, 200, 30, 20, 10, 0]
+            );
+
+            let legacy = [255, 125, 199, 0, 10, 20, 30, 0];
+            let mask = [0, 0, 0, 0, 255, 255, 255, 0];
+            assert_eq!(
+                bgra_to_rgba(&legacy, Some(&mask)),
+                vec![199, 125, 255, 255, 30, 20, 10, 0]
+            );
+        }
+
+        #[test]
+        fn extracts_png_icon_from_windows_executable() {
+            let png = extract_exe_icon_png(r"C:\Windows\explorer.exe")
+                .expect("expected explorer.exe to contain an icon");
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+            let decoded = image::load_from_memory(&png).expect("valid PNG bytes");
+            assert_eq!(decoded.width(), ICON_OUTPUT_SIZE);
+            assert_eq!(decoded.height(), ICON_OUTPUT_SIZE);
+        }
     }
 }
 
 #[tauri::command]
-pub async fn detect_game_activity() -> Option<String> {
+pub async fn detect_game_activity() -> Option<DetectedActivity> {
     #[cfg(windows)]
     {
         tauri::async_runtime::spawn_blocking(win_impl::detect)

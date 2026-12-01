@@ -458,7 +458,7 @@ func (s *session) announce(presence protocol.Presence) {
 	s.hub.publish(watchers, presenceChangedFrame(s.user.Id, presence), nil)
 }
 
-func (s *session) announceActivity(name string) {
+func (s *session) announceActivity(state activityState) {
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
 
@@ -467,13 +467,13 @@ func (s *session) announceActivity(name string) {
 		slog.Error("load activity audience", "error", err)
 		return
 	}
-	s.hub.publish(watchers, activityChangedFrame(s.user.Id, name), nil)
+	s.hub.publish(watchers, activityChangedFrame(s.user.Id, state), nil)
 }
 
 func (s *session) conversation(conversation chat.Conversation) *protocol.Conversation {
 	result := toConversation(conversation)
 	show(result.Peer, s.hub.presence(result.Peer.Id))
-	result.Peer.Activity = s.hub.activityOf(result.Peer.Id)
+	applyActivity(result.Peer, s.hub.activityOf(result.Peer.Id))
 	return result
 }
 

@@ -47,7 +47,7 @@
   $effect(() => {
     const enabled = Boolean(chat.user && !chat.offline && preferences.values.gameActivity);
     if (enabled) {
-      gameActivity.start((name) => chat.setActivity(name));
+      gameActivity.start((name, icon) => chat.setActivity(name, icon));
       return () => gameActivity.stop(Boolean(chat.user && !chat.offline));
     }
     gameActivity.stop(Boolean(chat.user && !chat.offline));

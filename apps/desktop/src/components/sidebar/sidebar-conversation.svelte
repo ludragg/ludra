@@ -5,6 +5,7 @@
   import Avatar from "@/components/avatar/avatar.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
   import MentionText from "@/components/mention-text/mention-text.svelte";
+  import { activityIconUrl } from "@/helpers/activity-icon";
   import { callPreview, isCall } from "@/helpers/call-summary";
   import { Elapsed } from "@/helpers/duration.svelte";
   import { formatRecent, toDate } from "@/helpers/time";
@@ -31,6 +32,7 @@
   const peerActivity = $derived(
     peer.activity && peer.presence !== Presence.OFFLINE ? t("presence.playing", { game: peer.activity }) : "",
   );
+  const peerActivityIcon = $derived(peerActivity ? activityIconUrl(peer.activityIcon) : "");
   const callStart = $derived(calls.current?.peer.id === peer.id ? calls.current.startedAt : null);
   const unread = $derived(chat.unread[conversation.id] ?? 0);
   const mentioned = $derived(chat.mentions[conversation.id] === true);
@@ -74,7 +76,12 @@
           {elapsed.format(callStart)}
         </span>
       {:else if peerActivity}
-        <span class="sidebar-conversation__preview" data-tooltip={peerActivity}>{peerActivity}</span>
+        <span class="sidebar-conversation__activity" data-tooltip={peerActivity}>
+          {#if peerActivityIcon}
+            <img class="sidebar-conversation__activity-icon" src={peerActivityIcon} alt="" draggable="false" />
+          {/if}
+          <span class="sidebar-conversation__preview">{peerActivity}</span>
+        </span>
       {:else}
         <span class="sidebar-conversation__preview"><MentionText text={preview} {names} /></span>
       {/if}
@@ -158,6 +165,22 @@
     width: 12px;
     height: 12px;
     display: flex;
+  }
+
+  .sidebar-conversation__activity {
+    min-width: 0;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .sidebar-conversation__activity-icon {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    border-radius: 3px;
+    object-fit: contain;
   }
 
   .sidebar-conversation__preview {

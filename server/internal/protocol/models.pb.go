@@ -641,6 +641,7 @@ type User struct {
 	Avatar        string                 `protobuf:"bytes,4,opt,name=avatar,proto3" json:"avatar,omitempty"`
 	Away          bool                   `protobuf:"varint,5,opt,name=away,proto3" json:"away,omitempty"`
 	Activity      string                 `protobuf:"bytes,6,opt,name=activity,proto3" json:"activity,omitempty"`
+	ActivityIcon  []byte                 `protobuf:"bytes,7,opt,name=activity_icon,json=activityIcon,proto3" json:"activity_icon,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -715,6 +716,13 @@ func (x *User) GetActivity() string {
 		return x.Activity
 	}
 	return ""
+}
+
+func (x *User) GetActivityIcon() []byte {
+	if x != nil {
+		return x.ActivityIcon
+	}
+	return nil
 }
 
 type Profile struct {
@@ -1953,14 +1961,15 @@ var File_ludra_v1_models_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_models_proto_rawDesc = "" +
 	"\n" +
-	"\x15ludra/v1/models.proto\x12\bludra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaa\x01\n" +
+	"\x15ludra/v1/models.proto\x12\bludra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcf\x01\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12.\n" +
 	"\bpresence\x18\x03 \x01(\x0e2\x12.ludra.v1.PresenceR\bpresence\x12\x16\n" +
 	"\x06avatar\x18\x04 \x01(\tR\x06avatar\x12\x12\n" +
 	"\x04away\x18\x05 \x01(\bR\x04away\x12\x1a\n" +
-	"\bactivity\x18\x06 \x01(\tR\bactivity\"\xb6\x01\n" +
+	"\bactivity\x18\x06 \x01(\tR\bactivity\x12#\n" +
+	"\ractivity_icon\x18\a \x01(\fR\factivityIcon\"\xb6\x01\n" +
 	"\aProfile\x12\"\n" +
 	"\x04user\x18\x01 \x01(\v2\x0e.ludra.v1.UserR\x04user\x12\x10\n" +
 	"\x03bio\x18\x02 \x01(\tR\x03bio\x12\x16\n" +
