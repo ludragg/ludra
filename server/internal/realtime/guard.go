@@ -28,6 +28,7 @@ type guard struct {
 	friendRequests  *limit.Limiter
 	friendChanges   *limit.Limiter
 	presenceChanges *limit.Limiter
+	activityChanges *limit.Limiter
 	passwordChecks  *limit.Limiter
 	avatarChanges   *limit.Limiter
 	callStarts      *limit.Limiter
@@ -63,6 +64,7 @@ func newGuard() *guard {
 		friendRequests:  limit.New(20, time.Hour),
 		friendChanges:   limit.New(60, time.Minute),
 		presenceChanges: limit.New(20, time.Minute),
+		activityChanges: limit.New(30, time.Minute),
 		passwordChecks:  limit.New(10, 15*time.Minute),
 		avatarChanges:   limit.New(10, 10*time.Minute),
 		callStarts:      limit.New(10, time.Minute),

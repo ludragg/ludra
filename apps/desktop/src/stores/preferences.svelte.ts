@@ -5,6 +5,7 @@ export type Preferences = {
   autostart: boolean;
   startMinimized: boolean;
   tray: boolean;
+  gameActivity: boolean;
   notifyMessages: boolean;
   notifyRequests: boolean;
   callPopup: boolean;
@@ -39,6 +40,7 @@ const defaults: Preferences = {
   autostart: false,
   startMinimized: false,
   tray: true,
+  gameActivity: false,
   notifyMessages: true,
   notifyRequests: true,
   callPopup: true,

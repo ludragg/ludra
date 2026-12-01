@@ -26,6 +26,7 @@ message User {
   Presence presence = 3;
   string avatar = 4;
   bool away = 5;
+  string activity = 6;
 }
 
 enum Badge {

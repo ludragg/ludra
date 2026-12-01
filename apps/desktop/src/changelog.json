@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.6.1",
+    "notes": {
+      "pt": {
+        "features": [
+          "Atividade de jogo opcional: ative \"Mostrar jogo em andamento\" em Configurações › Sistema para exibir aos seus amigos o jogo aberto no PC enquanto você estiver visível. Vem desligada por padrão e respeita o modo Invisível."
+        ],
+        "fixes": []
+      },
+      "en": {
+        "features": [
+          "Opt-in game activity: turn on \"Show current game\" in Settings › System to let your friends see which game is running on your PC while you are visible. It is off by default and respects Invisible mode."
+        ],
+        "fixes": []
+      }
+    }
+  },
+  {
     "version": "0.6.0",
     "notes": {
       "pt": {

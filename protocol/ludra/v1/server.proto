@@ -51,6 +51,7 @@ message ServerFrame {
     Connections connections = 42;
     EmailChanged email_changed = 43;
     ConnectionsVisibilityChanged connections_visibility_changed = 44;
+    ActivityChanged activity_changed = 45;
   }
 }
 
@@ -113,6 +114,11 @@ message PresenceChanged {
   string user_id = 1;
   Presence presence = 2;
   bool away = 3;
+}
+
+message ActivityChanged {
+  string user_id = 1;
+  string name = 2;
 }
 
 message FriendList {

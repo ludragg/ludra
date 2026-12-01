@@ -359,6 +359,11 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 			return tooManyRequests()
 		}
 		return s.setPresence(ctx, payload.SetPresence)
+	case *protocol.ClientFrame_SetActivity:
+		if !s.guard.activityChanges.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.setActivity(payload.SetActivity)
 	case *protocol.ClientFrame_ChangePassword:
 		return s.changePassword(ctx, payload.ChangePassword)
 	case *protocol.ClientFrame_SetTwoFactor:
@@ -453,9 +458,22 @@ func (s *session) announce(presence protocol.Presence) {
 	s.hub.publish(watchers, presenceChangedFrame(s.user.Id, presence), nil)
 }
 
+func (s *session) announceActivity(name string) {
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	defer cancel()
+
+	watchers, err := s.account.PresenceIDs(ctx, s.user.Id)
+	if err != nil {
+		slog.Error("load activity audience", "error", err)
+		return
+	}
+	s.hub.publish(watchers, activityChangedFrame(s.user.Id, name), nil)
+}
+
 func (s *session) conversation(conversation chat.Conversation) *protocol.Conversation {
 	result := toConversation(conversation)
 	show(result.Peer, s.hub.presence(result.Peer.Id))
+	result.Peer.Activity = s.hub.activityOf(result.Peer.Id)
 	return result
 }
 

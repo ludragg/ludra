@@ -24,7 +24,7 @@
     <span class="friend-row__info">
       <span class="friend-row__name">{user.username}</span>
       {#if friend.state === FriendState.ACCEPTED}
-        <Status presence={user.presence} />
+        <Status presence={user.presence} activity={user.activity} />
       {/if}
     </span>
   </button>

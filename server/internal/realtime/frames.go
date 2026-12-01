@@ -157,6 +157,14 @@ func presenceChangedFrame(userID string, presence protocol.Presence) *protocol.S
 	}
 }
 
+func activityChangedFrame(userID, name string) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_ActivityChanged{
+			ActivityChanged: &protocol.ActivityChanged{UserId: userID, Name: name},
+		},
+	}
+}
+
 func friendListFrame(friends []*protocol.Friend) *protocol.ServerFrame {
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_FriendList{

@@ -1,8 +1,15 @@
 <script lang="ts">
   import { presenceLabel } from "@/helpers/presence";
+  import { t } from "@/i18n";
   import { Presence } from "@/protocol/ludra/v1/models_pb";
 
-  let { presence }: { presence: Presence } = $props();
+  let { presence, activity = "" }: { presence: Presence; activity?: string } = $props();
+
+  const playing = $derived(
+    activity && presence !== Presence.OFFLINE && presence !== Presence.INVISIBLE
+      ? t("presence.playing", { game: activity })
+      : "",
+  );
 </script>
 
 <span class="status">
@@ -13,11 +20,16 @@
     class:status__dot--busy={presence === Presence.BUSY}
     class:status__dot--away={presence === Presence.AWAY}
   ></span>
-  <span class="status__label">{presenceLabel(presence)}</span>
+  {#if playing}
+    <span class="status__label status__label--activity" data-tooltip={playing}>{playing}</span>
+  {:else}
+    <span class="status__label">{presenceLabel(presence)}</span>
+  {/if}
 </span>
 
 <style>
   .status {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -34,7 +46,15 @@
   }
 
   .status__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     transform: translateY(1px);
+  }
+
+  .status__label--activity {
+    color: var(--muted-color);
   }
 
   .status__dot--online {

@@ -3,7 +3,7 @@
   import { Avatar, Status } from "@/components";
   import { t } from "@/i18n";
   import { isAround } from "@/helpers/presence";
-  import type { Conversation, Presence, User } from "@/protocol/ludra/v1/models_pb";
+  import { Presence, type Conversation, type User } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
   import { profiles } from "@/stores/profiles.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
@@ -42,6 +42,13 @@
 
   function presence(user: User): Presence | null {
     return user.id === chat.user?.id ? chat.user.presence : chat.presenceOf(user.id);
+  }
+
+  function activity(user: User): string {
+    if (user.id === chat.user?.id) {
+      return chat.user.presence !== Presence.INVISIBLE ? chat.user.activity : "";
+    }
+    return chat.activityOf(user.id);
   }
 
   async function remove(user: User) {
@@ -103,7 +110,7 @@
               {/if}
             </span>
             {#if status !== null}
-              <Status presence={status} />
+              <Status presence={status} activity={activity(member)} />
             {/if}
           </span>
         </button>

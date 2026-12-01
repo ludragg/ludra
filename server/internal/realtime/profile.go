@@ -103,6 +103,7 @@ func (s *session) profile(ctx context.Context, userID string) *protocol.ServerFr
 	}
 	if shown {
 		show(user, s.hub.presence(row.ID))
+		user.Activity = s.hub.activityOf(row.ID)
 	}
 
 	profile := &protocol.Profile{

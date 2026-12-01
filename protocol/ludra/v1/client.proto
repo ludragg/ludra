@@ -72,6 +72,7 @@ message ClientFrame {
     StartEmailChange start_email_change = 67;
     ConfirmEmailChange confirm_email_change = 68;
     SetConnectionsVisibility set_connections_visibility = 69;
+    SetActivity set_activity = 70;
   }
   reserved 58;
 }
@@ -209,6 +210,10 @@ message RemoveFriend {
 
 message SetPresence {
   Presence presence = 1;
+}
+
+message SetActivity {
+  string name = 1;
 }
 
 message ListConversations {}

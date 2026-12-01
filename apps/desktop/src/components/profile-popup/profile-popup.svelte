@@ -3,6 +3,7 @@
   import ProfileCard from "@/components/profile-card/profile-card.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
   import { popupPosition } from "@/helpers/popup-position";
+  import { Presence } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
   import { profiles, type Person } from "@/stores/profiles.svelte";
   import ProfileActions from "./profile-actions.svelte";
@@ -27,6 +28,19 @@
       return null;
     }
     return (chat.isFriend(id) && chat.presenceOf(id)) || fetched;
+  });
+  const activity = $derived.by(() => {
+    if (!open || presence === null || presence === Presence.OFFLINE || presence === Presence.INVISIBLE) {
+      return "";
+    }
+    const { id } = open.person;
+    if (id === chat.user?.id) {
+      return chat.user.activity;
+    }
+    if (chat.presenceOf(id) !== null) {
+      return chat.activityOf(id);
+    }
+    return profile?.user?.activity ?? "";
   });
 
   $effect(() => {
@@ -91,7 +105,7 @@
         style:top="{position.top}px"
         {@attach (card) => card.focus({ preventScroll: true })}
       >
-        <ProfileCard person={open.person} {profile} {presence} failed={profiles.failed === open.person.id}>
+        <ProfileCard person={open.person} {profile} {presence} {activity} failed={profiles.failed === open.person.id}>
           {#snippet footer()}
             <ProfileActions person={open.person} onmore={more} ondone={() => profiles.close()} />
           {/snippet}
