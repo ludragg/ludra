@@ -101,6 +101,17 @@
     </div>
   </SettingsGroup>
 
+  <SettingsGroup title={t("settings.activity")}>
+    <div class="settings-system__connection">
+      <Checkbox
+        label={t("settings.gameActivity")}
+        checked={preferences.values.gameActivity}
+        onchange={(checked) => preferences.set("gameActivity", checked)}
+      />
+      <span class="settings-system__hint">{t("settings.gameActivityHint")}</span>
+    </div>
+  </SettingsGroup>
+
   <SettingsGroup title={t("settings.language")}>
     <div class="settings-system__language">
       <Select

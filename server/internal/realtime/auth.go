@@ -41,6 +41,7 @@ func (s *session) signIn(start func() (account.Outcome, error)) *protocol.Server
 	if s.hub.register(s.user.Id, s, chosen) {
 		s.announce(s.hub.presence(s.user.Id))
 	}
+	s.user.Activity = s.hub.ownActivity(session.UserID)
 	if incoming := s.calls.ringing(s.user.Id); incoming != nil {
 		s.later = append(s.later, incoming)
 	}
@@ -72,8 +73,16 @@ func (s *session) signOut() {
 	}
 	s.calls.leave(s)
 	s.leaveRoom()
-	if s.hub.unregister(s.user.Id, s) {
+	vanished, delta := s.hub.unregister(s.user.Id, s)
+	if vanished {
 		s.announce(protocol.Presence_PRESENCE_OFFLINE)
+	} else {
+		if delta.visibleChanged {
+			s.announceActivity(delta.visible)
+		}
+		if delta.ownChanged {
+			s.hub.publish([]string{s.user.Id}, activityChangedFrame(s.user.Id, delta.own), s)
+		}
 	}
 	s.user = nil
 	s.upload = nil

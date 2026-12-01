@@ -13,6 +13,7 @@ func (s *session) groupConversation(group chat.Group) *protocol.Conversation {
 	result := toGroupConversation(group, s.rooms.state(group.ID))
 	for _, member := range result.Members {
 		show(member, s.hub.presence(member.Id))
+		member.Activity = s.hub.activityOf(member.Id)
 	}
 	return result
 }

@@ -14,6 +14,7 @@
     person,
     profile,
     presence,
+    activity = "",
     failed = false,
     name,
     bio,
@@ -24,6 +25,7 @@
     person: Person;
     profile?: Profile;
     presence: Presence | null;
+    activity?: string;
     failed?: boolean;
     name?: Snippet<[Snippet]>;
     bio?: Snippet;
@@ -45,7 +47,7 @@
 
 {#snippet status()}
   {#if presence !== null}
-    <Status {presence} />
+    <Status {presence} {activity} />
   {/if}
 {/snippet}
 

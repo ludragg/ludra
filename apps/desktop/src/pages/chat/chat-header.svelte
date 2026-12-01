@@ -37,7 +37,7 @@
         {peer.username}
       </button>
     </h1>
-    <Status presence={peer.presence} />
+    <Status presence={peer.presence} activity={peer.activity} />
   </div>
   {#if calls.error}
     <span class="chat-header__error" role="alert">{calls.error}</span>
@@ -95,6 +95,7 @@
   }
 
   .chat-header__info {
+    min-width: 0;
     flex-grow: 1;
     display: flex;
     flex-direction: column;

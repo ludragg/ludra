@@ -2,10 +2,14 @@ package realtime
 
 import (
 	"context"
+	"strings"
+	"unicode"
 
 	"ludra/internal/friends"
 	"ludra/internal/protocol"
 )
+
+const maxActivityLength = 80
 
 var friendStates = map[friends.State]protocol.FriendState{
 	friends.Accepted: protocol.FriendState_FRIEND_STATE_ACCEPTED,
@@ -22,6 +26,7 @@ func (s *session) friend(friend friends.Friend) *protocol.Friend {
 	}
 	if friend.State == friends.Accepted {
 		show(user, s.hub.presence(friend.ID))
+		user.Activity = s.hub.activityOf(friend.ID)
 	}
 	return &protocol.Friend{User: user, State: friendStates[friend.State]}
 }
@@ -131,11 +136,53 @@ func (s *session) setPresence(ctx context.Context, req *protocol.SetPresence) *p
 	if err := s.account.SetStatus(ctx, s.user.Id, status); err != nil {
 		return failed(err)
 	}
-	if s.hub.setStatus(s.user.Id, req.Presence) {
+	statusChanged, visibleActivity, activityChanged := s.hub.setStatus(s.user.Id, req.Presence)
+	if statusChanged {
 		s.announce(s.hub.presence(s.user.Id))
+	}
+	if activityChanged {
+		s.announceActivity(visibleActivity)
 	}
 
 	reply := presenceChangedFrame(s.user.Id, req.Presence)
 	s.hub.publish([]string{s.user.Id}, reply, s)
 	return reply
+}
+
+func (s *session) setActivity(req *protocol.SetActivity) *protocol.ServerFrame {
+	name := sanitizeActivity(req.Name)
+	delta := s.hub.setActivity(s.user.Id, s, name)
+	if delta.visibleChanged {
+		s.announceActivity(delta.visible)
+	}
+
+	reply := activityChangedFrame(s.user.Id, delta.own)
+	if delta.ownChanged {
+		s.hub.publish([]string{s.user.Id}, reply, s)
+	}
+	return reply
+}
+
+func sanitizeActivity(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	space := false
+	for _, r := range raw {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			if b.Len() > 0 {
+				space = true
+			}
+			continue
+		}
+		if space {
+			b.WriteByte(' ')
+			space = false
+		}
+		b.WriteRune(r)
+	}
+	runes := []rune(b.String())
+	if len(runes) > maxActivityLength {
+		return strings.TrimSpace(string(runes[:maxActivityLength]))
+	}
+	return string(runes)
 }

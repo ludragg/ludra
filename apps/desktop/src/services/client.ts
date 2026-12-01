@@ -65,6 +65,7 @@ export class Client {
   onMessageUpdated: (message: Message) => void = () => {};
   onMessageDeleted: (conversationId: string, messageId: string, last: Message | undefined) => void = () => {};
   onPresence: (userId: string, presence: Presence) => void = () => {};
+  onActivity: (userId: string, name: string) => void = () => {};
   onFriend: (friend: Friend) => void = () => {};
   onFriendRemoved: (userId: string) => void = () => {};
   onUserUpdated: (user: User) => void = () => {};
@@ -302,6 +303,11 @@ export class Client {
 
   async setPresence(presence: Presence) {
     await this.#request({ case: "setPresence", value: { presence } }, "presenceChanged");
+  }
+
+  async setActivity(name: string): Promise<string> {
+    const reply = await this.#request({ case: "setActivity", value: { name } }, "activityChanged");
+    return reply.name;
   }
 
   async changePassword(currentPassword: string, newPassword: string) {
@@ -590,6 +596,9 @@ export class Client {
         break;
       case "presenceChanged":
         this.onPresence(payload.value.userId, payload.value.presence);
+        break;
+      case "activityChanged":
+        this.onActivity(payload.value.userId, payload.value.name);
         break;
       case "friendUpdated":
         if (payload.value.friend) {

@@ -96,6 +96,7 @@ export const pt = {
     invisible: "Invisível",
     busy: "Ocupado",
     away: "Ausente",
+    playing: "Jogando {game}",
   },
   time: {
     today: "Hoje",
@@ -591,6 +592,9 @@ export const pt = {
     devices: "Dispositivos",
     processing: "Processamento",
     connection: "Conexão",
+    activity: "Atividade",
+    gameActivity: "Mostrar jogo em andamento",
+    gameActivityHint: "Detecta jogos abertos neste PC e exibe para seus amigos enquanto você estiver visível.",
     directCalls: "Conexão direta com amigos",
     directDownloads: "Usar conexão direta com amigos para downloads",
     downloads: "Downloads",

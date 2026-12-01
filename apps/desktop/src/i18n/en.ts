@@ -98,6 +98,7 @@ export const en: Messages = {
     invisible: "Invisible",
     busy: "Busy",
     away: "Away",
+    playing: "Playing {game}",
   },
   time: {
     today: "Today",
@@ -593,6 +594,9 @@ export const en: Messages = {
     devices: "Devices",
     processing: "Processing",
     connection: "Connection",
+    activity: "Activity",
+    gameActivity: "Show current game",
+    gameActivityHint: "Detects games running on this PC and shows them to your friends while you are visible.",
     directCalls: "Direct connection with friends",
     downloads: "Downloads",
     downloadFolder: "Folder for automatic downloads",

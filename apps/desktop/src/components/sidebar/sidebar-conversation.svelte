@@ -10,7 +10,7 @@
   import { formatRecent, toDate } from "@/helpers/time";
   import { messageText } from "@/helpers/message-text";
   import { t } from "@/i18n";
-  import type { Conversation } from "@/protocol/ludra/v1/models_pb";
+  import { Presence, type Conversation } from "@/protocol/ludra/v1/models_pb";
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
 
@@ -28,6 +28,9 @@
   onDestroy(() => elapsed.stop());
 
   const last = $derived(conversation.lastMessage);
+  const peerActivity = $derived(
+    peer.activity && peer.presence !== Presence.OFFLINE ? t("presence.playing", { game: peer.activity }) : "",
+  );
   const callStart = $derived(calls.current?.peer.id === peer.id ? calls.current.startedAt : null);
   const unread = $derived(chat.unread[conversation.id] ?? 0);
   const mentioned = $derived(chat.mentions[conversation.id] === true);
@@ -70,6 +73,8 @@
           <span class="sidebar-conversation__live-icon"><CallIcon name="phone" /></span>
           {elapsed.format(callStart)}
         </span>
+      {:else if peerActivity}
+        <span class="sidebar-conversation__preview" data-tooltip={peerActivity}>{peerActivity}</span>
       {:else}
         <span class="sidebar-conversation__preview"><MentionText text={preview} {names} /></span>
       {/if}

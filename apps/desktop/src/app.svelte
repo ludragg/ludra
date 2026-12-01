@@ -13,9 +13,11 @@
   import Reconnecting from "@/pages/reconnecting/reconnecting.svelte";
   import UpdateGate from "@/pages/updates/update-gate.svelte";
   import WhatsNew from "@/pages/updates/whats-new.svelte";
+  import { gameActivity } from "@/services/game-activity";
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { preferences } from "@/stores/preferences.svelte";
   import { updates } from "@/stores/updates.svelte";
 
   let screen = $state<Screen>({ name: "login" });
@@ -40,6 +42,15 @@
     if (chat.user) {
       screen = { name: "login" };
     }
+  });
+
+  $effect(() => {
+    const enabled = Boolean(chat.user && !chat.offline && preferences.values.gameActivity);
+    if (enabled) {
+      gameActivity.start((name) => chat.setActivity(name));
+      return () => gameActivity.stop(Boolean(chat.user && !chat.offline));
+    }
+    gameActivity.stop(Boolean(chat.user && !chat.offline));
   });
 
   function navigate(next: Screen) {

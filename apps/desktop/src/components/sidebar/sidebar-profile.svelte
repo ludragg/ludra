@@ -3,6 +3,7 @@
   import Avatar from "@/components/avatar/avatar.svelte";
   import Status from "@/components/status/status.svelte";
   import { t } from "@/i18n";
+  import { Presence } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
   import { profiles } from "@/stores/profiles.svelte";
   import SidebarStatusMenu from "./sidebar-status-menu.svelte";
@@ -50,7 +51,10 @@
       <Avatar user={chat.user} playing={hover.is()} />
       <span class="sidebar-profile__info">
         <span class="sidebar-profile__name">{chat.user.username}</span>
-        <Status presence={chat.user.presence} />
+        <Status
+          presence={chat.user.presence}
+          activity={chat.user.presence !== Presence.INVISIBLE ? chat.user.activity : ""}
+        />
       </span>
     </button>
     <button

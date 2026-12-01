@@ -243,6 +243,7 @@ class ChatStore {
     client.onMessageUpdated = (message) => this.#update(message);
     client.onMessageDeleted = (conversationId, messageId, last) => this.#deleted(conversationId, messageId, last);
     client.onPresence = (userId, presence) => this.#presence(userId, presence);
+    client.onActivity = (userId, name) => this.#activity(userId, name);
     client.onFriend = (friend) => this.#friend(friend, true);
     client.onFriendRemoved = (userId) => this.#unfriend(userId);
     client.onUserUpdated = (user) => this.#userUpdated(user);
@@ -375,6 +376,20 @@ class ChatStore {
     return null;
   }
 
+  activityOf(userId: string): string {
+    const friend = this.friends.find(({ user, state }) => user?.id === userId && state === FriendState.ACCEPTED);
+    if (friend?.user) {
+      return friend.user.activity;
+    }
+    for (const { peer, members } of this.conversations) {
+      const person = peer?.id === userId ? peer : members.find(({ id }) => id === userId);
+      if (person) {
+        return person.activity;
+      }
+    }
+    return "";
+  }
+
   async createGroup(name: string, memberIds: string[]) {
     const conversation = await this.#client!.createGroup(name, memberIds);
     this.#upsert(conversation);
@@ -499,6 +514,14 @@ class ChatStore {
   async setPresence(presence: Presence) {
     await this.#client!.setPresence(presence);
     this.#presence(this.user!.id, presence);
+  }
+
+  async setActivity(name: string) {
+    if (!this.#client || !this.user) {
+      return;
+    }
+    const effective = await this.#client.setActivity(name);
+    this.#activity(this.user.id, effective);
   }
 
   async changePassword(currentPassword: string, newPassword: string) {
@@ -999,9 +1022,29 @@ class ChatStore {
     for (const { user } of this.friends) {
       if (user?.id === userId) {
         user.presence = presence;
+        if (presence === Presence.OFFLINE) {
+          user.activity = "";
+        }
       }
     }
     this.#peerPresence(userId, presence);
+    if (presence === Presence.OFFLINE) {
+      this.#peerActivity(userId, "");
+    }
+  }
+
+  #activity(userId: string, name: string) {
+    if (this.user?.id === userId) {
+      this.user.activity = name;
+      return;
+    }
+
+    for (const { user } of this.friends) {
+      if (user?.id === userId) {
+        user.activity = name;
+      }
+    }
+    this.#peerActivity(userId, name);
   }
 
   #friend(friend: Friend, pushed = false) {
@@ -1013,6 +1056,7 @@ class ChatStore {
 
     if (friend.state === FriendState.ACCEPTED) {
       this.#peerPresence(id, friend.user!.presence);
+      this.#peerActivity(id, friend.user!.activity);
     }
     if (pushed && !known && !focus.busy && friend.state === FriendState.INCOMING && preferences.values.notifyRequests) {
       showToast({
@@ -1030,6 +1074,7 @@ class ChatStore {
   #unfriend(userId: string) {
     this.friends = this.friends.filter(({ user }) => user?.id !== userId);
     this.#peerPresence(userId, Presence.OFFLINE);
+    this.#peerActivity(userId, "");
   }
 
   #userUpdated(updated: User) {
@@ -1056,6 +1101,19 @@ class ChatStore {
       for (const member of members) {
         if (member.id === userId) {
           member.presence = presence;
+        }
+      }
+    }
+  }
+
+  #peerActivity(userId: string, name: string) {
+    for (const { peer, members } of this.conversations) {
+      if (peer?.id === userId) {
+        peer.activity = name;
+      }
+      for (const member of members) {
+        if (member.id === userId) {
+          member.activity = name;
         }
       }
     }
