@@ -2647,6 +2647,7 @@ func (x *SetPresence) GetPresence() Presence {
 type SetActivity struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Icon          []byte                 `protobuf:"bytes,2,opt,name=icon,proto3" json:"icon,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2686,6 +2687,13 @@ func (x *SetActivity) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *SetActivity) GetIcon() []byte {
+	if x != nil {
+		return x.Icon
+	}
+	return nil
 }
 
 type ListConversations struct {
@@ -4519,9 +4527,10 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\fRemoveFriend\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"=\n" +
 	"\vSetPresence\x12.\n" +
-	"\bpresence\x18\x01 \x01(\x0e2\x12.ludra.v1.PresenceR\bpresence\"!\n" +
+	"\bpresence\x18\x01 \x01(\x0e2\x12.ludra.v1.PresenceR\bpresence\"5\n" +
 	"\vSetActivity\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x13\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04icon\x18\x02 \x01(\fR\x04icon\"\x13\n" +
 	"\x11ListConversations\".\n" +
 	"\x10OpenConversation\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\"j\n" +

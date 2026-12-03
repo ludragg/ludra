@@ -41,7 +41,7 @@ func (s *session) signIn(start func() (account.Outcome, error)) *protocol.Server
 	if s.hub.register(s.user.Id, s, chosen) {
 		s.announce(s.hub.presence(s.user.Id))
 	}
-	s.user.Activity = s.hub.ownActivity(session.UserID)
+	applyActivity(s.user, s.hub.ownActivity(session.UserID))
 	if incoming := s.calls.ringing(s.user.Id); incoming != nil {
 		s.later = append(s.later, incoming)
 	}

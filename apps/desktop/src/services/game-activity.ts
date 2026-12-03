@@ -1,15 +1,22 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { decodeBase64 } from "@/helpers/activity-icon";
 
 const pollIntervalMs = 5000;
+
+type DetectedActivity = {
+  name: string;
+  icon?: string | null;
+};
 
 class GameActivityService {
   #timer: number | undefined;
   #running = false;
   #current = "";
+  #currentIcon = "";
   #missed = 0;
-  #publish: ((name: string) => Promise<void>) | null = null;
+  #publish: ((name: string, icon: Uint8Array) => Promise<void>) | null = null;
 
-  start(publish: (name: string) => Promise<void>) {
+  start(publish: (name: string, icon: Uint8Array) => Promise<void>) {
     if (!isTauri()) {
       return;
     }
@@ -33,9 +40,11 @@ class GameActivityService {
     this.#missed = 0;
     if (clear && this.#current && publish) {
       this.#current = "";
-      void publish("").catch(() => undefined);
+      this.#currentIcon = "";
+      void publish("", new Uint8Array()).catch(() => undefined);
     } else {
       this.#current = "";
+      this.#currentIcon = "";
     }
     this.#publish = null;
   }
@@ -44,21 +53,23 @@ class GameActivityService {
     if (!this.#running || !this.#publish) {
       return;
     }
-    const detected = await invoke<string | null>("detect_game_activity").catch(() => null);
+    const detected = await invoke<DetectedActivity | null>("detect_game_activity").catch(() => null);
     if (!this.#running || !this.#publish) {
       return;
     }
-    const next = detected?.trim() ?? "";
+    const next = detected?.name?.trim() ?? "";
+    const nextIcon = next ? (detected?.icon ?? "") : "";
     if (!next && this.#current && this.#missed === 0) {
       this.#missed = 1;
       return;
     }
     this.#missed = 0;
-    if (next === this.#current) {
+    if (next === this.#current && nextIcon === this.#currentIcon) {
       return;
     }
     this.#current = next;
-    await this.#publish(next).catch(() => undefined);
+    this.#currentIcon = nextIcon;
+    await this.#publish(next, decodeBase64(nextIcon)).catch(() => undefined);
   }
 }
 
