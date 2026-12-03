@@ -15,6 +15,7 @@
     profile,
     presence,
     activity = "",
+    activityIcon,
     failed = false,
     name,
     bio,
@@ -26,6 +27,7 @@
     profile?: Profile;
     presence: Presence | null;
     activity?: string;
+    activityIcon?: Uint8Array;
     failed?: boolean;
     name?: Snippet<[Snippet]>;
     bio?: Snippet;
@@ -47,7 +49,7 @@
 
 {#snippet status()}
   {#if presence !== null}
-    <Status {presence} {activity} />
+    <Status {presence} {activity} {activityIcon} />
   {/if}
 {/snippet}
 

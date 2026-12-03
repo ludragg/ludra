@@ -11,14 +11,14 @@ import (
 )
 
 type activityEntry struct {
-	name string
-	seq  uint64
+	state activityState
+	seq   uint64
 }
 
 type activityDelta struct {
-	visible        string
+	visible        activityState
 	visibleChanged bool
-	own            string
+	own            activityState
 	ownChanged     bool
 }
 
@@ -76,14 +76,14 @@ func (h *hub) unregister(userID string, s *session) (vanished bool, delta activi
 	afterOwn := h.rawActivity(userID)
 	delta = activityDelta{
 		visible:        afterVisible,
-		visibleChanged: beforeVisible != afterVisible,
+		visibleChanged: !beforeVisible.equal(afterVisible),
 		own:            afterOwn,
-		ownChanged:     beforeOwn != afterOwn,
+		ownChanged:     !beforeOwn.equal(afterOwn),
 	}
 	return before && !h.visible(userID), delta
 }
 
-func (h *hub) setStatus(userID string, chosen protocol.Presence) (changed bool, activity string, activityChanged bool) {
+func (h *hub) setStatus(userID string, chosen protocol.Presence) (changed bool, activity activityState, activityChanged bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -91,10 +91,10 @@ func (h *hub) setStatus(userID string, chosen protocol.Presence) (changed bool, 
 	beforeActivity := h.visibleActivity(userID)
 	h.chosen[userID] = chosen
 	afterActivity := h.visibleActivity(userID)
-	return before != h.status(userID), afterActivity, beforeActivity != afterActivity
+	return before != h.status(userID), afterActivity, !beforeActivity.equal(afterActivity)
 }
 
-func (h *hub) setActivity(userID string, s *session, name string) activityDelta {
+func (h *hub) setActivity(userID string, s *session, next activityState) activityDelta {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -105,7 +105,7 @@ func (h *hub) setActivity(userID string, s *session, name string) activityDelta 
 		return activityDelta{visible: beforeVisible, own: beforeOwn}
 	}
 
-	if name == "" {
+	if next.name == "" {
 		if entries := h.activities[userID]; entries != nil {
 			delete(entries, s)
 			if len(entries) == 0 {
@@ -117,23 +117,23 @@ func (h *hub) setActivity(userID string, s *session, name string) activityDelta 
 			h.activities[userID] = make(map[*session]activityEntry)
 		}
 		h.seq++
-		h.activities[userID][s] = activityEntry{name: name, seq: h.seq}
+		h.activities[userID][s] = activityEntry{state: next, seq: h.seq}
 	}
 
 	afterVisible := h.visibleActivity(userID)
 	afterOwn := h.rawActivity(userID)
 	return activityDelta{
 		visible:        afterVisible,
-		visibleChanged: beforeVisible != afterVisible,
+		visibleChanged: !beforeVisible.equal(afterVisible),
 		own:            afterOwn,
-		ownChanged:     beforeOwn != afterOwn,
+		ownChanged:     !beforeOwn.equal(afterOwn),
 	}
 }
 
-func (h *hub) rawActivity(userID string) string {
+func (h *hub) rawActivity(userID string) activityState {
 	entries := h.activities[userID]
 	if len(entries) == 0 {
-		return ""
+		return activityState{}
 	}
 	var latest activityEntry
 	for _, entry := range entries {
@@ -141,24 +141,24 @@ func (h *hub) rawActivity(userID string) string {
 			latest = entry
 		}
 	}
-	return latest.name
+	return latest.state
 }
 
-func (h *hub) visibleActivity(userID string) string {
+func (h *hub) visibleActivity(userID string) activityState {
 	if !h.visible(userID) {
-		return ""
+		return activityState{}
 	}
 	return h.rawActivity(userID)
 }
 
-func (h *hub) activityOf(userID string) string {
+func (h *hub) activityOf(userID string) activityState {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
 	return h.visibleActivity(userID)
 }
 
-func (h *hub) ownActivity(userID string) string {
+func (h *hub) ownActivity(userID string) activityState {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 

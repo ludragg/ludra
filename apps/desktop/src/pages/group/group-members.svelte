@@ -51,6 +51,13 @@
     return chat.activityOf(user.id);
   }
 
+  function activityIcon(user: User): Uint8Array | undefined {
+    if (user.id === chat.user?.id) {
+      return chat.user.presence !== Presence.INVISIBLE ? chat.user.activityIcon : undefined;
+    }
+    return chat.activityIconOf(user.id);
+  }
+
   async function remove(user: User) {
     pending = true;
     await chat.removeGroupMember(group.id, user.id).catch(() => undefined);
@@ -110,7 +117,7 @@
               {/if}
             </span>
             {#if status !== null}
-              <Status presence={status} activity={activity(member)} />
+              <Status presence={status} activity={activity(member)} activityIcon={activityIcon(member)} />
             {/if}
           </span>
         </button>

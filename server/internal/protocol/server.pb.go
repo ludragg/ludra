@@ -1465,6 +1465,7 @@ type ActivityChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Icon          []byte                 `protobuf:"bytes,3,opt,name=icon,proto3" json:"icon,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1511,6 +1512,13 @@ func (x *ActivityChanged) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *ActivityChanged) GetIcon() []byte {
+	if x != nil {
+		return x.Icon
+	}
+	return nil
 }
 
 type FriendList struct {
@@ -3178,10 +3186,11 @@ const file_ludra_v1_server_proto_rawDesc = "" +
 	"\x0fPresenceChanged\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12.\n" +
 	"\bpresence\x18\x02 \x01(\x0e2\x12.ludra.v1.PresenceR\bpresence\x12\x12\n" +
-	"\x04away\x18\x03 \x01(\bR\x04away\">\n" +
+	"\x04away\x18\x03 \x01(\bR\x04away\"R\n" +
 	"\x0fActivityChanged\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"8\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04icon\x18\x03 \x01(\fR\x04icon\"8\n" +
 	"\n" +
 	"FriendList\x12*\n" +
 	"\afriends\x18\x01 \x03(\v2\x10.ludra.v1.FriendR\afriends\"}\n" +

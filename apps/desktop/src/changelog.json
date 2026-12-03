@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.6.2",
+    "notes": {
+      "pt": {
+        "features": [
+          "Ícones dos jogos na atividade: quando \"Mostrar jogo em andamento\" estiver ativado, o ícone nativo do executável do jogo aparece ao lado do nome dele para você e seus amigos."
+        ],
+        "fixes": []
+      },
+      "en": {
+        "features": [
+          "Game icons in activity: when \"Show current game\" is turned on, the game's native executable icon appears next to its name for you and your friends."
+        ],
+        "fixes": []
+      }
+    }
+  },
+  {
     "version": "0.6.1",
     "notes": {
       "pt": {

@@ -214,6 +214,7 @@ message SetPresence {
 
 message SetActivity {
   string name = 1;
+  bytes icon = 2;
 }
 
 message ListConversations {}

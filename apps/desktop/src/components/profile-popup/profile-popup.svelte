@@ -43,6 +43,20 @@
     return profile?.user?.activity ?? "";
   });
 
+  const activityIcon = $derived.by(() => {
+    if (!activity || !open) {
+      return undefined;
+    }
+    const { id } = open.person;
+    if (id === chat.user?.id) {
+      return chat.user.activityIcon;
+    }
+    if (chat.presenceOf(id) !== null) {
+      return chat.activityIconOf(id);
+    }
+    return profile?.user?.activityIcon;
+  });
+
   $effect(() => {
     void [chat.activeId, chat.view];
     untrack(() => profiles.close());
@@ -105,7 +119,14 @@
         style:top="{position.top}px"
         {@attach (card) => card.focus({ preventScroll: true })}
       >
-        <ProfileCard person={open.person} {profile} {presence} {activity} failed={profiles.failed === open.person.id}>
+        <ProfileCard
+          person={open.person}
+          {profile}
+          {presence}
+          {activity}
+          {activityIcon}
+          failed={profiles.failed === open.person.id}
+        >
           {#snippet footer()}
             <ProfileActions person={open.person} onmore={more} ondone={() => profiles.close()} />
           {/snippet}
