@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { browserDir, panelExe, panelPort, windowCrateDir } from "./paths.mjs";
+import { browserDir, builtPanelExe, builtWebViewDll, panelDir, panelExe, panelPort, windowCrateDir } from "./paths.mjs";
 
 export const panelUrl = `http://127.0.0.1:${panelPort}/`;
 
@@ -32,11 +32,32 @@ const edgeFlags = [
 const windowSources = ["src", "capabilities", "Cargo.toml", "Cargo.lock", "build.rs", "tauri.conf.json"];
 
 export function buildWindow() {
-  if (existsSync(panelExe) && newest(windowSources.map((name) => join(windowCrateDir, name))) <= mtime(panelExe)) {
+  const needsBuild =
+    !existsSync(builtPanelExe) ||
+    newest(windowSources.map((name) => join(windowCrateDir, name))) > mtime(builtPanelExe);
+  if (needsBuild) {
+    console.log("Building the Ludra Dev window. The first time takes a minute or two...");
+    spawnSync("cargo", ["build", "--color", "never"], { cwd: windowCrateDir, stdio: "inherit", windowsHide: true });
+  }
+  if (!existsSync(builtPanelExe)) {
     return;
   }
-  console.log("Building the Ludra Dev window. The first time takes a minute or two...");
-  spawnSync("cargo", ["build", "--color", "never"], { cwd: windowCrateDir, stdio: "inherit", windowsHide: true });
+  mkdirSync(panelDir, { recursive: true });
+  if (!existsSync(panelExe) || mtime(builtPanelExe) > mtime(panelExe)) {
+    try {
+      copyFileSync(builtPanelExe, panelExe);
+    } catch {
+      return;
+    }
+  }
+  const panelDll = join(panelDir, "WebView2Loader.dll");
+  if (existsSync(builtWebViewDll) && (!existsSync(panelDll) || mtime(builtWebViewDll) > mtime(panelDll))) {
+    try {
+      copyFileSync(builtWebViewDll, panelDll);
+    } catch {
+      return;
+    }
+  }
 }
 
 export function openWindow() {

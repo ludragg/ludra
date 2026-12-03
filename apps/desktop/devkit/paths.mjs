@@ -21,9 +21,13 @@ export const logFile = join(dataDir, "devkit.log");
 
 export const serverExe = join(repoDir, "bin", "ludradev-server.exe");
 export const builtExe = join(tauriDir, "target", "debug", "ludra.exe");
-export const appExe = join(tauriDir, "target", "debug", "ludradev.exe");
-export const panelExe = join(tauriDir, "target", "debug", "ludradev-panel.exe");
-export const stagedExe = join(tauriDir, "target", "debug", "ludradev.next.exe");
+export const builtPanelExe = join(tauriDir, "target", "debug", "ludradev-panel.exe");
+export const builtWebViewDll = join(tauriDir, "target", "debug", "WebView2Loader.dll");
+export const appDir = join(dataDir, "app");
+export const panelDir = join(dataDir, "panel");
+export const appExe = join(appDir, "ludradev.exe");
+export const panelExe = join(panelDir, "ludradev-panel.exe");
+export const stagedExe = join(appDir, "ludradev.next.exe");
 
 export const panelPort = 6790;
 export const serverPort = 8080;

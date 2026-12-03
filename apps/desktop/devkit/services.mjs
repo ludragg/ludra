@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { copyFile, rename, stat } from "node:fs/promises";
+import { copyFile, mkdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { changed, log } from "./hub.mjs";
 import {
+  appDir,
   appExe,
   builtExe,
+  builtWebViewDll,
   composeFile,
   desktopDir,
   envFile,
@@ -261,6 +263,10 @@ export function buildApp() {
 }
 
 async function install() {
+  await mkdir(appDir, { recursive: true });
+  if (existsSync(builtWebViewDll)) {
+    await copyFile(builtWebViewDll, join(appDir, "WebView2Loader.dll")).catch(() => undefined);
+  }
   try {
     await copyFile(builtExe, appExe);
     app.staged = false;
