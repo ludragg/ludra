@@ -42,6 +42,7 @@ import { connections } from "@/stores/connections.svelte";
 import { files } from "@/stores/files.svelte";
 import { focus } from "@/stores/focus";
 import { groupCall } from "@/stores/group-call.svelte";
+import { music } from "@/stores/music.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
 import { updates } from "@/stores/updates.svelte";
@@ -266,6 +267,7 @@ class ChatStore {
     await trust.attach(client, account.user.id).catch(() => undefined);
     calls.attach(client);
     groupCall.attach(client);
+    music.attach(client);
     files.attach(client);
     connections.attach(client);
     groupCall.friendly = (userId) => this.isFriend(userId);
@@ -1122,6 +1124,7 @@ class ChatStore {
   #suspend() {
     calls.detach();
     groupCall.detach();
+    music.detach();
     trust.detach();
     connections.detach();
     this.#client = null;
@@ -1141,6 +1144,7 @@ class ChatStore {
     window.clearTimeout(this.#photoTimer);
     calls.detach();
     groupCall.detach();
+    music.detach();
     files.detach();
     trust.detach();
     connections.reset();

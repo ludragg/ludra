@@ -52,6 +52,9 @@ message ServerFrame {
     EmailChanged email_changed = 43;
     ConnectionsVisibilityChanged connections_visibility_changed = 44;
     ActivityChanged activity_changed = 45;
+    MusicResults music_results = 46;
+    MusicState music_state = 47;
+    MusicThumbData music_thumb_data = 48;
   }
 }
 
@@ -283,4 +286,18 @@ message StreamPreview {
   string conversation_id = 1;
   string user_id = 2;
   string image = 3;
+}
+
+message MusicResults {
+  repeated MusicSearchResult results = 1;
+}
+
+message MusicState {
+  MusicRoomState state = 1;
+}
+
+message MusicThumbData {
+  string video_id = 1;
+  bytes data = 2;
+  string mime = 3;
 }

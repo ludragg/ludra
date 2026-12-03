@@ -229,6 +229,9 @@ func (s *session) joinedRoom(group chat.Group) *protocol.ServerFrame {
 		return failed(chat.ErrGroupNotFound)
 	}
 	s.hub.publish(group.MemberIDs(), groupCallUpdatedFrame(group.ID, state), nil)
+	if musicState := s.musicRooms.state(group.ID); musicState != nil && musicState.Phase != protocol.MusicPhase_MUSIC_PHASE_IDLE {
+		s.later = append(s.later, musicStateFrame(musicState))
+	}
 	return groupCallJoinedFrame(state.Id, group.ID, ice, without(state.ParticipantIds, s.user.Id))
 }
 

@@ -17,7 +17,11 @@ var (
 	thumbnailNames   = []string{"maxresdefault", "hq720", "mqdefault"}
 )
 
-func videoID(target *url.URL) string {
+func ValidYouTubeVideoID(id string) bool {
+	return videoPattern.MatchString(id)
+}
+
+func YouTubeVideoID(target *url.URL) string {
 	host := strings.ToLower(target.Hostname())
 	for _, prefix := range []string{"www.", "m.", "music."} {
 		if trimmed, found := strings.CutPrefix(host, prefix); found {
@@ -37,10 +41,14 @@ func videoID(target *url.URL) string {
 			id = match[1]
 		}
 	}
-	if !videoPattern.MatchString(id) {
+	if !ValidYouTubeVideoID(id) {
 		return ""
 	}
 	return id
+}
+
+func videoID(target *url.URL) string {
+	return YouTubeVideoID(target)
 }
 
 func strippedPage(target *url.URL, title string) bool {

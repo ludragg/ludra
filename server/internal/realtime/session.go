@@ -18,6 +18,7 @@ import (
 	"ludra/internal/friends"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
+	"ludra/internal/music"
 	"ludra/internal/protocol"
 	"ludra/internal/unfurl"
 	"ludra/internal/voice"
@@ -33,29 +34,31 @@ const (
 )
 
 type session struct {
-	conn      *websocket.Conn
-	hub       *hub
-	guard     *guard
-	chat      *chat.Service
-	friends   *friends.Service
-	account   *account.Service
-	relay     *voice.Relay
-	calls     *calls
-	rooms     *rooms
-	voice     *sync.Mutex
-	ip        string
-	previews  *unfurl.Fetcher
-	gifs      *gifs.Client
-	github    *github.Service
-	user      *protocol.User
-	sessionID string
-	challenge *account.Challenge
-	expires   time.Time
-	handling  atomic.Bool
-	receiving atomic.Bool
-	later     []*protocol.ServerFrame
-	upload    *imageUpload
-	send      chan []byte
+	conn       *websocket.Conn
+	hub        *hub
+	guard      *guard
+	chat       *chat.Service
+	friends    *friends.Service
+	account    *account.Service
+	relay      *voice.Relay
+	calls      *calls
+	rooms      *rooms
+	musicRooms *musicRooms
+	voice      *sync.Mutex
+	ip         string
+	previews   *unfurl.Fetcher
+	gifs       *gifs.Client
+	music      *music.Client
+	github     *github.Service
+	user       *protocol.User
+	sessionID  string
+	challenge  *account.Challenge
+	expires    time.Time
+	handling   atomic.Bool
+	receiving  atomic.Bool
+	later      []*protocol.ServerFrame
+	upload     *imageUpload
+	send       chan []byte
 }
 
 func (s *session) run(ctx context.Context) {
@@ -441,6 +444,41 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		return s.deleteGroup(ctx, payload.DeleteGroup)
 	case *protocol.ClientFrame_TransferGroup:
 		return s.transferGroup(ctx, payload.TransferGroup)
+	case *protocol.ClientFrame_MusicSearch:
+		if !s.guard.allowMusicSearch(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicSearch(ctx, payload.MusicSearch)
+	case *protocol.ClientFrame_MusicThumb:
+		if !s.guard.imageReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicThumb(ctx, payload.MusicThumb)
+	case *protocol.ClientFrame_MusicAdd:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicAdd(ctx, payload.MusicAdd)
+	case *protocol.ClientFrame_MusicRemove:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicRemove(payload.MusicRemove)
+	case *protocol.ClientFrame_MusicControl:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicControl(payload.MusicControl)
+	case *protocol.ClientFrame_MusicListen:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicListen(payload.MusicListen)
+	case *protocol.ClientFrame_MusicReady:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicReady(payload.MusicReady)
 	default:
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "unsupported request")
 	}

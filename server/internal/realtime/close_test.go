@@ -56,7 +56,7 @@ func TestCloseAllFinishesGroupRoomsOnce(t *testing.T) {
 		if messageID == "g1" {
 			done = append(done, duration)
 		}
-	})
+	}, nil)
 	member := &session{}
 	registry.byID["room"] = &room{
 		id: "room", conversationID: "conversation", messageID: "g1",
