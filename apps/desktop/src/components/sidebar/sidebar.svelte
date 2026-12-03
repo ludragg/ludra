@@ -3,10 +3,13 @@
   import { calls } from "@/stores/call.svelte";
   import { chat, type SidebarTab } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
+  import { music } from "@/stores/music.svelte";
   import GroupDialog from "@/pages/group/group-dialog.svelte";
+  import GroupMusicPopup from "@/pages/group/group-music-popup.svelte";
   import SidebarCall from "./sidebar-call.svelte";
   import SidebarConversation from "./sidebar-conversation.svelte";
   import SidebarGroup from "./sidebar-group.svelte";
+  import SidebarMusic from "./sidebar-music.svelte";
   import SidebarProfile from "./sidebar-profile.svelte";
 
   let creating = $state(false);
@@ -120,6 +123,9 @@
   </section>
 
   <div class="sidebar__footer">
+    {#if groupCall.current && music.active}
+      <SidebarMusic onopen={() => music.openPopup()} />
+    {/if}
     {#if calls.current && calls.current.status !== "incoming"}
       {@const call = calls.current}
       {@const connecting = call.status === "connecting" || calls.connecting}
@@ -156,6 +162,10 @@
 
 {#if creating}
   <GroupDialog onclose={() => (creating = false)} />
+{/if}
+
+{#if groupCall.current && music.popupOpen}
+  <GroupMusicPopup onclose={() => music.closePopup()} />
 {/if}
 
 <style>

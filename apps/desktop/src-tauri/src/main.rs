@@ -98,6 +98,8 @@ fn main() {
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 screen::reset(webview.app_handle());
+                #[cfg(windows)]
+                webview::set_music_adblock(false);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -127,6 +129,7 @@ fn main() {
             files::finish_download,
             files::abort_download,
             webview::reload_app,
+            webview::music_adblock_set,
             screen::screen_sources,
             screen::screen_start,
             screen::screen_stop,

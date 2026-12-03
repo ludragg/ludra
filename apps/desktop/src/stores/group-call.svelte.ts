@@ -82,6 +82,9 @@ class GroupCallStore {
   error = $state("");
   friendly: (userId: string) => boolean = () => false;
   nameOf: (userId: string) => string = () => "";
+  onJoin: (conversationId: string) => void = () => {};
+  onLeave: () => void = () => {};
+  onDeafen: (deafened: boolean) => void = () => {};
 
   #client: Client | null = null;
   #room: VoiceRoom | null = null;
@@ -202,11 +205,13 @@ class GroupCallStore {
         participantIds: [selfId, ...joined.participantIds],
         startedAt: Date.now(),
       };
+      this.onJoin(conversationId);
       this.#wire(room);
       this.#started = room.start();
       await this.#started;
       room.setMuted(this.muted);
       room.setDeafened(this.deafened);
+      this.onDeafen(this.deafened);
       if (camera) {
         await this.toggleCamera();
       }
@@ -359,6 +364,7 @@ class GroupCallStore {
     }
     this.#room?.setMuted(this.muted);
     this.#room?.setDeafened(this.deafened);
+    this.onDeafen(this.deafened);
     this.#shareState();
   }
 
@@ -1022,6 +1028,7 @@ class GroupCallStore {
     this.connecting = false;
     this.latency = null;
     this.latencies = {};
+    this.onLeave();
   }
 
   #showLocked(peerId: string) {

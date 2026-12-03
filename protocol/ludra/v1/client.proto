@@ -73,6 +73,13 @@ message ClientFrame {
     ConfirmEmailChange confirm_email_change = 68;
     SetConnectionsVisibility set_connections_visibility = 69;
     SetActivity set_activity = 70;
+    MusicSearch music_search = 71;
+    MusicAdd music_add = 72;
+    MusicRemove music_remove = 73;
+    MusicControl music_control = 74;
+    MusicListen music_listen = 75;
+    MusicReady music_ready = 76;
+    MusicThumb music_thumb = 77;
   }
   reserved 58;
 }
@@ -372,4 +379,38 @@ message RenameGroup {
 message TransferGroup {
   string conversation_id = 1;
   string user_id = 2;
+}
+
+message MusicSearch {
+  string query = 1;
+}
+
+message MusicAdd {
+  string conversation_id = 1;
+  string video_id = 2;
+}
+
+message MusicRemove {
+  string conversation_id = 1;
+  string item_id = 2;
+}
+
+message MusicControl {
+  string conversation_id = 1;
+  MusicAction action = 2;
+  string item_id = 3;
+}
+
+message MusicListen {
+  string conversation_id = 1;
+  bool listening = 2;
+}
+
+message MusicReady {
+  string conversation_id = 1;
+  string item_id = 2;
+}
+
+message MusicThumb {
+  string video_id = 1;
 }

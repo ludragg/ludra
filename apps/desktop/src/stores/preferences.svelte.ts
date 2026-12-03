@@ -17,6 +17,7 @@ export type Preferences = {
   outputDevice: string;
   inputVolume: number;
   outputVolume: number;
+  musicVolume: number;
   suppression: boolean;
   suppressionLevel: number;
   sensitivity: number;
@@ -52,6 +53,7 @@ const defaults: Preferences = {
   outputDevice: "",
   inputVolume: 100,
   outputVolume: 100,
+  musicVolume: 50,
   suppression: true,
   suppressionLevel: 75,
   sensitivity: 16,
@@ -91,6 +93,7 @@ function load(): Preferences {
       }
     }
     values.outputVolume = Math.min(values.outputVolume, 100);
+    values.musicVolume = Math.min(Math.max(values.musicVolume, 0), 100);
     return values;
   } catch {
     return { ...defaults };

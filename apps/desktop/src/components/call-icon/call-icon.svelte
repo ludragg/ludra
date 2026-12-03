@@ -1,6 +1,16 @@
 <script lang="ts">
   type CallIconName =
-    "phone" | "hangUp" | "mic" | "micOff" | "headphones" | "headphonesOff" | "signal" | "dash" | "screen" | "camera";
+    | "phone"
+    | "hangUp"
+    | "mic"
+    | "micOff"
+    | "headphones"
+    | "headphonesOff"
+    | "signal"
+    | "dash"
+    | "screen"
+    | "camera"
+    | "music";
 
   let { name }: { name: CallIconName } = $props();
 
@@ -30,6 +40,7 @@
       "m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.87a.5.5 0 0 0-.75-.43L16 10.5",
       "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
     ],
+    music: ["M9 18V5l12-2v13", "M6 18a3 3 0 1 0 3-3 3 3 0 0 0-3 3z", "M18 16a3 3 0 1 0 3-3 3 3 0 0 0-3 3z"],
   };
 </script>
 

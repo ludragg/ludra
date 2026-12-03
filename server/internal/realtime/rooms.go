@@ -40,18 +40,21 @@ const (
 )
 
 type roomFinisher func(conversationID, messageID string, duration time.Duration)
+type roomLeaveHandler func(conversationID string, s *session, empty bool)
 
 type rooms struct {
 	finish         roomFinisher
+	onLeave        roomLeaveHandler
 	mu             sync.Mutex
 	byID           map[string]*room
 	byConversation map[string]*room
 	byUser         map[string]*room
 }
 
-func newRooms(finish roomFinisher) *rooms {
+func newRooms(finish roomFinisher, onLeave roomLeaveHandler) *rooms {
 	return &rooms{
 		finish:         finish,
+		onLeave:        onLeave,
 		byID:           make(map[string]*room),
 		byConversation: make(map[string]*room),
 		byUser:         make(map[string]*room),
@@ -176,6 +179,9 @@ func (r *rooms) leave(s *session) (string, bool) {
 	empty := r.leaveLocked(found, s)
 	r.mu.Unlock()
 
+	if r.onLeave != nil {
+		r.onLeave(found.conversationID, s, empty)
+	}
 	r.finishIfEmpty(found, empty)
 	return found.conversationID, true
 }
@@ -382,9 +388,51 @@ func (r *rooms) endAlone(current *room, timer *time.Timer) {
 	empty := r.leaveLocked(current, lone)
 	r.mu.Unlock()
 
+	if r.onLeave != nil {
+		r.onLeave(current.conversationID, lone, empty)
+	}
 	r.finishIfEmpty(current, empty)
 	lone.reply(groupCallUpdatedFrame(current.conversationID, nil))
 	lone.announceRoom(current.conversationID)
+}
+
+func (r *rooms) hasMember(conversationID string, s *session) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	current := r.byConversation[conversationID]
+	if current == nil {
+		return false
+	}
+	_, ok := current.sessions[s]
+	return ok
+}
+
+func (r *rooms) inRoom(s *session) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, current := range r.byConversation {
+		if _, ok := current.sessions[s]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *rooms) sessionsOf(conversationID string) []*session {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	current := r.byConversation[conversationID]
+	if current == nil {
+		return nil
+	}
+	list := make([]*session, 0, len(current.sessions))
+	for s := range current.sessions {
+		list = append(list, s)
+	}
+	return list
 }
 
 func (r *rooms) sessionOf(conversationID, userID string) *session {
