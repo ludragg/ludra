@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.6.3",
+    "notes": {
+      "pt": {
+        "features": [
+          "A atividade de jogo agora fica em Configurações › Conta › Privacidade, em \"Atividades\": Público, Privado ou Só amigos. Para quem nunca escolheu, só os amigos veem o jogo aberto. Em Privado, o Ludra nem procura jogos no seu PC.",
+          "Em contas novas, \"Conexões\" começa em Só amigos.",
+          "Enquanto alguém joga, o ícone do jogo aparece no lugar da bolinha de status. Passe o mouse na pessoa para ver o status dela.",
+          "O olho com quem está assistindo aparece nas miniaturas das transmissões para todo mundo do grupo, mesmo fora da chamada."
+        ],
+        "fixes": [
+          "Transmissão com o encoder da placa de vídeo ou do Windows ficando pixelada: ela começa com mais qualidade, não cai abaixo de um mínimo e se recupera mais rápido. A taxa de bits em 60 e 120 FPS também subiu.",
+          "Trocar o microfone ou a saída de som durante a chamada funciona sem precisar sair e entrar de novo.",
+          "Corrigido o som das transmissões que podia ficar mudo.",
+          "As barrinhas das mensagens de voz acompanham o áudio até o fim.",
+          "Em mensagens altas, como trechos de código, os botões de responder, editar e apagar acompanham a rolagem. Se salvar uma edição falhar, o texto digitado não se perde mais.",
+          "No mixer de volume do Windows, o app aparece como Ludra, com o ícone dele. Se o mixer já estiver aberto quando o Ludra começar a tocar, feche e abra o mixer.",
+          "Bolinha de status alinhada com o texto nas listas."
+        ]
+      },
+      "en": {
+        "features": [
+          "Game activity now lives in Settings › Account › Privacy, under \"Activities\": Public, Private or Friends only. If you never chose, only friends see the game you are running. On Private, Ludra does not even look for games on your PC.",
+          "On new accounts, \"Connections\" starts as Friends only.",
+          "While someone is playing, the game icon takes the place of the status dot. Hover the person to see their status.",
+          "The eye listing who is watching now shows on stream thumbnails to everyone in the group, even outside the call."
+        ],
+        "fixes": [
+          "Streams with the graphics card or Windows encoder turning pixelated: they start at higher quality, do not drop below a minimum and recover faster. The bitrate at 60 and 120 FPS is also higher.",
+          "Changing the microphone or sound output during a call works without leaving and joining again.",
+          "Fixed stream audio that could stay silent.",
+          "Voice message bars now follow the audio to the end.",
+          "On tall messages, such as code snippets, the reply, edit and delete buttons follow the scroll. If saving an edit fails, the typed text is no longer lost.",
+          "In the Windows volume mixer, the app shows up as Ludra, with its icon. If the mixer is already open when Ludra starts playing, close and reopen the mixer.",
+          "Status dot aligned with the text in lists."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.6.2",
     "notes": {
       "pt": {

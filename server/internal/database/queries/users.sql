@@ -43,6 +43,14 @@ WHERE id = $1;
 UPDATE users SET connections_visibility = $2
 WHERE id = $1;
 
+-- name: SetActivityVisibility :one
+UPDATE users SET activity_visibility = CASE
+    WHEN sqlc.arg(only_if_unset)::boolean THEN coalesce(activity_visibility, sqlc.arg(visibility)::text)
+    ELSE sqlc.arg(visibility)::text
+END
+WHERE id = sqlc.arg(id)
+RETURNING coalesce(activity_visibility, 'friends')::text;
+
 -- name: SetTwoFactor :exec
 UPDATE users SET two_factor = $2
 WHERE id = $1;

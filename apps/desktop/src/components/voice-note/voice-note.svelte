@@ -1,5 +1,6 @@
 <script lang="ts">
   import FolderButton from "@/components/folder-button/folder-button.svelte";
+  import { audioDuration } from "@/helpers/audio-duration";
   import { clock } from "@/helpers/time";
   import { t } from "@/i18n";
   import { claimPlayback } from "@/services/exclusive-audio";
@@ -25,6 +26,8 @@
   } = $props();
 
   const bars = 26;
+  const barSlot = 6;
+  const barGap = 3;
   const speeds = [1, 1.5, 2];
 
   let audio = $state<HTMLAudioElement>();
@@ -35,15 +38,27 @@
   let volume = $state(1);
   let speed = $state(0);
   let failed = $state(false);
+  let waveWidth = $state(0);
 
   $effect(() => {
-    void source;
     failed = false;
+    measured = 0;
+    if (!source) {
+      return;
+    }
+    let current = true;
+    void audioDuration(source).then((duration) => {
+      if (current) {
+        measured = duration;
+      }
+    });
+    return () => (current = false);
   });
 
-  const total = $derived(seconds ?? measured);
+  const total = $derived(measured || (seconds ?? 0));
   const progress = $derived(total > 0 ? Math.min(1, position / total) : 0);
-  const heights = $derived(shape(seed));
+  const fitting = $derived(waveWidth ? Math.max(1, Math.floor((waveWidth + barGap) / barSlot)) : bars);
+  const heights = $derived(shape(seed).slice(0, fitting));
 
   $effect(() => {
     if (audio && source && wanted) {
@@ -87,7 +102,12 @@
       playing = !audio.paused;
       position = audio.currentTime;
       muted = audio.muted;
-      measured = Number.isFinite(audio.duration) ? audio.duration : 0;
+    }
+  }
+
+  function measure() {
+    if (audio && Number.isFinite(audio.duration)) {
+      measured = audio.duration;
     }
   }
 
@@ -142,6 +162,7 @@
       }}
       ontimeupdate={sync}
       onloadedmetadata={sync}
+      ondurationchange={measure}
       onvolumechange={sync}
       onerror={() => (failed = true)}
     ></audio>
@@ -162,7 +183,7 @@
       {/if}
     </svg>
   </button>
-  <div class="voice-note__wave">
+  <div class="voice-note__wave" bind:clientWidth={waveWidth}>
     {#if failed}
       <span class="voice-note__caption">{t("chat.audioUnsupported")}</span>
     {:else if caption}
@@ -171,7 +192,7 @@
       {#each heights as height, index (index)}
         <span
           class="voice-note__bar"
-          class:voice-note__bar--played={progress > 0 && (index + 0.5) / bars <= progress}
+          class:voice-note__bar--played={progress > 0 && (index + 0.5) / heights.length <= progress}
           style:height="{height}px"
         ></span>
       {/each}
@@ -288,6 +309,7 @@
     flex-grow: 1;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 3px;
     overflow: hidden;
   }

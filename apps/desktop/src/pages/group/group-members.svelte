@@ -117,7 +117,12 @@
               {/if}
             </span>
             {#if status !== null}
-              <Status presence={status} activity={activity(member)} activityIcon={activityIcon(member)} />
+              <Status
+                presence={status}
+                activity={activity(member)}
+                activityIcon={activityIcon(member)}
+                hovered={hover.is(member.id)}
+              />
             {/if}
           </span>
         </button>
@@ -140,6 +145,8 @@
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
+        {:else if owner}
+          <span class="group-members__space"></span>
         {/if}
       </li>
     {/each}
@@ -236,7 +243,7 @@
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    line-height: 1.3;
+    line-height: 18px;
   }
 
   .group-members__name {
@@ -257,6 +264,11 @@
     width: 13px;
     flex: none;
     fill: #f3c611;
+  }
+
+  .group-members__space {
+    width: 28px;
+    flex: none;
   }
 
   .group-members__remove {

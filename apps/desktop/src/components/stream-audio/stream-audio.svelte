@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { onDeviceChange, route } from "@/services/audio-devices";
   import { preferences } from "@/stores/preferences.svelte";
-
-  type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void> };
 
   let { stream, userId }: { stream: MediaStream | null; userId: string } = $props();
 
@@ -13,13 +12,21 @@
     if (!stream) {
       return;
     }
-    const context = new AudioContext() as SinkContext;
+    const context = new AudioContext();
     const node = context.createGain();
     node.connect(context.destination);
-    context.setSinkId?.(preferences.values.outputDevice).catch(() => undefined);
+    route(context, preferences.values.outputDevice);
+    const unwatch = onDeviceChange(async () => {
+      await route(context, preferences.values.outputDevice, true);
+      context.resume().catch(() => undefined);
+    });
+    const player = new Audio();
+    player.muted = true;
     let source: MediaStreamAudioSourceNode | null = null;
     const attach = () => {
       if (!source && stream.getAudioTracks().length > 0) {
+        player.srcObject = new MediaStream(stream.getAudioTracks());
+        player.play().catch(() => undefined);
         source = context.createMediaStreamSource(stream);
         source.connect(node);
       }
@@ -28,8 +35,10 @@
     stream.addEventListener("addtrack", attach);
     gain = node;
     return () => {
+      unwatch();
       stream.removeEventListener("addtrack", attach);
       gain = null;
+      player.srcObject = null;
       context.close().catch(() => undefined);
     };
   });

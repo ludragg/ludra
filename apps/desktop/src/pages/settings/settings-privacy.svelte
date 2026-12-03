@@ -17,10 +17,10 @@
     ].map(({ visibility, label }) => ({ value: String(visibility), label })),
   );
 
-  async function choose(value: string) {
+  async function choose(save: (visibility: Visibility) => Promise<void>, value: string) {
     error = "";
     try {
-      await chat.setConnectionsVisibility(Number(value) as Visibility);
+      await save(Number(value) as Visibility);
     } catch (cause) {
       error =
         cause instanceof ServerError && cause.code === ErrorCode.TOO_MANY_REQUESTS
@@ -36,8 +36,15 @@
       id="connections-visibility"
       label={t("privacy.connections")}
       {options}
-      value={String(chat.connectionsVisibility || Visibility.PUBLIC)}
-      onchange={choose}
+      value={String(chat.connectionsVisibility || Visibility.FRIENDS)}
+      onchange={(value) => choose((visibility) => chat.setConnectionsVisibility(visibility), value)}
+    />
+    <Select
+      id="activity-visibility"
+      label={t("privacy.activity")}
+      {options}
+      value={String(chat.activityVisibility || Visibility.FRIENDS)}
+      onchange={(value) => choose((visibility) => chat.setActivityVisibility(visibility), value)}
     />
     {#if error}
       <span class="settings-privacy__error" role="alert">{error}</span>

@@ -3,6 +3,7 @@ package realtime
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -32,11 +33,30 @@ type voiceState struct {
 	deafened bool
 	sharing  bool
 	camera   bool
+	viewers  []string
+}
+
+func (v voiceState) equal(other voiceState) bool {
+	return v.muted == other.muted && v.deafened == other.deafened && v.sharing == other.sharing &&
+		v.camera == other.camera && slices.Equal(v.viewers, other.viewers)
+}
+
+func (v voiceState) normalized() voiceState {
+	if !v.sharing {
+		v.viewers = nil
+		return v
+	}
+	viewers := slices.Clone(v.viewers)
+	slices.Sort(viewers)
+	viewers = slices.Compact(viewers)
+	v.viewers = viewers[:min(len(viewers), maxViewers)]
+	return v
 }
 
 const (
 	aloneTimeout      = 3 * time.Hour
 	alonePreviewEvery = 55 * time.Second
+	maxViewers        = 16
 )
 
 type roomFinisher func(conversationID, messageID string, duration time.Duration)
@@ -244,7 +264,8 @@ func (r *rooms) setVoice(roomID string, from *session, state voiceState, direct 
 	if !ok {
 		return "", false
 	}
-	changed := current.voice[userID] != state
+	state = state.normalized()
+	changed := !current.voice[userID].equal(state)
 	current.voice[userID] = state
 	if !state.sharing {
 		delete(current.previews, userID)
@@ -463,6 +484,7 @@ func (r *rooms) state(conversationID string) *protocol.GroupCall {
 	}
 	sort.Strings(ringing)
 	var muted, deafened, sharing, direct, camera []string
+	var watched []*protocol.StreamViewers
 	for _, id := range participants {
 		if current.direct[id] {
 			direct = append(direct, id)
@@ -477,9 +499,22 @@ func (r *rooms) state(conversationID string) *protocol.GroupCall {
 		if state.sharing {
 			sharing = append(sharing, id)
 		}
+		if viewers := present(state.viewers, participants, id); len(viewers) > 0 {
+			watched = append(watched, &protocol.StreamViewers{SharerId: id, ViewerIds: viewers})
+		}
 		if state.camera {
 			camera = append(camera, id)
 		}
 	}
-	return &protocol.GroupCall{Id: current.id, ParticipantIds: participants, StartedAt: timestamppb.New(current.startedAt), RingingIds: ringing, MutedIds: muted, DeafenedIds: deafened, SharingIds: sharing, DirectIds: direct, CameraIds: camera}
+	return &protocol.GroupCall{Id: current.id, ParticipantIds: participants, StartedAt: timestamppb.New(current.startedAt), RingingIds: ringing, MutedIds: muted, DeafenedIds: deafened, SharingIds: sharing, DirectIds: direct, CameraIds: camera, StreamViewers: watched}
+}
+
+func present(viewers, participants []string, sharerID string) []string {
+	var result []string
+	for _, viewer := range viewers {
+		if _, found := slices.BinarySearch(participants, viewer); found && viewer != sharerID {
+			result = append(result, viewer)
+		}
+	}
+	return result
 }

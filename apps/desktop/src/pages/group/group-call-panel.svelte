@@ -50,15 +50,18 @@
   });
 
   const watched = $derived(people.find(({ id }) => id === groupCall.watchingId) ?? null);
-  const watchers = $derived.by(() => {
-    if (!call || !watched || !chat.user) {
-      return [];
-    }
-    const ids = new Set([...(groupCall.states[watched.id]?.viewers ?? []), chat.user.id]);
-    return [...ids].filter((id) => call.participantIds.includes(id)).map((id) => chat.nameOf(id));
-  });
+  const watchers = $derived(watched && chat.user ? viewerNames(watched.id, [chat.user.id]) : []);
   const sharers = $derived(people.filter(({ live, self, id }) => live && !self && id !== groupCall.watchingId));
   const previewCount = $derived(sharers.length + Number(!!call && groupCall.sharing));
+
+  function viewerNames(sharerId: string, others: string[] = []): string[] {
+    const participants = (call ?? group.call)?.participantIds ?? [];
+    const reported = call
+      ? groupCall.states[sharerId]?.viewers
+      : group.call?.streamViewers.find((stream) => stream.sharerId === sharerId)?.viewerIds;
+    const ids = new Set([...(reported ?? []), ...others]);
+    return [...ids].filter((id) => participants.includes(id)).map((id) => chat.nameOf(id));
+  }
 
   function previewWidth(count: number): number {
     return count <= 1 ? 144 : count === 2 ? 112 : 88;
@@ -223,6 +226,7 @@
           width={previewWidth(previewCount)}
           disabled={groupCall.joining}
           locked={!!call && groupCall.lockedBy(sharer.id)}
+          viewers={viewerNames(sharer.id)}
           onwatch={() => watchSharer(sharer.id)}
         />
       {/each}

@@ -395,6 +395,11 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 			return tooManyRequests()
 		}
 		return s.setConnectionsVisibility(ctx, payload.SetConnectionsVisibility)
+	case *protocol.ClientFrame_SetActivityVisibility:
+		if !s.guard.friendChanges.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.setActivityVisibility(ctx, payload.SetActivityVisibility)
 	case *protocol.ClientFrame_GetConnections:
 		if !s.guard.profileReads.Allow(s.user.Id) {
 			return tooManyRequests()
@@ -462,18 +467,18 @@ func (s *session) announceActivity(state activityState) {
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
 
-	watchers, err := s.account.PresenceIDs(ctx, s.user.Id)
+	viewers, err := s.activityViewers(ctx)
 	if err != nil {
 		slog.Error("load activity audience", "error", err)
 		return
 	}
-	s.hub.publish(watchers, activityChangedFrame(s.user.Id, state), nil)
+	s.hub.publish(viewers, activityChangedFrame(s.user.Id, state), nil)
 }
 
 func (s *session) conversation(conversation chat.Conversation) *protocol.Conversation {
 	result := toConversation(conversation)
 	show(result.Peer, s.hub.presence(result.Peer.Id))
-	applyActivity(result.Peer, s.hub.activityOf(result.Peer.Id))
+	applyActivity(result.Peer, s.hub.publicActivityOf(result.Peer.Id))
 	return result
 }
 

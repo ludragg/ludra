@@ -8,6 +8,8 @@ mod dialog;
 mod encoder;
 mod files;
 mod front;
+#[cfg(windows)]
+mod mixer;
 mod popup;
 mod registry;
 #[cfg(windows)]
@@ -72,6 +74,8 @@ fn main() {
             }
             #[cfg(windows)]
             webview::setup(app);
+            #[cfg(windows)]
+            mixer::start(app.handle());
             #[cfg(windows)]
             encoder::set_guard_directory(directory.to_path_buf());
             if let (Some(profile), Some(window)) = (&profile, app.get_webview_window("main")) {

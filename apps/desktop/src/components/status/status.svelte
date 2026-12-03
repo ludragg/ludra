@@ -8,7 +8,9 @@
     presence,
     activity = "",
     activityIcon,
-  }: { presence: Presence; activity?: string; activityIcon?: Uint8Array } = $props();
+    hovered = false,
+    hint = true,
+  }: { presence: Presence; activity?: string; activityIcon?: Uint8Array; hovered?: boolean; hint?: boolean } = $props();
 
   const playing = $derived(
     activity && presence !== Presence.OFFLINE && presence !== Presence.INVISIBLE
@@ -18,7 +20,7 @@
   const iconUrl = $derived(playing ? activityIconUrl(activityIcon) : "");
 </script>
 
-<span class="status">
+{#snippet dot()}
   <span
     class="status__dot"
     class:status__dot--online={presence === Presence.ONLINE}
@@ -26,24 +28,59 @@
     class:status__dot--busy={presence === Presence.BUSY}
     class:status__dot--away={presence === Presence.AWAY}
   ></span>
-  {#if playing}
-    {#if iconUrl}
-      <img class="status__icon" src={iconUrl} alt="" draggable="false" />
+{/snippet}
+
+<span class="status" class:status--swapped={playing && hovered} data-tooltip={(hint && playing) || undefined}>
+  <span class="status__track">
+    {#if playing}
+      <span class="status__line">
+        {#if iconUrl}
+          <img class="status__icon" src={iconUrl} alt="" draggable="false" />
+        {:else}
+          {@render dot()}
+        {/if}
+        <span class="status__label status__label--activity">{playing}</span>
+      </span>
     {/if}
-    <span class="status__label status__label--activity" data-tooltip={playing}>{playing}</span>
-  {:else}
-    <span class="status__label">{presenceLabel(presence)}</span>
-  {/if}
+    <span class="status__line">
+      {@render dot()}
+      <span class="status__label">{presenceLabel(presence)}</span>
+    </span>
+  </span>
 </span>
 
 <style>
   .status {
+    --line: 20px;
     min-width: 0;
+    max-width: 100%;
+    height: var(--line);
+    margin: -2px 0;
+    flex-shrink: 0;
+    display: block;
+    overflow: hidden;
+    font-size: var(--small-font-size);
+    line-height: 16px;
+    color: var(--subtle-color);
+  }
+
+  .status__track {
+    display: flex;
+    flex-direction: column;
+    transition: transform ease 0.2s;
+  }
+
+  .status--swapped .status__track {
+    transform: translateY(calc(-1 * var(--line)));
+  }
+
+  .status__line {
+    min-width: 0;
+    height: var(--line);
+    flex: none;
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: var(--small-font-size);
-    color: var(--subtle-color);
+    gap: 4px;
   }
 
   .status__dot {
@@ -52,6 +89,7 @@
     flex: none;
     border-radius: 50%;
     background: var(--subtle-color);
+    transform: translateY(1px);
   }
 
   .status__icon {
@@ -60,6 +98,7 @@
     flex: none;
     border-radius: 3px;
     object-fit: contain;
+    transform: translateY(1px);
   }
 
   .status__label {

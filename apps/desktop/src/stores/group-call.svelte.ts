@@ -472,6 +472,10 @@ class GroupCallStore {
     this.#room?.setOutputVolume(percent);
   }
 
+  reopenMicrophone() {
+    this.#room?.microphone?.reopen();
+  }
+
   setOutputDevice(deviceId: string) {
     this.#room?.setOutputDevice(deviceId);
   }

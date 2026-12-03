@@ -7,6 +7,7 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
+	"ludra/internal/account"
 	"ludra/internal/protocol"
 )
 
@@ -27,6 +28,7 @@ type hub struct {
 	sessions   map[string]map[*session]struct{}
 	chosen     map[string]protocol.Presence
 	activities map[string]map[*session]activityEntry
+	audiences  map[string]string
 	seq        uint64
 }
 
@@ -35,6 +37,7 @@ func newHub() *hub {
 		sessions:   make(map[string]map[*session]struct{}),
 		chosen:     make(map[string]protocol.Presence),
 		activities: make(map[string]map[*session]activityEntry),
+		audiences:  make(map[string]string),
 	}
 }
 
@@ -70,6 +73,7 @@ func (h *hub) unregister(userID string, s *session) (vanished bool, delta activi
 		delete(h.sessions, userID)
 		delete(h.chosen, userID)
 		delete(h.activities, userID)
+		delete(h.audiences, userID)
 	}
 
 	afterVisible := h.visibleActivity(userID)
@@ -145,7 +149,7 @@ func (h *hub) rawActivity(userID string) activityState {
 }
 
 func (h *hub) visibleActivity(userID string) activityState {
-	if !h.visible(userID) {
+	if !h.visible(userID) || h.audiences[userID] == account.VisibilityPrivate {
 		return activityState{}
 	}
 	return h.rawActivity(userID)
@@ -156,6 +160,33 @@ func (h *hub) activityOf(userID string) activityState {
 	defer h.mu.RUnlock()
 
 	return h.visibleActivity(userID)
+}
+
+func (h *hub) publicActivityOf(userID string) activityState {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	if h.audiences[userID] != account.VisibilityPublic {
+		return activityState{}
+	}
+	return h.visibleActivity(userID)
+}
+
+func (h *hub) setAudience(userID, visibility string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.audiences[userID] = visibility
+}
+
+func (h *hub) audience(userID string) string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	if visibility, ok := h.audiences[userID]; ok {
+		return visibility
+	}
+	return account.VisibilityFriends
 }
 
 func (h *hub) ownActivity(userID string) activityState {

@@ -24,7 +24,12 @@
     <span class="friend-row__info">
       <span class="friend-row__name">{user.username}</span>
       {#if friend.state === FriendState.ACCEPTED}
-        <Status presence={user.presence} activity={user.activity} activityIcon={user.activityIcon} />
+        <Status
+          presence={user.presence}
+          activity={user.activity}
+          activityIcon={user.activityIcon}
+          hovered={hover.is()}
+        />
       {/if}
     </span>
   </button>
@@ -70,7 +75,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    line-height: 1.3;
+    line-height: 18px;
   }
 
   .friend-row__name {

@@ -38,6 +38,25 @@ func (s *Service) SetConnectionsVisibility(ctx context.Context, userID, visibili
 	})
 }
 
+func (s *Service) SetActivityVisibility(
+	ctx context.Context,
+	userID, visibility string,
+	onlyIfUnset bool,
+) (string, error) {
+	return s.queries.SetActivityVisibility(ctx, database.SetActivityVisibilityParams{
+		ID:          userID,
+		Visibility:  visibility,
+		OnlyIfUnset: onlyIfUnset,
+	})
+}
+
+func activityVisibility(stored *string) string {
+	if stored == nil {
+		return VisibilityFriends
+	}
+	return *stored
+}
+
 func (s *Service) Profile(ctx context.Context, userID string) (database.GetProfileRow, error) {
 	if !ids.Valid(userID) {
 		return database.GetProfileRow{}, ErrProfileNotFound

@@ -1,6 +1,7 @@
 import { GtcrnWorkletNode, loadGtcrn } from "@sapphi-red/web-noise-suppressor";
 import gtcrnWasm from "@sapphi-red/web-noise-suppressor/gtcrn.wasm?url";
 import gtcrnWorklet from "@sapphi-red/web-noise-suppressor/gtcrnWorklet.js?url";
+import { detach, onDeviceChange } from "@/services/audio-devices";
 import { preferences } from "@/stores/preferences.svelte";
 
 const sampleRate = 48000;
@@ -8,6 +9,7 @@ const floorDb = -60;
 const gateHold = 250;
 
 const suppressorLatency = 1530 / sampleRate;
+const untouched = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
 let gtcrn: Promise<ArrayBuffer> | null = null;
 
@@ -27,6 +29,24 @@ export function suppressionStrength(): number {
   return preferences.values.suppression ? preferences.values.suppressionLevel : 0;
 }
 
+async function capture(): Promise<MediaStream> {
+  const { inputDevice } = preferences.values;
+  if (inputDevice) {
+    const chosen = await navigator.mediaDevices
+      .getUserMedia({ audio: { ...untouched, deviceId: { exact: inputDevice } } })
+      .catch((cause: DOMException) => {
+        if (cause.name === "NotAllowedError") {
+          throw cause;
+        }
+        return null;
+      });
+    if (chosen) {
+      return chosen;
+    }
+  }
+  return navigator.mediaDevices.getUserMedia({ audio: untouched });
+}
+
 export class Microphone {
   readonly context = new AudioContext({ sampleRate });
   readonly track: MediaStreamTrack;
@@ -44,8 +64,13 @@ export class Microphone {
   #threshold = 0;
   #gateTimer: number;
   #open = true;
+  #attempt = 0;
+  #closed = false;
+  #unwatch: () => void;
 
   private constructor(stream: MediaStream) {
+    detach(this.context);
+    this.#unwatch = onDeviceChange(() => this.reopen());
     this.#stream = stream;
     this.#source = this.context.createMediaStreamSource(stream);
     this.#buffer = new Float32Array(this.#analyser.fftSize);
@@ -79,17 +104,7 @@ export class Microphone {
   }
 
   static async open(): Promise<Microphone> {
-    const { inputDevice } = preferences.values;
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: inputDevice ? { exact: inputDevice } : undefined,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
-
-    const microphone = new Microphone(stream);
+    const microphone = new Microphone(await capture());
     microphone.setVolume(preferences.values.inputVolume);
     microphone.setSensitivity(preferences.values.sensitivity);
     await microphone.setSuppression(suppressionStrength());
@@ -111,6 +126,26 @@ export class Microphone {
       sum += sample * sample;
     }
     return Math.sqrt(sum / this.#buffer.length);
+  }
+
+  async reopen() {
+    const attempt = ++this.#attempt;
+    this.#stream.getTracks().forEach((track) => track.stop());
+    const stream = await capture().catch(() => null);
+    if (!stream) {
+      return;
+    }
+    if (attempt !== this.#attempt || this.#closed) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    this.#source.disconnect();
+    this.#stream = stream;
+    this.#source = this.context.createMediaStreamSource(stream);
+    this.#source.connect(this.#alignment);
+    if (this.#suppressor) {
+      this.#source.connect(this.#suppressor);
+    }
   }
 
   setVolume(percent: number) {
@@ -136,6 +171,8 @@ export class Microphone {
   }
 
   close() {
+    this.#closed = true;
+    this.#unwatch();
     window.clearInterval(this.#gateTimer);
     this.#suppressor?.destroy();
     for (const track of [...this.#stream.getTracks(), this.track]) {

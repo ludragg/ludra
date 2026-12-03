@@ -25,6 +25,7 @@ func loggedInFrame(user *protocol.User, session account.Session) *protocol.Serve
 		TwoFactor: session.TwoFactor,
 
 		ConnectionsVisibility: visibilityOf(session.ConnectionsVisibility),
+		ActivityVisibility:    visibilityOf(session.ActivityVisibility),
 	}
 	if session.Renamed != nil {
 		loggedIn.UsernameChangedAt = timestamppb.New(*session.Renamed)

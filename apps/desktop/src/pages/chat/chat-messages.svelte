@@ -206,12 +206,17 @@
 
   async function saveEdit(event: SubmitEvent, message: Message) {
     event.preventDefault();
-    const content = cleanMessage(editing?.content ?? "");
+    const draft = editing;
+    const content = cleanMessage(draft?.content ?? "");
     editing = null;
     if (!content || content === message.content) {
       return;
     }
-    await chat.editMessage(message.id, content).catch(() => undefined);
+    try {
+      await chat.editMessage(message.id, content);
+    } catch {
+      editing ??= draft;
+    }
   }
 
   function editKey(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
@@ -518,72 +523,74 @@
                 {/if}
               {/if}
               {#if editing?.id !== message.id && (replyable(message) || editable(message) || deletable(message))}
-                <div class="chat-messages__actions" role="toolbar" aria-label={t("chat.messageActions")}>
-                  {#if replyable(message)}
-                    <button
-                      type="button"
-                      class="chat-messages__action"
-                      aria-label={t("chat.reply")}
-                      data-tooltip={t("chat.reply")}
-                      onclick={() => chat.reply(message)}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
+                <div class="chat-messages__dock">
+                  <div class="chat-messages__actions" role="toolbar" aria-label={t("chat.messageActions")}>
+                    {#if replyable(message)}
+                      <button
+                        type="button"
+                        class="chat-messages__action"
+                        aria-label={t("chat.reply")}
+                        data-tooltip={t("chat.reply")}
+                        onclick={() => chat.reply(message)}
                       >
-                        <path d="M9 14L4 9l5-5" />
-                        <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
-                      </svg>
-                    </button>
-                  {/if}
-                  {#if editable(message)}
-                    <button
-                      type="button"
-                      class="chat-messages__action"
-                      aria-label={t("chat.editMessage")}
-                      data-tooltip={t("chat.editMessage")}
-                      onclick={() => startEdit(message)}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M9 14L4 9l5-5" />
+                          <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if editable(message)}
+                      <button
+                        type="button"
+                        class="chat-messages__action"
+                        aria-label={t("chat.editMessage")}
+                        data-tooltip={t("chat.editMessage")}
+                        onclick={() => startEdit(message)}
                       >
-                        <path d="M4 20h4L19 9l-4-4L4 16z" />
-                        <path d="m13.5 6.5 4 4" />
-                      </svg>
-                    </button>
-                  {/if}
-                  {#if deletable(message)}
-                    <button
-                      type="button"
-                      class="chat-messages__action chat-messages__action--delete"
-                      aria-label={t("chat.deleteMessage")}
-                      data-tooltip={t("chat.deleteMessage")}
-                      onclick={() => (removing = message.id)}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 20h4L19 9l-4-4L4 16z" />
+                          <path d="m13.5 6.5 4 4" />
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if deletable(message)}
+                      <button
+                        type="button"
+                        class="chat-messages__action chat-messages__action--delete"
+                        aria-label={t("chat.deleteMessage")}
+                        data-tooltip={t("chat.deleteMessage")}
+                        onclick={() => (removing = message.id)}
                       >
-                        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                      </svg>
-                    </button>
-                  {/if}
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                        </svg>
+                      </button>
+                    {/if}
+                  </div>
                 </div>
               {/if}
             </div>
@@ -833,23 +840,32 @@
     background: transparent;
   }
 
-  .chat-messages__actions {
+  .chat-messages__dock {
     position: absolute;
     top: -16px;
     right: 8px;
+    bottom: 0;
     z-index: 1;
-    padding: 2px;
     display: none;
+    pointer-events: none;
+  }
+
+  .chat-messages__actions {
+    position: sticky;
+    top: 0;
+    padding: 2px;
+    display: flex;
     gap: 2px;
+    pointer-events: auto;
     border-radius: 6px;
     background: var(--background-color);
     border: 1px solid var(--border-color);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   }
 
-  .chat-messages__message:hover .chat-messages__actions,
-  .chat-messages__message:focus-within .chat-messages__actions {
-    display: flex;
+  .chat-messages__message:hover .chat-messages__dock,
+  .chat-messages__message:focus-within .chat-messages__dock {
+    display: block;
   }
 
   .chat-messages__action {

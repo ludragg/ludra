@@ -119,6 +119,10 @@ func TestSanitizeActivity(t *testing.T) {
 		t.Fatalf("sanitizeActivity = %q, want %q", got, "Counter-Strike 2")
 	}
 
+	if got := sanitizeActivity("‮Hades​"); got != "Hades" {
+		t.Fatalf("sanitizeActivity = %q, want %q", got, "Hades")
+	}
+
 	long := strings.Repeat("a", maxActivityLength+20)
 	if got := sanitizeActivity(long); len([]rune(got)) != maxActivityLength {
 		t.Fatalf("len = %d, want %d", len([]rune(got)), maxActivityLength)

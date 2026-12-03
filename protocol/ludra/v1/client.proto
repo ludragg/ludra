@@ -73,6 +73,7 @@ message ClientFrame {
     ConfirmEmailChange confirm_email_change = 68;
     SetConnectionsVisibility set_connections_visibility = 69;
     SetActivity set_activity = 70;
+    SetActivityVisibility set_activity_visibility = 71;
   }
   reserved 58;
 }
@@ -186,6 +187,11 @@ message ConfirmEmailChange {
 
 message SetConnectionsVisibility {
   Visibility visibility = 1;
+}
+
+message SetActivityVisibility {
+  Visibility visibility = 1;
+  bool only_if_unset = 2;
 }
 
 message Resume {

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file ludra/v1/client.proto.
  */
 export const file_ludra_v1_client: GenFile = /*@__PURE__*/
-  fileDesc("ChVsdWRyYS92MS9jbGllbnQucHJvdG8SCGx1ZHJhLnYxIpcZCgtDbGllbnRGcmFtZRISCgpyZXF1ZXN0X2lkGAEgASgNEiAKBWxvZ2luGAIgASgLMg8ubHVkcmEudjEuTG9naW5IABI5ChJsaXN0X2NvbnZlcnNhdGlvbnMYAyABKAsyGy5sdWRyYS52MS5MaXN0Q29udmVyc2F0aW9uc0gAEjcKEW9wZW5fY29udmVyc2F0aW9uGAQgASgLMhoubHVkcmEudjEuT3BlbkNvbnZlcnNhdGlvbkgAEi8KDWxvYWRfbWVzc2FnZXMYBSABKAsyFi5sdWRyYS52MS5Mb2FkTWVzc2FnZXNIABItCgxzZW5kX21lc3NhZ2UYBiABKAsyFS5sdWRyYS52MS5TZW5kTWVzc2FnZUgAEiYKCHJlZ2lzdGVyGAcgASgLMhIubHVkcmEudjEuUmVnaXN0ZXJIABIiCgZyZXN1bWUYCCABKAsyEC5sdWRyYS52MS5SZXN1bWVIABIiCgZsb2dvdXQYCSABKAsyEC5sdWRyYS52MS5Mb2dvdXRIABItCgx2ZXJpZnlfZW1haWwYCiABKAsyFS5sdWRyYS52MS5WZXJpZnlFbWFpbEgAEicKCXNlbmRfY29kZRgLIAEoCzISLmx1ZHJhLnYxLlNlbmRDb2RlSAASMQoOcmVzZXRfcGFzc3dvcmQYDCABKAsyFy5sdWRyYS52MS5SZXNldFBhc3N3b3JkSAASLQoMbGlzdF9mcmllbmRzGA0gASgLMhUubHVkcmEudjEuTGlzdEZyaWVuZHNIABIpCgphZGRfZnJpZW5kGA4gASgLMhMubHVkcmEudjEuQWRkRnJpZW5kSAASLwoNYWNjZXB0X2ZyaWVuZBgPIAEoCzIWLmx1ZHJhLnYxLkFjY2VwdEZyaWVuZEgAEi8KDXJlbW92ZV9mcmllbmQYECABKAsyFi5sdWRyYS52MS5SZW1vdmVGcmllbmRIABItCgxzZXRfcHJlc2VuY2UYESABKAsyFS5sdWRyYS52MS5TZXRQcmVzZW5jZUgAEjYKEXZlcmlmeV90d29fZmFjdG9yGBIgASgLMhkubHVkcmEudjEuVmVyaWZ5VHdvRmFjdG9ySAASNgoRcmVzZW5kX3R3b19mYWN0b3IYEyABKAsyGS5sdWRyYS52MS5SZXNlbmRUd29GYWN0b3JIABIzCg9jaGFuZ2VfcGFzc3dvcmQYFCABKAsyGC5sdWRyYS52MS5DaGFuZ2VQYXNzd29yZEgAEjAKDnNldF90d29fZmFjdG9yGBUgASgLMhYubHVkcmEudjEuU2V0VHdvRmFjdG9ySAASKQoKc2V0X2F2YXRhchgWIAEoCzITLmx1ZHJhLnYxLlNldEF2YXRhckgAEi8KDXJlbW92ZV9hdmF0YXIYFyABKAsyFi5sdWRyYS52MS5SZW1vdmVBdmF0YXJIABIpCgpzdGFydF9jYWxsGBggASgLMhMubHVkcmEudjEuU3RhcnRDYWxsSAASKwoLYW5zd2VyX2NhbGwYGSABKAsyFC5sdWRyYS52MS5BbnN3ZXJDYWxsSAASJQoIZW5kX2NhbGwYGiABKAsyES5sdWRyYS52MS5FbmRDYWxsSAASKwoLY2FsbF9zaWduYWwYGyABKAsyFC5sdWRyYS52MS5DYWxsU2lnbmFsSAASLQoMY3JlYXRlX2dyb3VwGBwgASgLMhUubHVkcmEudjEuQ3JlYXRlR3JvdXBIABI2ChFhZGRfZ3JvdXBfbWVtYmVycxgdIAEoCzIZLmx1ZHJhLnYxLkFkZEdyb3VwTWVtYmVyc0gAEjoKE3JlbW92ZV9ncm91cF9tZW1iZXIYHiABKAsyGy5sdWRyYS52MS5SZW1vdmVHcm91cE1lbWJlckgAEisKC2xlYXZlX2dyb3VwGB8gASgLMhQubHVkcmEudjEuTGVhdmVHcm91cEgAEjIKD2pvaW5fZ3JvdXBfY2FsbBggIAEoCzIXLmx1ZHJhLnYxLkpvaW5Hcm91cENhbGxIABI0ChBsZWF2ZV9ncm91cF9jYWxsGCEgASgLMhgubHVkcmEudjEuTGVhdmVHcm91cENhbGxIABI4ChJkZWNsaW5lX2dyb3VwX2NhbGwYIiABKAsyGi5sdWRyYS52MS5EZWNsaW5lR3JvdXBDYWxsSAASLQoMZGVsZXRlX2dyb3VwGCMgASgLMhUubHVkcmEudjEuRGVsZXRlR3JvdXBIABIxCg50cmFuc2Zlcl9ncm91cBgkIAEoCzIXLmx1ZHJhLnYxLlRyYW5zZmVyR3JvdXBIABIpCgpibG9ja191c2VyGCUgASgLMhMubHVkcmEudjEuQmxvY2tVc2VySAASLQoMdW5ibG9ja191c2VyGCYgASgLMhUubHVkcmEudjEuVW5ibG9ja1VzZXJIABItCgxsaXN0X2Jsb2NrZWQYJyABKAsyFS5sdWRyYS52MS5MaXN0QmxvY2tlZEgAEjQKEHNldF9ncm91cF9hdmF0YXIYKCABKAsyGC5sdWRyYS52MS5TZXRHcm91cEF2YXRhckgAEjQKEHNldF9pZGVudGl0eV9rZXkYKSABKAsyGC5sdWRyYS52MS5TZXRJZGVudGl0eUtleUgAEjgKEmxpc3RfaWRlbnRpdHlfa2V5cxgqIAEoCzIaLmx1ZHJhLnYxLkxpc3RJZGVudGl0eUtleXNIABIeCgRwaW5nGCsgASgLMg4ubHVkcmEudjEuUGluZ0gAEi0KDGVkaXRfbWVzc2FnZRgsIAEoCzIVLmx1ZHJhLnYxLkVkaXRNZXNzYWdlSAASMQoOZGVsZXRlX21lc3NhZ2UYLSABKAsyFy5sdWRyYS52MS5EZWxldGVNZXNzYWdlSAASLQoMc2V0X3VzZXJuYW1lGC4gASgLMhUubHVkcmEudjEuU2V0VXNlcm5hbWVIABItCgxyZW5hbWVfZ3JvdXAYLyABKAsyFS5sdWRyYS52MS5SZW5hbWVHcm91cEgAEicKCWdldF9pbWFnZRgxIAEoCzISLmx1ZHJhLnYxLkdldEltYWdlSAASMQoOcmVtb3ZlX3ByZXZpZXcYMiABKAsyFy5sdWRyYS52MS5SZW1vdmVQcmV2aWV3SAASKwoLc2VhcmNoX2dpZnMYMyABKAsyFC5sdWRyYS52MS5TZWFyY2hHaWZzSAASMgoPZ2V0X2dpZl9wcmV2aWV3GDQgASgLMhcubHVkcmEudjEuR2V0R2lmUHJldmlld0gAEiUKCHNlbmRfZ2lmGDUgASgLMhEubHVkcmEudjEuU2VuZEdpZkgAEjQKEHNlbmRfZGlyZWN0X2ZpbGUYNyABKAsyGC5sdWRyYS52MS5TZW5kRGlyZWN0RmlsZUgAEisKC2ZpbGVfc2lnbmFsGDkgASgLMhQubHVkcmEudjEuRmlsZVNpZ25hbEgAEisKC2dldF9wcm9maWxlGDsgASgLMhQubHVkcmEudjEuR2V0UHJvZmlsZUgAEiMKB3NldF9iaW8YPCABKAsyEC5sdWRyYS52MS5TZXRCaW9IABI2ChFzZXRfcHJvZmlsZV9pbWFnZRg9IAEoCzIZLmx1ZHJhLnYxLlNldFByb2ZpbGVJbWFnZUgAEi8KDXJlbW92ZV9iYW5uZXIYPiABKAsyFi5sdWRyYS52MS5SZW1vdmVCYW5uZXJIABIzCg9nZXRfY29ubmVjdGlvbnMYPyABKAsyGC5sdWRyYS52MS5HZXRDb25uZWN0aW9uc0gAEjEKDmNvbm5lY3RfZ2l0aHViGEAgASgLMhcubHVkcmEudjEuQ29ubmVjdEdpdEh1YkgAEi8KDWNhbmNlbF9naXRodWIYQSABKAsyFi5sdWRyYS52MS5DYW5jZWxHaXRIdWJIABI3ChFkaXNjb25uZWN0X2dpdGh1YhhCIAEoCzIaLmx1ZHJhLnYxLkRpc2Nvbm5lY3RHaXRIdWJIABI4ChJzdGFydF9lbWFpbF9jaGFuZ2UYQyABKAsyGi5sdWRyYS52MS5TdGFydEVtYWlsQ2hhbmdlSAASPAoUY29uZmlybV9lbWFpbF9jaGFuZ2UYRCABKAsyHC5sdWRyYS52MS5Db25maXJtRW1haWxDaGFuZ2VIABJIChpzZXRfY29ubmVjdGlvbnNfdmlzaWJpbGl0eRhFIAEoCzIiLmx1ZHJhLnYxLlNldENvbm5lY3Rpb25zVmlzaWJpbGl0eUgAEi0KDHNldF9hY3Rpdml0eRhGIAEoCzIVLmx1ZHJhLnYxLlNldEFjdGl2aXR5SABCCQoHcGF5bG9hZEoECDoQOyIGCgRQaW5nIk0KCFJlZ2lzdGVyEg0KBWVtYWlsGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEhAKCHBhc3N3b3JkGAMgASgJEg4KBmxvY2FsZRgEIAEoCSI4CgVMb2dpbhINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRIOCgZsb2NhbGUYAyABKAkiKgoLVmVyaWZ5RW1haWwSDQoFZW1haWwYASABKAkSDAoEY29kZRgCIAEoCSJRCghTZW5kQ29kZRINCgVlbWFpbBgBIAEoCRImCgdwdXJwb3NlGAIgASgOMhUubHVkcmEudjEuQ29kZVB1cnBvc2USDgoGbG9jYWxlGAMgASgJIj4KDVJlc2V0UGFzc3dvcmQSDQoFZW1haWwYASABKAkSDAoEY29kZRgCIAEoCRIQCghwYXNzd29yZBgDIAEoCSIfCg9WZXJpZnlUd29GYWN0b3ISDAoEY29kZRgBIAEoCSIhCg9SZXNlbmRUd29GYWN0b3ISDgoGbG9jYWxlGAEgASgJIkAKDkNoYW5nZVBhc3N3b3JkEhgKEGN1cnJlbnRfcGFzc3dvcmQYASABKAkSFAoMbmV3X3Bhc3N3b3JkGAIgASgJIjEKDFNldFR3b0ZhY3RvchIPCgdlbmFibGVkGAEgASgIEhAKCHBhc3N3b3JkGAIgASgJIhoKCVNldEF2YXRhchINCgVpbWFnZRgBIAEoDCIOCgxSZW1vdmVBdmF0YXIiHQoKR2V0UHJvZmlsZRIPCgd1c2VyX2lkGAEgASgJIhUKBlNldEJpbxILCgNiaW8YASABKAkimgEKD1NldFByb2ZpbGVJbWFnZRIoCgRraW5kGAEgASgOMhoubHVkcmEudjEuUHJvZmlsZUltYWdlS2luZBIMCgRkYXRhGAIgASgMEg4KBm9mZnNldBgDIAEoDRINCgV0b3RhbBgEIAEoDRINCgVzdGlsbBgFIAEoDBIhCgRjcm9wGAYgASgLMhMubHVkcmEudjEuSW1hZ2VDcm9wIkAKCUltYWdlQ3JvcBIJCgF4GAEgASgNEgkKAXkYAiABKA0SDQoFd2lkdGgYAyABKA0SDgoGaGVpZ2h0GAQgASgNIg4KDFJlbW92ZUJhbm5lciIQCg5HZXRDb25uZWN0aW9ucyIPCg1Db25uZWN0R2l0SHViIg4KDENhbmNlbEdpdEh1YiISChBEaXNjb25uZWN0R2l0SHViIkMKEFN0YXJ0RW1haWxDaGFuZ2USDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSDgoGbG9jYWxlGAMgASgJIjIKEkNvbmZpcm1FbWFpbENoYW5nZRIMCgRjb2RlGAEgASgJEg4KBmxvY2FsZRgCIAEoCSJEChhTZXRDb25uZWN0aW9uc1Zpc2liaWxpdHkSKAoKdmlzaWJpbGl0eRgBIAEoDjIULmx1ZHJhLnYxLlZpc2liaWxpdHkiFwoGUmVzdW1lEg0KBXRva2VuGAEgASgJIggKBkxvZ291dCINCgtMaXN0RnJpZW5kcyIdCglBZGRGcmllbmQSEAoIdXNlcm5hbWUYASABKAkiHwoMQWNjZXB0RnJpZW5kEg8KB3VzZXJfaWQYASABKAkiHwoMUmVtb3ZlRnJpZW5kEg8KB3VzZXJfaWQYASABKAkiMwoLU2V0UHJlc2VuY2USJAoIcHJlc2VuY2UYASABKA4yEi5sdWRyYS52MS5QcmVzZW5jZSIpCgtTZXRBY3Rpdml0eRIMCgRuYW1lGAEgASgJEgwKBGljb24YAiABKAwiEwoRTGlzdENvbnZlcnNhdGlvbnMiJAoQT3BlbkNvbnZlcnNhdGlvbhIQCgh1c2VybmFtZRgBIAEoCSJJCgxMb2FkTWVzc2FnZXMSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEhEKCWJlZm9yZV9pZBgCIAEoCRINCgVsaW1pdBgDIAEoDSJMCgtTZW5kTWVzc2FnZRIXCg9jb252ZXJzYXRpb25faWQYASABKAkSDwoHY29udGVudBgCIAEoCRITCgtyZXBseV90b19pZBgDIAEoCSImCghHZXRJbWFnZRIKCgJpZBgBIAEoCRIOCgZvZmZzZXQYAiABKA0irgEKDlNlbmREaXJlY3RGaWxlEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHNpemUYAyABKAQSDAoEbWltZRgEIAEoCRITCgtyZXBseV90b19pZBgFIAEoCRIhCgVleHRyYRgGIAMoCzISLmx1ZHJhLnYxLkZpbGVTcGVjEg8KB2NvbnRlbnQYByABKAkSEAoIY2Vuc29yZWQYCCABKAgiRgoIRmlsZVNwZWMSDAoEbmFtZRgBIAEoCRIMCgRzaXplGAIgASgEEgwKBG1pbWUYAyABKAkSEAoIY2Vuc29yZWQYBCABKAgiOAoKU2VhcmNoR2lmcxINCgVxdWVyeRgBIAEoCRILCgNwb3MYAiABKAkSDgoGbG9jYWxlGAMgASgJIhsKDUdldEdpZlByZXZpZXcSCgoCaWQYASABKAkiQwoHU2VuZEdpZhIXCg9jb252ZXJzYXRpb25faWQYASABKAkSCgoCaWQYAiABKAkSEwoLcmVwbHlfdG9faWQYAyABKAkiIwoNUmVtb3ZlUHJldmlldxISCgptZXNzYWdlX2lkGAEgASgJIjIKC0VkaXRNZXNzYWdlEhIKCm1lc3NhZ2VfaWQYASABKAkSDwoHY29udGVudBgCIAEoCSIjCg1EZWxldGVNZXNzYWdlEhIKCm1lc3NhZ2VfaWQYASABKAkiHwoLU2V0VXNlcm5hbWUSEAoIdXNlcm5hbWUYASABKAkiLAoJU3RhcnRDYWxsEg8KB3VzZXJfaWQYASABKAkSDgoGZGlyZWN0GAIgASgIIi0KCkFuc3dlckNhbGwSDwoHY2FsbF9pZBgBIAEoCRIOCgZkaXJlY3QYAiABKAgiGgoHRW5kQ2FsbBIPCgdjYWxsX2lkGAEgASgJIi8KC0NyZWF0ZUdyb3VwEgwKBG5hbWUYASABKAkSEgoKbWVtYmVyX2lkcxgCIAMoCSI8Cg9BZGRHcm91cE1lbWJlcnMSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEhAKCHVzZXJfaWRzGAIgAygJIj0KEVJlbW92ZUdyb3VwTWVtYmVyEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIiUKCkxlYXZlR3JvdXASFwoPY29udmVyc2F0aW9uX2lkGAEgASgJIjgKDUpvaW5Hcm91cENhbGwSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEg4KBmRpcmVjdBgCIAEoCCIhCg5MZWF2ZUdyb3VwQ2FsbBIPCgdjYWxsX2lkGAEgASgJIisKEERlY2xpbmVHcm91cENhbGwSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJIiYKC0RlbGV0ZUdyb3VwEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCSIcCglCbG9ja1VzZXISDwoHdXNlcl9pZBgBIAEoCSIeCgtVbmJsb2NrVXNlchIPCgd1c2VyX2lkGAEgASgJIg0KC0xpc3RCbG9ja2VkIh0KDlNldElkZW50aXR5S2V5EgsKA2tleRgBIAEoCSIkChBMaXN0SWRlbnRpdHlLZXlzEhAKCHVzZXJfaWRzGAEgAygJIjgKDlNldEdyb3VwQXZhdGFyEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRINCgVpbWFnZRgCIAEoDCI0CgtSZW5hbWVHcm91cBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSDAoEbmFtZRgCIAEoCSI5Cg1UcmFuc2Zlckdyb3VwEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJKmsKC0NvZGVQdXJwb3NlEhwKGENPREVfUFVSUE9TRV9VTlNQRUNJRklFRBAAEh0KGUNPREVfUFVSUE9TRV9WRVJJRllfRU1BSUwQARIfChtDT0RFX1BVUlBPU0VfUkVTRVRfUEFTU1dPUkQQAkJ1Cgxjb20ubHVkcmEudjFCC0NsaWVudFByb3RvUAFaF2x1ZHJhL2ludGVybmFsL3Byb3RvY29sogIDTFhYqgIITHVkcmEuVjHKAghMdWRyYVxWMeICFEx1ZHJhXFYxXEdQQk1ldGFkYXRh6gIJTHVkcmE6OlYxYgZwcm90bzM", [file_ludra_v1_models]);
+  fileDesc("ChVsdWRyYS92MS9jbGllbnQucHJvdG8SCGx1ZHJhLnYxItsZCgtDbGllbnRGcmFtZRISCgpyZXF1ZXN0X2lkGAEgASgNEiAKBWxvZ2luGAIgASgLMg8ubHVkcmEudjEuTG9naW5IABI5ChJsaXN0X2NvbnZlcnNhdGlvbnMYAyABKAsyGy5sdWRyYS52MS5MaXN0Q29udmVyc2F0aW9uc0gAEjcKEW9wZW5fY29udmVyc2F0aW9uGAQgASgLMhoubHVkcmEudjEuT3BlbkNvbnZlcnNhdGlvbkgAEi8KDWxvYWRfbWVzc2FnZXMYBSABKAsyFi5sdWRyYS52MS5Mb2FkTWVzc2FnZXNIABItCgxzZW5kX21lc3NhZ2UYBiABKAsyFS5sdWRyYS52MS5TZW5kTWVzc2FnZUgAEiYKCHJlZ2lzdGVyGAcgASgLMhIubHVkcmEudjEuUmVnaXN0ZXJIABIiCgZyZXN1bWUYCCABKAsyEC5sdWRyYS52MS5SZXN1bWVIABIiCgZsb2dvdXQYCSABKAsyEC5sdWRyYS52MS5Mb2dvdXRIABItCgx2ZXJpZnlfZW1haWwYCiABKAsyFS5sdWRyYS52MS5WZXJpZnlFbWFpbEgAEicKCXNlbmRfY29kZRgLIAEoCzISLmx1ZHJhLnYxLlNlbmRDb2RlSAASMQoOcmVzZXRfcGFzc3dvcmQYDCABKAsyFy5sdWRyYS52MS5SZXNldFBhc3N3b3JkSAASLQoMbGlzdF9mcmllbmRzGA0gASgLMhUubHVkcmEudjEuTGlzdEZyaWVuZHNIABIpCgphZGRfZnJpZW5kGA4gASgLMhMubHVkcmEudjEuQWRkRnJpZW5kSAASLwoNYWNjZXB0X2ZyaWVuZBgPIAEoCzIWLmx1ZHJhLnYxLkFjY2VwdEZyaWVuZEgAEi8KDXJlbW92ZV9mcmllbmQYECABKAsyFi5sdWRyYS52MS5SZW1vdmVGcmllbmRIABItCgxzZXRfcHJlc2VuY2UYESABKAsyFS5sdWRyYS52MS5TZXRQcmVzZW5jZUgAEjYKEXZlcmlmeV90d29fZmFjdG9yGBIgASgLMhkubHVkcmEudjEuVmVyaWZ5VHdvRmFjdG9ySAASNgoRcmVzZW5kX3R3b19mYWN0b3IYEyABKAsyGS5sdWRyYS52MS5SZXNlbmRUd29GYWN0b3JIABIzCg9jaGFuZ2VfcGFzc3dvcmQYFCABKAsyGC5sdWRyYS52MS5DaGFuZ2VQYXNzd29yZEgAEjAKDnNldF90d29fZmFjdG9yGBUgASgLMhYubHVkcmEudjEuU2V0VHdvRmFjdG9ySAASKQoKc2V0X2F2YXRhchgWIAEoCzITLmx1ZHJhLnYxLlNldEF2YXRhckgAEi8KDXJlbW92ZV9hdmF0YXIYFyABKAsyFi5sdWRyYS52MS5SZW1vdmVBdmF0YXJIABIpCgpzdGFydF9jYWxsGBggASgLMhMubHVkcmEudjEuU3RhcnRDYWxsSAASKwoLYW5zd2VyX2NhbGwYGSABKAsyFC5sdWRyYS52MS5BbnN3ZXJDYWxsSAASJQoIZW5kX2NhbGwYGiABKAsyES5sdWRyYS52MS5FbmRDYWxsSAASKwoLY2FsbF9zaWduYWwYGyABKAsyFC5sdWRyYS52MS5DYWxsU2lnbmFsSAASLQoMY3JlYXRlX2dyb3VwGBwgASgLMhUubHVkcmEudjEuQ3JlYXRlR3JvdXBIABI2ChFhZGRfZ3JvdXBfbWVtYmVycxgdIAEoCzIZLmx1ZHJhLnYxLkFkZEdyb3VwTWVtYmVyc0gAEjoKE3JlbW92ZV9ncm91cF9tZW1iZXIYHiABKAsyGy5sdWRyYS52MS5SZW1vdmVHcm91cE1lbWJlckgAEisKC2xlYXZlX2dyb3VwGB8gASgLMhQubHVkcmEudjEuTGVhdmVHcm91cEgAEjIKD2pvaW5fZ3JvdXBfY2FsbBggIAEoCzIXLmx1ZHJhLnYxLkpvaW5Hcm91cENhbGxIABI0ChBsZWF2ZV9ncm91cF9jYWxsGCEgASgLMhgubHVkcmEudjEuTGVhdmVHcm91cENhbGxIABI4ChJkZWNsaW5lX2dyb3VwX2NhbGwYIiABKAsyGi5sdWRyYS52MS5EZWNsaW5lR3JvdXBDYWxsSAASLQoMZGVsZXRlX2dyb3VwGCMgASgLMhUubHVkcmEudjEuRGVsZXRlR3JvdXBIABIxCg50cmFuc2Zlcl9ncm91cBgkIAEoCzIXLmx1ZHJhLnYxLlRyYW5zZmVyR3JvdXBIABIpCgpibG9ja191c2VyGCUgASgLMhMubHVkcmEudjEuQmxvY2tVc2VySAASLQoMdW5ibG9ja191c2VyGCYgASgLMhUubHVkcmEudjEuVW5ibG9ja1VzZXJIABItCgxsaXN0X2Jsb2NrZWQYJyABKAsyFS5sdWRyYS52MS5MaXN0QmxvY2tlZEgAEjQKEHNldF9ncm91cF9hdmF0YXIYKCABKAsyGC5sdWRyYS52MS5TZXRHcm91cEF2YXRhckgAEjQKEHNldF9pZGVudGl0eV9rZXkYKSABKAsyGC5sdWRyYS52MS5TZXRJZGVudGl0eUtleUgAEjgKEmxpc3RfaWRlbnRpdHlfa2V5cxgqIAEoCzIaLmx1ZHJhLnYxLkxpc3RJZGVudGl0eUtleXNIABIeCgRwaW5nGCsgASgLMg4ubHVkcmEudjEuUGluZ0gAEi0KDGVkaXRfbWVzc2FnZRgsIAEoCzIVLmx1ZHJhLnYxLkVkaXRNZXNzYWdlSAASMQoOZGVsZXRlX21lc3NhZ2UYLSABKAsyFy5sdWRyYS52MS5EZWxldGVNZXNzYWdlSAASLQoMc2V0X3VzZXJuYW1lGC4gASgLMhUubHVkcmEudjEuU2V0VXNlcm5hbWVIABItCgxyZW5hbWVfZ3JvdXAYLyABKAsyFS5sdWRyYS52MS5SZW5hbWVHcm91cEgAEicKCWdldF9pbWFnZRgxIAEoCzISLmx1ZHJhLnYxLkdldEltYWdlSAASMQoOcmVtb3ZlX3ByZXZpZXcYMiABKAsyFy5sdWRyYS52MS5SZW1vdmVQcmV2aWV3SAASKwoLc2VhcmNoX2dpZnMYMyABKAsyFC5sdWRyYS52MS5TZWFyY2hHaWZzSAASMgoPZ2V0X2dpZl9wcmV2aWV3GDQgASgLMhcubHVkcmEudjEuR2V0R2lmUHJldmlld0gAEiUKCHNlbmRfZ2lmGDUgASgLMhEubHVkcmEudjEuU2VuZEdpZkgAEjQKEHNlbmRfZGlyZWN0X2ZpbGUYNyABKAsyGC5sdWRyYS52MS5TZW5kRGlyZWN0RmlsZUgAEisKC2ZpbGVfc2lnbmFsGDkgASgLMhQubHVkcmEudjEuRmlsZVNpZ25hbEgAEisKC2dldF9wcm9maWxlGDsgASgLMhQubHVkcmEudjEuR2V0UHJvZmlsZUgAEiMKB3NldF9iaW8YPCABKAsyEC5sdWRyYS52MS5TZXRCaW9IABI2ChFzZXRfcHJvZmlsZV9pbWFnZRg9IAEoCzIZLmx1ZHJhLnYxLlNldFByb2ZpbGVJbWFnZUgAEi8KDXJlbW92ZV9iYW5uZXIYPiABKAsyFi5sdWRyYS52MS5SZW1vdmVCYW5uZXJIABIzCg9nZXRfY29ubmVjdGlvbnMYPyABKAsyGC5sdWRyYS52MS5HZXRDb25uZWN0aW9uc0gAEjEKDmNvbm5lY3RfZ2l0aHViGEAgASgLMhcubHVkcmEudjEuQ29ubmVjdEdpdEh1YkgAEi8KDWNhbmNlbF9naXRodWIYQSABKAsyFi5sdWRyYS52MS5DYW5jZWxHaXRIdWJIABI3ChFkaXNjb25uZWN0X2dpdGh1YhhCIAEoCzIaLmx1ZHJhLnYxLkRpc2Nvbm5lY3RHaXRIdWJIABI4ChJzdGFydF9lbWFpbF9jaGFuZ2UYQyABKAsyGi5sdWRyYS52MS5TdGFydEVtYWlsQ2hhbmdlSAASPAoUY29uZmlybV9lbWFpbF9jaGFuZ2UYRCABKAsyHC5sdWRyYS52MS5Db25maXJtRW1haWxDaGFuZ2VIABJIChpzZXRfY29ubmVjdGlvbnNfdmlzaWJpbGl0eRhFIAEoCzIiLmx1ZHJhLnYxLlNldENvbm5lY3Rpb25zVmlzaWJpbGl0eUgAEi0KDHNldF9hY3Rpdml0eRhGIAEoCzIVLmx1ZHJhLnYxLlNldEFjdGl2aXR5SAASQgoXc2V0X2FjdGl2aXR5X3Zpc2liaWxpdHkYRyABKAsyHy5sdWRyYS52MS5TZXRBY3Rpdml0eVZpc2liaWxpdHlIAEIJCgdwYXlsb2FkSgQIOhA7IgYKBFBpbmciTQoIUmVnaXN0ZXISDQoFZW1haWwYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkSDgoGbG9jYWxlGAQgASgJIjgKBUxvZ2luEg0KBWxvZ2luGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJEg4KBmxvY2FsZRgDIAEoCSIqCgtWZXJpZnlFbWFpbBINCgVlbWFpbBgBIAEoCRIMCgRjb2RlGAIgASgJIlEKCFNlbmRDb2RlEg0KBWVtYWlsGAEgASgJEiYKB3B1cnBvc2UYAiABKA4yFS5sdWRyYS52MS5Db2RlUHVycG9zZRIOCgZsb2NhbGUYAyABKAkiPgoNUmVzZXRQYXNzd29yZBINCgVlbWFpbBgBIAEoCRIMCgRjb2RlGAIgASgJEhAKCHBhc3N3b3JkGAMgASgJIh8KD1ZlcmlmeVR3b0ZhY3RvchIMCgRjb2RlGAEgASgJIiEKD1Jlc2VuZFR3b0ZhY3RvchIOCgZsb2NhbGUYASABKAkiQAoOQ2hhbmdlUGFzc3dvcmQSGAoQY3VycmVudF9wYXNzd29yZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiMQoMU2V0VHdvRmFjdG9yEg8KB2VuYWJsZWQYASABKAgSEAoIcGFzc3dvcmQYAiABKAkiGgoJU2V0QXZhdGFyEg0KBWltYWdlGAEgASgMIg4KDFJlbW92ZUF2YXRhciIdCgpHZXRQcm9maWxlEg8KB3VzZXJfaWQYASABKAkiFQoGU2V0QmlvEgsKA2JpbxgBIAEoCSKaAQoPU2V0UHJvZmlsZUltYWdlEigKBGtpbmQYASABKA4yGi5sdWRyYS52MS5Qcm9maWxlSW1hZ2VLaW5kEgwKBGRhdGEYAiABKAwSDgoGb2Zmc2V0GAMgASgNEg0KBXRvdGFsGAQgASgNEg0KBXN0aWxsGAUgASgMEiEKBGNyb3AYBiABKAsyEy5sdWRyYS52MS5JbWFnZUNyb3AiQAoJSW1hZ2VDcm9wEgkKAXgYASABKA0SCQoBeRgCIAEoDRINCgV3aWR0aBgDIAEoDRIOCgZoZWlnaHQYBCABKA0iDgoMUmVtb3ZlQmFubmVyIhAKDkdldENvbm5lY3Rpb25zIg8KDUNvbm5lY3RHaXRIdWIiDgoMQ2FuY2VsR2l0SHViIhIKEERpc2Nvbm5lY3RHaXRIdWIiQwoQU3RhcnRFbWFpbENoYW5nZRINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRIOCgZsb2NhbGUYAyABKAkiMgoSQ29uZmlybUVtYWlsQ2hhbmdlEgwKBGNvZGUYASABKAkSDgoGbG9jYWxlGAIgASgJIkQKGFNldENvbm5lY3Rpb25zVmlzaWJpbGl0eRIoCgp2aXNpYmlsaXR5GAEgASgOMhQubHVkcmEudjEuVmlzaWJpbGl0eSJYChVTZXRBY3Rpdml0eVZpc2liaWxpdHkSKAoKdmlzaWJpbGl0eRgBIAEoDjIULmx1ZHJhLnYxLlZpc2liaWxpdHkSFQoNb25seV9pZl91bnNldBgCIAEoCCIXCgZSZXN1bWUSDQoFdG9rZW4YASABKAkiCAoGTG9nb3V0Ig0KC0xpc3RGcmllbmRzIh0KCUFkZEZyaWVuZBIQCgh1c2VybmFtZRgBIAEoCSIfCgxBY2NlcHRGcmllbmQSDwoHdXNlcl9pZBgBIAEoCSIfCgxSZW1vdmVGcmllbmQSDwoHdXNlcl9pZBgBIAEoCSIzCgtTZXRQcmVzZW5jZRIkCghwcmVzZW5jZRgBIAEoDjISLmx1ZHJhLnYxLlByZXNlbmNlIikKC1NldEFjdGl2aXR5EgwKBG5hbWUYASABKAkSDAoEaWNvbhgCIAEoDCITChFMaXN0Q29udmVyc2F0aW9ucyIkChBPcGVuQ29udmVyc2F0aW9uEhAKCHVzZXJuYW1lGAEgASgJIkkKDExvYWRNZXNzYWdlcxIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEQoJYmVmb3JlX2lkGAIgASgJEg0KBWxpbWl0GAMgASgNIkwKC1NlbmRNZXNzYWdlEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRIPCgdjb250ZW50GAIgASgJEhMKC3JlcGx5X3RvX2lkGAMgASgJIiYKCEdldEltYWdlEgoKAmlkGAEgASgJEg4KBm9mZnNldBgCIAEoDSKuAQoOU2VuZERpcmVjdEZpbGUSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2l6ZRgDIAEoBBIMCgRtaW1lGAQgASgJEhMKC3JlcGx5X3RvX2lkGAUgASgJEiEKBWV4dHJhGAYgAygLMhIubHVkcmEudjEuRmlsZVNwZWMSDwoHY29udGVudBgHIAEoCRIQCghjZW5zb3JlZBgIIAEoCCJGCghGaWxlU3BlYxIMCgRuYW1lGAEgASgJEgwKBHNpemUYAiABKAQSDAoEbWltZRgDIAEoCRIQCghjZW5zb3JlZBgEIAEoCCI4CgpTZWFyY2hHaWZzEg0KBXF1ZXJ5GAEgASgJEgsKA3BvcxgCIAEoCRIOCgZsb2NhbGUYAyABKAkiGwoNR2V0R2lmUHJldmlldxIKCgJpZBgBIAEoCSJDCgdTZW5kR2lmEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRIKCgJpZBgCIAEoCRITCgtyZXBseV90b19pZBgDIAEoCSIjCg1SZW1vdmVQcmV2aWV3EhIKCm1lc3NhZ2VfaWQYASABKAkiMgoLRWRpdE1lc3NhZ2USEgoKbWVzc2FnZV9pZBgBIAEoCRIPCgdjb250ZW50GAIgASgJIiMKDURlbGV0ZU1lc3NhZ2USEgoKbWVzc2FnZV9pZBgBIAEoCSIfCgtTZXRVc2VybmFtZRIQCgh1c2VybmFtZRgBIAEoCSIsCglTdGFydENhbGwSDwoHdXNlcl9pZBgBIAEoCRIOCgZkaXJlY3QYAiABKAgiLQoKQW5zd2VyQ2FsbBIPCgdjYWxsX2lkGAEgASgJEg4KBmRpcmVjdBgCIAEoCCIaCgdFbmRDYWxsEg8KB2NhbGxfaWQYASABKAkiLwoLQ3JlYXRlR3JvdXASDAoEbmFtZRgBIAEoCRISCgptZW1iZXJfaWRzGAIgAygJIjwKD0FkZEdyb3VwTWVtYmVycxIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEAoIdXNlcl9pZHMYAiADKAkiPQoRUmVtb3ZlR3JvdXBNZW1iZXISFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkiJQoKTGVhdmVHcm91cBIXCg9jb252ZXJzYXRpb25faWQYASABKAkiOAoNSm9pbkdyb3VwQ2FsbBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSDgoGZGlyZWN0GAIgASgIIiEKDkxlYXZlR3JvdXBDYWxsEg8KB2NhbGxfaWQYASABKAkiKwoQRGVjbGluZUdyb3VwQ2FsbBIXCg9jb252ZXJzYXRpb25faWQYASABKAkiJgoLRGVsZXRlR3JvdXASFwoPY29udmVyc2F0aW9uX2lkGAEgASgJIhwKCUJsb2NrVXNlchIPCgd1c2VyX2lkGAEgASgJIh4KC1VuYmxvY2tVc2VyEg8KB3VzZXJfaWQYASABKAkiDQoLTGlzdEJsb2NrZWQiHQoOU2V0SWRlbnRpdHlLZXkSCwoDa2V5GAEgASgJIiQKEExpc3RJZGVudGl0eUtleXMSEAoIdXNlcl9pZHMYASADKAkiOAoOU2V0R3JvdXBBdmF0YXISFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEg0KBWltYWdlGAIgASgMIjQKC1JlbmFtZUdyb3VwEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIjkKDVRyYW5zZmVyR3JvdXASFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkqawoLQ29kZVB1cnBvc2USHAoYQ09ERV9QVVJQT1NFX1VOU1BFQ0lGSUVEEAASHQoZQ09ERV9QVVJQT1NFX1ZFUklGWV9FTUFJTBABEh8KG0NPREVfUFVSUE9TRV9SRVNFVF9QQVNTV09SRBACQnUKDGNvbS5sdWRyYS52MUILQ2xpZW50UHJvdG9QAVoXbHVkcmEvaW50ZXJuYWwvcHJvdG9jb2yiAgNMWFiqAghMdWRyYS5WMcoCCEx1ZHJhXFYx4gIUTHVkcmFcVjFcR1BCTWV0YWRhdGHqAglMdWRyYTo6VjFiBnByb3RvMw", [file_ludra_v1_models]);
 
 /**
  * @generated from message ludra.v1.ClientFrame
@@ -416,6 +416,12 @@ export type ClientFrame = Message<"ludra.v1.ClientFrame"> & {
      */
     value: SetActivity;
     case: "setActivity";
+  } | {
+    /**
+     * @generated from field: ludra.v1.SetActivityVisibility set_activity_visibility = 71;
+     */
+    value: SetActivityVisibility;
+    case: "setActivityVisibility";
   } | { case: undefined; value?: undefined };
 };
 
@@ -922,6 +928,28 @@ export const SetConnectionsVisibilitySchema: GenMessage<SetConnectionsVisibility
   messageDesc(file_ludra_v1_client, 24);
 
 /**
+ * @generated from message ludra.v1.SetActivityVisibility
+ */
+export type SetActivityVisibility = Message<"ludra.v1.SetActivityVisibility"> & {
+  /**
+   * @generated from field: ludra.v1.Visibility visibility = 1;
+   */
+  visibility: Visibility;
+
+  /**
+   * @generated from field: bool only_if_unset = 2;
+   */
+  onlyIfUnset: boolean;
+};
+
+/**
+ * Describes the message ludra.v1.SetActivityVisibility.
+ * Use `create(SetActivityVisibilitySchema)` to create a new message.
+ */
+export const SetActivityVisibilitySchema: GenMessage<SetActivityVisibility> = /*@__PURE__*/
+  messageDesc(file_ludra_v1_client, 25);
+
+/**
  * @generated from message ludra.v1.Resume
  */
 export type Resume = Message<"ludra.v1.Resume"> & {
@@ -936,7 +964,7 @@ export type Resume = Message<"ludra.v1.Resume"> & {
  * Use `create(ResumeSchema)` to create a new message.
  */
 export const ResumeSchema: GenMessage<Resume> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 25);
+  messageDesc(file_ludra_v1_client, 26);
 
 /**
  * @generated from message ludra.v1.Logout
@@ -949,7 +977,7 @@ export type Logout = Message<"ludra.v1.Logout"> & {
  * Use `create(LogoutSchema)` to create a new message.
  */
 export const LogoutSchema: GenMessage<Logout> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 26);
+  messageDesc(file_ludra_v1_client, 27);
 
 /**
  * @generated from message ludra.v1.ListFriends
@@ -962,7 +990,7 @@ export type ListFriends = Message<"ludra.v1.ListFriends"> & {
  * Use `create(ListFriendsSchema)` to create a new message.
  */
 export const ListFriendsSchema: GenMessage<ListFriends> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 27);
+  messageDesc(file_ludra_v1_client, 28);
 
 /**
  * @generated from message ludra.v1.AddFriend
@@ -979,7 +1007,7 @@ export type AddFriend = Message<"ludra.v1.AddFriend"> & {
  * Use `create(AddFriendSchema)` to create a new message.
  */
 export const AddFriendSchema: GenMessage<AddFriend> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 28);
+  messageDesc(file_ludra_v1_client, 29);
 
 /**
  * @generated from message ludra.v1.AcceptFriend
@@ -996,7 +1024,7 @@ export type AcceptFriend = Message<"ludra.v1.AcceptFriend"> & {
  * Use `create(AcceptFriendSchema)` to create a new message.
  */
 export const AcceptFriendSchema: GenMessage<AcceptFriend> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 29);
+  messageDesc(file_ludra_v1_client, 30);
 
 /**
  * @generated from message ludra.v1.RemoveFriend
@@ -1013,7 +1041,7 @@ export type RemoveFriend = Message<"ludra.v1.RemoveFriend"> & {
  * Use `create(RemoveFriendSchema)` to create a new message.
  */
 export const RemoveFriendSchema: GenMessage<RemoveFriend> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 30);
+  messageDesc(file_ludra_v1_client, 31);
 
 /**
  * @generated from message ludra.v1.SetPresence
@@ -1030,7 +1058,7 @@ export type SetPresence = Message<"ludra.v1.SetPresence"> & {
  * Use `create(SetPresenceSchema)` to create a new message.
  */
 export const SetPresenceSchema: GenMessage<SetPresence> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 31);
+  messageDesc(file_ludra_v1_client, 32);
 
 /**
  * @generated from message ludra.v1.SetActivity
@@ -1052,7 +1080,7 @@ export type SetActivity = Message<"ludra.v1.SetActivity"> & {
  * Use `create(SetActivitySchema)` to create a new message.
  */
 export const SetActivitySchema: GenMessage<SetActivity> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 32);
+  messageDesc(file_ludra_v1_client, 33);
 
 /**
  * @generated from message ludra.v1.ListConversations
@@ -1065,7 +1093,7 @@ export type ListConversations = Message<"ludra.v1.ListConversations"> & {
  * Use `create(ListConversationsSchema)` to create a new message.
  */
 export const ListConversationsSchema: GenMessage<ListConversations> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 33);
+  messageDesc(file_ludra_v1_client, 34);
 
 /**
  * @generated from message ludra.v1.OpenConversation
@@ -1082,7 +1110,7 @@ export type OpenConversation = Message<"ludra.v1.OpenConversation"> & {
  * Use `create(OpenConversationSchema)` to create a new message.
  */
 export const OpenConversationSchema: GenMessage<OpenConversation> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 34);
+  messageDesc(file_ludra_v1_client, 35);
 
 /**
  * @generated from message ludra.v1.LoadMessages
@@ -1109,7 +1137,7 @@ export type LoadMessages = Message<"ludra.v1.LoadMessages"> & {
  * Use `create(LoadMessagesSchema)` to create a new message.
  */
 export const LoadMessagesSchema: GenMessage<LoadMessages> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 35);
+  messageDesc(file_ludra_v1_client, 36);
 
 /**
  * @generated from message ludra.v1.SendMessage
@@ -1136,7 +1164,7 @@ export type SendMessage = Message<"ludra.v1.SendMessage"> & {
  * Use `create(SendMessageSchema)` to create a new message.
  */
 export const SendMessageSchema: GenMessage<SendMessage> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 36);
+  messageDesc(file_ludra_v1_client, 37);
 
 /**
  * @generated from message ludra.v1.GetImage
@@ -1158,7 +1186,7 @@ export type GetImage = Message<"ludra.v1.GetImage"> & {
  * Use `create(GetImageSchema)` to create a new message.
  */
 export const GetImageSchema: GenMessage<GetImage> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 37);
+  messageDesc(file_ludra_v1_client, 38);
 
 /**
  * @generated from message ludra.v1.SendDirectFile
@@ -1210,7 +1238,7 @@ export type SendDirectFile = Message<"ludra.v1.SendDirectFile"> & {
  * Use `create(SendDirectFileSchema)` to create a new message.
  */
 export const SendDirectFileSchema: GenMessage<SendDirectFile> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 38);
+  messageDesc(file_ludra_v1_client, 39);
 
 /**
  * @generated from message ludra.v1.FileSpec
@@ -1242,7 +1270,7 @@ export type FileSpec = Message<"ludra.v1.FileSpec"> & {
  * Use `create(FileSpecSchema)` to create a new message.
  */
 export const FileSpecSchema: GenMessage<FileSpec> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 39);
+  messageDesc(file_ludra_v1_client, 40);
 
 /**
  * @generated from message ludra.v1.SearchGifs
@@ -1269,7 +1297,7 @@ export type SearchGifs = Message<"ludra.v1.SearchGifs"> & {
  * Use `create(SearchGifsSchema)` to create a new message.
  */
 export const SearchGifsSchema: GenMessage<SearchGifs> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 40);
+  messageDesc(file_ludra_v1_client, 41);
 
 /**
  * @generated from message ludra.v1.GetGifPreview
@@ -1286,7 +1314,7 @@ export type GetGifPreview = Message<"ludra.v1.GetGifPreview"> & {
  * Use `create(GetGifPreviewSchema)` to create a new message.
  */
 export const GetGifPreviewSchema: GenMessage<GetGifPreview> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 41);
+  messageDesc(file_ludra_v1_client, 42);
 
 /**
  * @generated from message ludra.v1.SendGif
@@ -1313,7 +1341,7 @@ export type SendGif = Message<"ludra.v1.SendGif"> & {
  * Use `create(SendGifSchema)` to create a new message.
  */
 export const SendGifSchema: GenMessage<SendGif> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 42);
+  messageDesc(file_ludra_v1_client, 43);
 
 /**
  * @generated from message ludra.v1.RemovePreview
@@ -1330,7 +1358,7 @@ export type RemovePreview = Message<"ludra.v1.RemovePreview"> & {
  * Use `create(RemovePreviewSchema)` to create a new message.
  */
 export const RemovePreviewSchema: GenMessage<RemovePreview> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 43);
+  messageDesc(file_ludra_v1_client, 44);
 
 /**
  * @generated from message ludra.v1.EditMessage
@@ -1352,7 +1380,7 @@ export type EditMessage = Message<"ludra.v1.EditMessage"> & {
  * Use `create(EditMessageSchema)` to create a new message.
  */
 export const EditMessageSchema: GenMessage<EditMessage> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 44);
+  messageDesc(file_ludra_v1_client, 45);
 
 /**
  * @generated from message ludra.v1.DeleteMessage
@@ -1369,7 +1397,7 @@ export type DeleteMessage = Message<"ludra.v1.DeleteMessage"> & {
  * Use `create(DeleteMessageSchema)` to create a new message.
  */
 export const DeleteMessageSchema: GenMessage<DeleteMessage> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 45);
+  messageDesc(file_ludra_v1_client, 46);
 
 /**
  * @generated from message ludra.v1.SetUsername
@@ -1386,7 +1414,7 @@ export type SetUsername = Message<"ludra.v1.SetUsername"> & {
  * Use `create(SetUsernameSchema)` to create a new message.
  */
 export const SetUsernameSchema: GenMessage<SetUsername> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 46);
+  messageDesc(file_ludra_v1_client, 47);
 
 /**
  * @generated from message ludra.v1.StartCall
@@ -1408,7 +1436,7 @@ export type StartCall = Message<"ludra.v1.StartCall"> & {
  * Use `create(StartCallSchema)` to create a new message.
  */
 export const StartCallSchema: GenMessage<StartCall> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 47);
+  messageDesc(file_ludra_v1_client, 48);
 
 /**
  * @generated from message ludra.v1.AnswerCall
@@ -1430,7 +1458,7 @@ export type AnswerCall = Message<"ludra.v1.AnswerCall"> & {
  * Use `create(AnswerCallSchema)` to create a new message.
  */
 export const AnswerCallSchema: GenMessage<AnswerCall> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 48);
+  messageDesc(file_ludra_v1_client, 49);
 
 /**
  * @generated from message ludra.v1.EndCall
@@ -1447,7 +1475,7 @@ export type EndCall = Message<"ludra.v1.EndCall"> & {
  * Use `create(EndCallSchema)` to create a new message.
  */
 export const EndCallSchema: GenMessage<EndCall> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 49);
+  messageDesc(file_ludra_v1_client, 50);
 
 /**
  * @generated from message ludra.v1.CreateGroup
@@ -1469,7 +1497,7 @@ export type CreateGroup = Message<"ludra.v1.CreateGroup"> & {
  * Use `create(CreateGroupSchema)` to create a new message.
  */
 export const CreateGroupSchema: GenMessage<CreateGroup> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 50);
+  messageDesc(file_ludra_v1_client, 51);
 
 /**
  * @generated from message ludra.v1.AddGroupMembers
@@ -1491,7 +1519,7 @@ export type AddGroupMembers = Message<"ludra.v1.AddGroupMembers"> & {
  * Use `create(AddGroupMembersSchema)` to create a new message.
  */
 export const AddGroupMembersSchema: GenMessage<AddGroupMembers> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 51);
+  messageDesc(file_ludra_v1_client, 52);
 
 /**
  * @generated from message ludra.v1.RemoveGroupMember
@@ -1513,7 +1541,7 @@ export type RemoveGroupMember = Message<"ludra.v1.RemoveGroupMember"> & {
  * Use `create(RemoveGroupMemberSchema)` to create a new message.
  */
 export const RemoveGroupMemberSchema: GenMessage<RemoveGroupMember> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 52);
+  messageDesc(file_ludra_v1_client, 53);
 
 /**
  * @generated from message ludra.v1.LeaveGroup
@@ -1530,7 +1558,7 @@ export type LeaveGroup = Message<"ludra.v1.LeaveGroup"> & {
  * Use `create(LeaveGroupSchema)` to create a new message.
  */
 export const LeaveGroupSchema: GenMessage<LeaveGroup> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 53);
+  messageDesc(file_ludra_v1_client, 54);
 
 /**
  * @generated from message ludra.v1.JoinGroupCall
@@ -1552,7 +1580,7 @@ export type JoinGroupCall = Message<"ludra.v1.JoinGroupCall"> & {
  * Use `create(JoinGroupCallSchema)` to create a new message.
  */
 export const JoinGroupCallSchema: GenMessage<JoinGroupCall> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 54);
+  messageDesc(file_ludra_v1_client, 55);
 
 /**
  * @generated from message ludra.v1.LeaveGroupCall
@@ -1569,7 +1597,7 @@ export type LeaveGroupCall = Message<"ludra.v1.LeaveGroupCall"> & {
  * Use `create(LeaveGroupCallSchema)` to create a new message.
  */
 export const LeaveGroupCallSchema: GenMessage<LeaveGroupCall> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 55);
+  messageDesc(file_ludra_v1_client, 56);
 
 /**
  * @generated from message ludra.v1.DeclineGroupCall
@@ -1586,7 +1614,7 @@ export type DeclineGroupCall = Message<"ludra.v1.DeclineGroupCall"> & {
  * Use `create(DeclineGroupCallSchema)` to create a new message.
  */
 export const DeclineGroupCallSchema: GenMessage<DeclineGroupCall> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 56);
+  messageDesc(file_ludra_v1_client, 57);
 
 /**
  * @generated from message ludra.v1.DeleteGroup
@@ -1603,7 +1631,7 @@ export type DeleteGroup = Message<"ludra.v1.DeleteGroup"> & {
  * Use `create(DeleteGroupSchema)` to create a new message.
  */
 export const DeleteGroupSchema: GenMessage<DeleteGroup> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 57);
+  messageDesc(file_ludra_v1_client, 58);
 
 /**
  * @generated from message ludra.v1.BlockUser
@@ -1620,7 +1648,7 @@ export type BlockUser = Message<"ludra.v1.BlockUser"> & {
  * Use `create(BlockUserSchema)` to create a new message.
  */
 export const BlockUserSchema: GenMessage<BlockUser> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 58);
+  messageDesc(file_ludra_v1_client, 59);
 
 /**
  * @generated from message ludra.v1.UnblockUser
@@ -1637,7 +1665,7 @@ export type UnblockUser = Message<"ludra.v1.UnblockUser"> & {
  * Use `create(UnblockUserSchema)` to create a new message.
  */
 export const UnblockUserSchema: GenMessage<UnblockUser> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 59);
+  messageDesc(file_ludra_v1_client, 60);
 
 /**
  * @generated from message ludra.v1.ListBlocked
@@ -1650,7 +1678,7 @@ export type ListBlocked = Message<"ludra.v1.ListBlocked"> & {
  * Use `create(ListBlockedSchema)` to create a new message.
  */
 export const ListBlockedSchema: GenMessage<ListBlocked> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 60);
+  messageDesc(file_ludra_v1_client, 61);
 
 /**
  * @generated from message ludra.v1.SetIdentityKey
@@ -1667,7 +1695,7 @@ export type SetIdentityKey = Message<"ludra.v1.SetIdentityKey"> & {
  * Use `create(SetIdentityKeySchema)` to create a new message.
  */
 export const SetIdentityKeySchema: GenMessage<SetIdentityKey> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 61);
+  messageDesc(file_ludra_v1_client, 62);
 
 /**
  * @generated from message ludra.v1.ListIdentityKeys
@@ -1684,7 +1712,7 @@ export type ListIdentityKeys = Message<"ludra.v1.ListIdentityKeys"> & {
  * Use `create(ListIdentityKeysSchema)` to create a new message.
  */
 export const ListIdentityKeysSchema: GenMessage<ListIdentityKeys> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 62);
+  messageDesc(file_ludra_v1_client, 63);
 
 /**
  * @generated from message ludra.v1.SetGroupAvatar
@@ -1706,7 +1734,7 @@ export type SetGroupAvatar = Message<"ludra.v1.SetGroupAvatar"> & {
  * Use `create(SetGroupAvatarSchema)` to create a new message.
  */
 export const SetGroupAvatarSchema: GenMessage<SetGroupAvatar> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 63);
+  messageDesc(file_ludra_v1_client, 64);
 
 /**
  * @generated from message ludra.v1.RenameGroup
@@ -1728,7 +1756,7 @@ export type RenameGroup = Message<"ludra.v1.RenameGroup"> & {
  * Use `create(RenameGroupSchema)` to create a new message.
  */
 export const RenameGroupSchema: GenMessage<RenameGroup> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 64);
+  messageDesc(file_ludra_v1_client, 65);
 
 /**
  * @generated from message ludra.v1.TransferGroup
@@ -1750,7 +1778,7 @@ export type TransferGroup = Message<"ludra.v1.TransferGroup"> & {
  * Use `create(TransferGroupSchema)` to create a new message.
  */
 export const TransferGroupSchema: GenMessage<TransferGroup> = /*@__PURE__*/
-  messageDesc(file_ludra_v1_client, 65);
+  messageDesc(file_ludra_v1_client, 66);
 
 /**
  * @generated from enum ludra.v1.CodePurpose

@@ -5,7 +5,7 @@
   import Avatar from "@/components/avatar/avatar.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
   import MentionText from "@/components/mention-text/mention-text.svelte";
-  import { activityIconUrl } from "@/helpers/activity-icon";
+  import Status from "@/components/status/status.svelte";
   import { callPreview, isCall } from "@/helpers/call-summary";
   import { Elapsed } from "@/helpers/duration.svelte";
   import { formatRecent, toDate } from "@/helpers/time";
@@ -29,10 +29,8 @@
   onDestroy(() => elapsed.stop());
 
   const last = $derived(conversation.lastMessage);
-  const peerActivity = $derived(
-    peer.activity && peer.presence !== Presence.OFFLINE ? t("presence.playing", { game: peer.activity }) : "",
-  );
-  const peerActivityIcon = $derived(peerActivity ? activityIconUrl(peer.activityIcon) : "");
+  const game = $derived(chat.activityOf(peer.id));
+  const playing = $derived(game !== "" && peer.presence !== Presence.OFFLINE);
   const callStart = $derived(calls.current?.peer.id === peer.id ? calls.current.startedAt : null);
   const unread = $derived(chat.unread[conversation.id] ?? 0);
   const mentioned = $derived(chat.mentions[conversation.id] === true);
@@ -75,12 +73,14 @@
           <span class="sidebar-conversation__live-icon"><CallIcon name="phone" /></span>
           {elapsed.format(callStart)}
         </span>
-      {:else if peerActivity}
-        <span class="sidebar-conversation__activity" data-tooltip={peerActivity}>
-          {#if peerActivityIcon}
-            <img class="sidebar-conversation__activity-icon" src={peerActivityIcon} alt="" draggable="false" />
-          {/if}
-          <span class="sidebar-conversation__preview">{peerActivity}</span>
+      {:else if playing}
+        <span class="sidebar-conversation__activity">
+          <Status
+            presence={peer.presence}
+            activity={game}
+            activityIcon={chat.activityIconOf(peer.id)}
+            hovered={hover.is()}
+          />
         </span>
       {:else}
         <span class="sidebar-conversation__preview"><MentionText text={preview} {names} /></span>
@@ -171,16 +171,16 @@
     min-width: 0;
     flex-grow: 1;
     display: flex;
-    align-items: center;
-    gap: 5px;
+    flex-direction: column;
   }
 
-  .sidebar-conversation__activity-icon {
-    width: 13px;
-    height: 13px;
-    flex: none;
-    border-radius: 3px;
-    object-fit: contain;
+  .sidebar-conversation__activity :global(.status__label--activity) {
+    color: var(--subtle-color);
+  }
+
+  .sidebar-conversation--active .sidebar-conversation__activity :global(.status__label--activity),
+  .sidebar-conversation--unread .sidebar-conversation__activity :global(.status__label--activity) {
+    color: var(--muted-color);
   }
 
   .sidebar-conversation__preview {

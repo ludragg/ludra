@@ -52,6 +52,7 @@ message ServerFrame {
     EmailChanged email_changed = 43;
     ConnectionsVisibilityChanged connections_visibility_changed = 44;
     ActivityChanged activity_changed = 45;
+    ActivityVisibilityChanged activity_visibility_changed = 46;
   }
 }
 
@@ -82,6 +83,7 @@ message LoggedIn {
   bool two_factor = 4;
   google.protobuf.Timestamp username_changed_at = 5;
   Visibility connections_visibility = 6;
+  Visibility activity_visibility = 7;
 }
 
 message LoggedOut {}
@@ -194,6 +196,10 @@ message EmailChanged {
 }
 
 message ConnectionsVisibilityChanged {
+  Visibility visibility = 1;
+}
+
+message ActivityVisibilityChanged {
   Visibility visibility = 1;
 }
 
