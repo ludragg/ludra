@@ -330,6 +330,7 @@
       <button
         class="group-call__button"
         class:group-call__button--music={music.listening}
+        class:group-call__button--music-open={music.popupOpen && !music.listening}
         aria-label={t("music.open")}
         data-tooltip={t("music.open")}
         aria-pressed={music.popupOpen || music.listening}
@@ -513,6 +514,12 @@
     background: var(--brand-color);
     color: var(--on-brand-color);
     box-shadow: 0 0 0 4px rgba(199, 125, 255, 0.18);
+  }
+
+  .group-call__button--music-open,
+  .group-call__button--music-open:hover {
+    background: rgba(199, 125, 255, 0.16);
+    color: var(--brand-color);
   }
 
   .group-call__music-dot {
