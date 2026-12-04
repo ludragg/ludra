@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.7.0",
+    "notes": {
+      "pt": {
+        "features": [
+          "Música sincronizada em chamadas em grupo: busque músicas ou cole um link do YouTube para ouvir junto com o grupo, com fila compartilhada, controle de volume independente e opção de ativar ou desativar \"Ouvir\" quando quiser."
+        ],
+        "fixes": []
+      },
+      "en": {
+        "features": [
+          "Synced music in group calls: search for songs or paste a YouTube link to listen together with the group, with a shared queue, independent volume control, and the option to turn \"Listen\" on or off whenever you want."
+        ],
+        "fixes": []
+      }
+    }
+  },
+  {
     "version": "0.6.3",
     "notes": {
       "pt": {
