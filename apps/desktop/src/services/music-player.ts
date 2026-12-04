@@ -14,10 +14,11 @@ export type PlaybackTarget = {
 type YouTubeInfo = {
   playerState?: number;
   currentTime?: number;
+  duration?: number;
   errorCode?: number;
   muted?: boolean;
   volume?: number;
-  videoData?: { video_id?: string };
+  videoData?: { video_id?: string; isLive?: boolean };
 };
 
 type YouTubeMessage = {
@@ -28,8 +29,14 @@ type YouTubeMessage = {
 const youtubeOrigin = "https://www.youtube-nocookie.com";
 const allowedMessageOrigins = new Set([youtubeOrigin, "https://www.youtube.com"]);
 const videoIdPattern = /^[\w-]{11}$/;
-const driftToleranceSeconds = 0.3;
-const seekCooldownMs = 1800;
+const driftToleranceSeconds = 0.35;
+const largeDriftSeconds = 2;
+const seekLeadSeconds = 0.25;
+const baseSeekCooldownMs = 4000;
+const repeatSeekWindowMs = 12000;
+const startupSettleMs = 2000;
+const seekSettleMs = 2500;
+const realStallMs = 1500;
 const volumeSyncCooldownMs = 600;
 const handshakeIntervalMs = 250;
 const handshakeFallbackMs = 1500;
@@ -46,6 +53,7 @@ export class MusicPlayer {
   #loadedVideoId = "";
   #loadedItemId = "";
   #ready = false;
+  #liveStream = false;
   #playerState = -1;
   #volume = 50;
   #deafened = false;
@@ -54,6 +62,10 @@ export class MusicPlayer {
   #readyReportedItem = "";
   #errorReportedItem = "";
   #lastSeekAt = 0;
+  #seekSettleUntil = 0;
+  #stalledSince = 0;
+  #driftStrikes = 0;
+  #consecutiveSeeks = 0;
   #lastVolumeFixAt = 0;
   #handshakeTimer: number | undefined;
   #handshakeFallbackTimer: number | undefined;
@@ -108,12 +120,25 @@ export class MusicPlayer {
     this.#loadedVideoId = "";
     this.#loadedItemId = "";
     this.#ready = false;
+    this.#liveStream = false;
     this.#playerState = -1;
     this.#readyReportedItem = "";
     this.#errorReportedItem = "";
-    this.#lastSeekAt = 0;
+    this.#resetSyncTracking();
     this.#lastVolumeFixAt = 0;
     this.#setAdblock(false);
+  }
+
+  #isLive(target: PlaybackTarget): boolean {
+    return target.durationSeconds <= 0 || this.#liveStream;
+  }
+
+  #resetSyncTracking() {
+    this.#lastSeekAt = 0;
+    this.#seekSettleUntil = 0;
+    this.#stalledSince = 0;
+    this.#driftStrikes = 0;
+    this.#consecutiveSeeks = 0;
   }
 
   #mount(target: PlaybackTarget) {
@@ -121,12 +146,18 @@ export class MusicPlayer {
     this.#loadedVideoId = target.videoId;
     this.#loadedItemId = target.itemId;
     this.#ready = false;
+    this.#liveStream = target.durationSeconds <= 0;
     this.#playerState = -1;
+    this.#resetSyncTracking();
     this.#playerId++;
 
     const serverNow = Date.now() + target.clockOffsetMs;
     const immediatePlay = target.phase === MusicPhase.PLAYING && target.startedAtMs - serverNow <= 30;
-    const startSeconds = immediatePlay ? Math.floor(this.#expectedSeconds(target, serverNow)) : 0;
+    const live = target.durationSeconds <= 0;
+    const startSeconds = !live && immediatePlay ? Math.floor(this.#expectedSeconds(target, serverNow)) : 0;
+    if (immediatePlay) {
+      this.#seekSettleUntil = Date.now() + startupSettleMs;
+    }
 
     const params = new URLSearchParams({
       enablejsapi: "1",
@@ -221,18 +252,29 @@ export class MusicPlayer {
     window.clearTimeout(this.#startTimer);
     this.#startTimer = undefined;
 
+    const trackChanged = this.#loadedVideoId !== target.videoId || this.#loadedItemId !== target.itemId;
+    if (trackChanged) {
+      this.#liveStream = target.durationSeconds <= 0;
+      this.#resetSyncTracking();
+    }
+    const live = this.#isLive(target);
+
     if (target.phase === MusicPhase.BUFFERING) {
       this.#stopPlaybackWatchdog();
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
         this.#playerState = -1;
-        this.#command("cueVideoById", [{ videoId: target.videoId, startSeconds: 0 }]);
+        this.#command("cueVideoById", [
+          live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: 0 },
+        ]);
         return;
       }
       if (this.#loadedItemId !== target.itemId) {
         this.#loadedItemId = target.itemId;
-        this.#command("seekTo", [0, true]);
+        if (!live) {
+          this.#command("seekTo", [0, true]);
+        }
       }
       if (this.#playerState === 1) {
         this.#command("pauseVideo");
@@ -243,18 +285,24 @@ export class MusicPlayer {
 
     if (target.phase === MusicPhase.PAUSED) {
       this.#stopPlaybackWatchdog();
+      this.#stalledSince = 0;
       const pauseSeconds = target.pausedAtMs / 1000;
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
         this.#playerState = -1;
-        this.#command("cueVideoById", [{ videoId: target.videoId, startSeconds: pauseSeconds }]);
+        this.#command("cueVideoById", [
+          live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: pauseSeconds },
+        ]);
         return;
       }
       this.#loadedItemId = target.itemId;
       this.#command("pauseVideo");
-      this.#command("seekTo", [pauseSeconds, true]);
-      this.#lastSeekAt = Date.now();
+      if (!live) {
+        this.#command("seekTo", [pauseSeconds, true]);
+        this.#lastSeekAt = Date.now();
+        this.#seekSettleUntil = this.#lastSeekAt + seekSettleMs;
+      }
       return;
     }
 
@@ -267,11 +315,15 @@ export class MusicPlayer {
           this.#loadedVideoId = target.videoId;
           this.#loadedItemId = target.itemId;
           this.#playerState = -1;
-          this.#command("cueVideoById", [{ videoId: target.videoId, startSeconds: 0 }]);
+          this.#command("cueVideoById", [
+            live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: 0 },
+          ]);
         } else {
           this.#loadedItemId = target.itemId;
           if (this.#playerState === 1 || this.#playerState === 2) {
-            this.#command("seekTo", [0, true]);
+            if (!live) {
+              this.#command("seekTo", [0, true]);
+            }
             this.#command("pauseVideo");
           }
         }
@@ -279,6 +331,7 @@ export class MusicPlayer {
           this.#startTimer = undefined;
           if (this.#target?.itemId === target.itemId && this.#target.phase === MusicPhase.PLAYING) {
             this.#applyVolume();
+            this.#seekSettleUntil = Date.now() + startupSettleMs;
             this.#command("playVideo");
             this.#ensurePlaybackWatchdog();
           }
@@ -292,18 +345,22 @@ export class MusicPlayer {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
         this.#playerState = -1;
-        this.#command("loadVideoById", [{ videoId: target.videoId, startSeconds: expectedSeconds }]);
+        this.#command("loadVideoById", [
+          live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: expectedSeconds },
+        ]);
         this.#lastSeekAt = Date.now();
+        this.#seekSettleUntil = this.#lastSeekAt + startupSettleMs;
         this.#ensurePlaybackWatchdog();
         return;
       }
       this.#loadedItemId = target.itemId;
       if (this.#playerState !== 1 && this.#playerState !== 3) {
-        if (expectedSeconds > driftToleranceSeconds || this.#playerState === 2) {
+        if (!live && (expectedSeconds > driftToleranceSeconds || this.#playerState === 2)) {
           this.#command("seekTo", [expectedSeconds, true]);
+          this.#lastSeekAt = Date.now();
         }
+        this.#seekSettleUntil = Date.now() + startupSettleMs;
         this.#command("playVideo");
-        this.#lastSeekAt = Date.now();
         this.#ensurePlaybackWatchdog();
       }
     }
@@ -332,19 +389,23 @@ export class MusicPlayer {
         return;
       }
       this.#playWatchdogAttempts++;
+      const live = this.#isLive(target);
       const expectedSeconds = this.#expectedSeconds(target, serverNow);
       this.#applyVolume();
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
-        this.#command("loadVideoById", [{ videoId: target.videoId, startSeconds: expectedSeconds }]);
+        this.#command("loadVideoById", [
+          live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: expectedSeconds },
+        ]);
       } else {
-        if (expectedSeconds > driftToleranceSeconds) {
+        if (!live && expectedSeconds > driftToleranceSeconds) {
           this.#command("seekTo", [expectedSeconds, true]);
+          this.#lastSeekAt = Date.now();
         }
         this.#command("playVideo");
       }
-      this.#lastSeekAt = Date.now();
+      this.#seekSettleUntil = Date.now() + startupSettleMs;
     }, playWatchdogIntervalMs);
   }
 
@@ -419,14 +480,23 @@ export class MusicPlayer {
       const prevVideoId = this.#loadedVideoId;
       this.#loadedVideoId = info.videoData.video_id;
       if (this.#target && prevVideoId !== this.#target.videoId && this.#loadedVideoId === this.#target.videoId) {
-        this.#lastSeekAt = 0;
+        this.#liveStream = this.#target.durationSeconds <= 0;
+        this.#resetSyncTracking();
+        this.#seekSettleUntil = Date.now() + startupSettleMs;
       }
+    }
+    if (info.videoData?.isLive === true) {
+      this.#liveStream = true;
     }
     if (typeof info.playerState === "number") {
       this.#handleState(info.playerState);
     }
+    if (typeof info.duration === "number" && info.duration === 0 && this.#playerState === 1) {
+      this.#liveStream = true;
+    }
     const effectiveVolume = this.#deafened ? 0 : this.#volume;
-    const wrongMute = typeof info.muted === "boolean" && info.muted !== effectiveVolume <= 0;
+    const shouldMute = effectiveVolume <= 0;
+    const wrongMute = typeof info.muted === "boolean" && info.muted !== shouldMute;
     const wrongVolume =
       typeof info.volume === "number" && effectiveVolume > 0 && Math.abs(info.volume - effectiveVolume) > 2;
     if ((wrongMute || wrongVolume) && Date.now() - this.#lastVolumeFixAt >= volumeSyncCooldownMs) {
@@ -445,17 +515,30 @@ export class MusicPlayer {
     if (!target) {
       return;
     }
+    const now = Date.now();
+    if (state === 3 && target.phase === MusicPhase.PLAYING) {
+      if (now >= this.#seekSettleUntil && this.#stalledSince === 0) {
+        this.#stalledSince = now;
+      }
+    }
     if (state === 1) {
       this.#stopPlaybackWatchdog();
       if (prevState !== 1) {
         this.#applyVolume();
-        if (target.phase === MusicPhase.PLAYING) {
+      }
+      if (this.#stalledSince > 0) {
+        const stallDuration = now - this.#stalledSince;
+        this.#stalledSince = 0;
+        if (stallDuration >= realStallMs && target.phase === MusicPhase.PLAYING) {
           this.#lastSeekAt = 0;
+          this.#seekSettleUntil = 0;
+          this.#consecutiveSeeks = 0;
+          this.#driftStrikes = 0;
         }
       }
     }
     if (target.phase === MusicPhase.PLAYING && (state === 5 || state === 2)) {
-      const serverNow = Date.now() + target.clockOffsetMs;
+      const serverNow = now + target.clockOffsetMs;
       if (serverNow >= target.startedAtMs) {
         this.#ensurePlaybackWatchdog();
       }
@@ -480,22 +563,58 @@ export class MusicPlayer {
     if (!target || target.phase !== MusicPhase.PLAYING || this.#playerState !== 1) {
       return;
     }
-    if (this.#loadedVideoId !== target.videoId) {
+    if (this.#loadedVideoId !== target.videoId || this.#isLive(target)) {
       return;
     }
     const now = Date.now();
-    if (now - this.#lastSeekAt < seekCooldownMs) {
-      return;
-    }
     const serverNow = now + target.clockOffsetMs;
     if (serverNow < target.startedAtMs) {
       return;
     }
     const expectedSeconds = this.#expectedSeconds(target, serverNow);
-    if (Math.abs(currentSeconds - expectedSeconds) > driftToleranceSeconds) {
-      this.#command("seekTo", [expectedSeconds, true]);
-      this.#lastSeekAt = now;
+    const drift = Math.abs(currentSeconds - expectedSeconds);
+
+    if (drift <= driftToleranceSeconds) {
+      this.#driftStrikes = 0;
+      if (this.#consecutiveSeeks > 0 && now - this.#lastSeekAt >= 5000) {
+        this.#consecutiveSeeks = 0;
+      }
+      return;
     }
+
+    if (now < this.#seekSettleUntil && drift < largeDriftSeconds) {
+      return;
+    }
+
+    const cooldownMs =
+      this.#consecutiveSeeks === 0
+        ? baseSeekCooldownMs
+        : this.#consecutiveSeeks === 1
+          ? baseSeekCooldownMs * 2
+          : baseSeekCooldownMs * 4;
+    if (this.#lastSeekAt > 0 && now - this.#lastSeekAt < cooldownMs) {
+      return;
+    }
+
+    const effectiveTolerance =
+      this.#consecutiveSeeks === 0 ? driftToleranceSeconds : this.#consecutiveSeeks === 1 ? 0.9 : 1.5;
+    if (drift <= effectiveTolerance) {
+      this.#driftStrikes = 0;
+      return;
+    }
+
+    this.#driftStrikes++;
+    if (drift < largeDriftSeconds && this.#driftStrikes < 2) {
+      return;
+    }
+
+    const targetSeconds = Math.min(target.durationSeconds, expectedSeconds + seekLeadSeconds);
+    this.#consecutiveSeeks =
+      this.#lastSeekAt > 0 && now - this.#lastSeekAt < repeatSeekWindowMs ? this.#consecutiveSeeks + 1 : 0;
+    this.#driftStrikes = 0;
+    this.#lastSeekAt = now;
+    this.#seekSettleUntil = now + seekSettleMs;
+    this.#command("seekTo", [targetSeconds, true]);
   }
 
   #reportReady(itemId: string) {
