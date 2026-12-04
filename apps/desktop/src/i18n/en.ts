@@ -667,6 +667,7 @@ export const en: Messages = {
     results: "Results",
     addedBy: "by {name}",
     add: "Add to queue",
+    added: "Queued",
     remove: "Remove from queue",
     nowPlaying: "Now playing",
     playingNow: "Playing",
