@@ -445,7 +445,7 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 	case *protocol.ClientFrame_TransferGroup:
 		return s.transferGroup(ctx, payload.TransferGroup)
 	case *protocol.ClientFrame_MusicSearch:
-		if !s.guard.allowMusicSearch(s.user.Id) {
+		if !s.guard.musicControls.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
 		return s.musicSearch(ctx, payload.MusicSearch)

@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"context"
+	"strings"
 
 	"ludra/internal/music"
 	"ludra/internal/protocol"
@@ -11,7 +12,16 @@ func (s *session) musicSearch(ctx context.Context, req *protocol.MusicSearch) *p
 	if !s.rooms.inRoom(s) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join the group call first")
 	}
-	results, err := s.music.Search(ctx, req.Query)
+	query := strings.TrimSpace(req.Query)
+	if query == "" {
+		return musicResultsFrame(nil)
+	}
+	if music.ExtractVideoID(query) == "" && !s.music.IsCachedSearch(query) {
+		if !s.guard.allowMusicSearch(s.user.Id) {
+			return tooManyRequests()
+		}
+	}
+	results, err := s.music.Search(ctx, query)
 	if err != nil {
 		return failed(err)
 	}

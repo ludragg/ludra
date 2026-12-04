@@ -649,6 +649,7 @@ export const pt = {
     listeners: "{count} ouvindo",
     playingInCall: "Tocando na chamada:",
     searchPlaceholder: "Buscar música ou colar link do YouTube...",
+    searchSubmit: "Buscar",
     clearSearch: "Limpar busca",
     play: "Tocar",
     pause: "Pausar",

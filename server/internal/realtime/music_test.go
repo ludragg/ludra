@@ -164,4 +164,16 @@ func TestMusicSearchRequiresActiveCallAndRateLimit(t *testing.T) {
 	if s.guard.allowMusicSearch("u1") {
 		t.Fatalf("11th search within a minute must be rate-limited")
 	}
+
+	// Put the session into an active room and verify keyword search is blocked
+	// while a direct YouTube link bypasses the keyword search rate limit.
+	roomMgr.join("group-rl", s, false)
+	blocked := s.musicSearch(context.Background(), &protocol.MusicSearch{Query: "new uncached query"})
+	if errPayload := blocked.GetError(); errPayload == nil || errPayload.Code != protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
+		t.Fatalf("uncached keyword search after rate-limit got %+v, want TOO_MANY_REQUESTS", blocked)
+	}
+	direct := s.musicSearch(context.Background(), &protocol.MusicSearch{Query: "https://youtu.be/a5uQMwRMHcs"})
+	if errPayload := direct.GetError(); errPayload != nil && errPayload.Code == protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
+		t.Fatalf("direct YouTube link must not be blocked by keyword search rate limit, got %+v", direct)
+	}
 }
