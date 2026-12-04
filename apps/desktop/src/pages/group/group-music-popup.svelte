@@ -435,6 +435,12 @@
         </button>
       </div>
 
+      {#if !music.listening}
+        <button type="button" class="group-music-panel__listen-cta" onclick={() => music.setListening(true)}>
+          {t("music.listenPrompt")}
+        </button>
+      {/if}
+
       <div class="group-music-panel__volume">
         <svg
           class="group-music-panel__volume-icon"
@@ -913,6 +919,23 @@
 
   .group-music-panel__ctrl--primary:hover {
     background: var(--neon-color);
+  }
+
+  .group-music-panel__listen-cta {
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(199, 125, 255, 0.35);
+    background: rgba(199, 125, 255, 0.12);
+    color: var(--brand-color);
+    font-size: var(--tiny-font-size);
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.35;
+    transition: background ease 0.1s;
+  }
+
+  .group-music-panel__listen-cta:hover {
+    background: rgba(199, 125, 255, 0.22);
   }
 
   .group-music-panel__volume {

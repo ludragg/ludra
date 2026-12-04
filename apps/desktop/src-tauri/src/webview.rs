@@ -32,7 +32,7 @@ const ORIGINS: [&str; 3] = [
 
 const YOUTUBE_EMBED_ORIGIN: &str = "https://www.youtube-nocookie.com";
 
-const AD_FILTER_PATTERNS: [&str; 14] = [
+const AD_FILTER_PATTERNS: [&str; 12] = [
     "*://*.doubleclick.net/*",
     "*://doubleclick.net/*",
     "*://*.googlesyndication.com/*",
@@ -45,8 +45,6 @@ const AD_FILTER_PATTERNS: [&str; 14] = [
     "*://youtube.com/*",
     "*://*.youtube-nocookie.com/*",
     "*://youtube-nocookie.com/*",
-    "*://*.googlevideo.com/*",
-    "*://googlevideo.com/*",
 ];
 
 const AD_HOSTS: [&str; 4] = [
@@ -56,7 +54,7 @@ const AD_HOSTS: [&str; 4] = [
     "adservice.google.com",
 ];
 
-const YOUTUBE_HOSTS: [&str; 3] = ["youtube.com", "youtube-nocookie.com", "googlevideo.com"];
+const YOUTUBE_HOSTS: [&str; 2] = ["youtube.com", "youtube-nocookie.com"];
 
 const YOUTUBE_AD_PATHS: [&str; 5] = [
     "/pagead/",
@@ -207,7 +205,7 @@ fn install_music_ad_filter<R: Runtime>(window: &WebviewWindow<R>) {
                 None::<&IStream>,
                 204,
                 &HSTRING::from("No Content"),
-                &HSTRING::from(""),
+                &HSTRING::from("Access-Control-Allow-Origin: *\r\n"),
             ) {
                 let _ = args.SetResponse(&response);
             }
