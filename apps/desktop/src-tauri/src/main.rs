@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 
 mod activity;
+#[cfg(windows)]
+mod adblock;
 mod dev;
 #[cfg(windows)]
 mod dialog;
@@ -74,6 +76,8 @@ fn main() {
             }
             #[cfg(windows)]
             webview::setup(app);
+            #[cfg(windows)]
+            adblock::setup(app);
             #[cfg(windows)]
             mixer::start(app.handle());
             #[cfg(windows)]
