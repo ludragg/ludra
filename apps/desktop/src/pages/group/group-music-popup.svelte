@@ -9,14 +9,26 @@
 
   const searchDelayMs = 600;
   const minSearchChars = 3;
+  const addedFeedbackMs = 1600;
   const skeletons = [0, 1, 2, 3];
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)/i;
   const videoIdPattern = /^[\w-]{11}$/;
 
   let input = $state(music.query);
+  let addedIds = $state<Record<string, boolean>>({});
+  let queuePulse = $state(false);
   let debounceTimer: number | undefined;
+  let queuePulseTimer: number | undefined;
+  const addedTimers = new Map<string, number>();
 
-  onDestroy(() => window.clearTimeout(debounceTimer));
+  onDestroy(() => {
+    window.clearTimeout(debounceTimer);
+    window.clearTimeout(queuePulseTimer);
+    for (const timer of addedTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    addedTimers.clear();
+  });
 
   const current = $derived(music.room?.current ?? null);
   const queue = $derived(music.room?.queue ?? []);
@@ -80,10 +92,33 @@
 
   async function addTrack(videoId: string) {
     const clearAfter = isDirectLink;
-    await music.add(videoId);
-    if (clearAfter && !music.actionError) {
-      clearInput();
+    const ok = await music.add(videoId);
+    if (!ok) {
+      return;
     }
+    if (clearAfter) {
+      clearInput();
+      return;
+    }
+    window.clearTimeout(addedTimers.get(videoId));
+    addedIds = { ...addedIds, [videoId]: true };
+    addedTimers.set(
+      videoId,
+      window.setTimeout(() => {
+        addedTimers.delete(videoId);
+        const next = { ...addedIds };
+        delete next[videoId];
+        addedIds = next;
+      }, addedFeedbackMs),
+    );
+    queuePulse = false;
+    window.clearTimeout(queuePulseTimer);
+    requestAnimationFrame(() => {
+      queuePulse = true;
+      queuePulseTimer = window.setTimeout(() => {
+        queuePulse = false;
+      }, 450);
+    });
   }
 
   function formatDuration(seconds: number): string {
@@ -256,8 +291,13 @@
           <div class="group-music-panel__section-label">
             <span>{t("music.results")}</span>
             {#if current}
-              <button type="button" class="group-music-panel__back" onclick={clearInput}>
-                {t("music.backToQueue")}
+              <button
+                type="button"
+                class="group-music-panel__back"
+                class:group-music-panel__back--pulse={queuePulse}
+                onclick={clearInput}
+              >
+                {queue.length > 0 ? `${t("music.backToQueue")} (${queue.length})` : t("music.backToQueue")}
               </button>
             {/if}
           </div>
@@ -265,6 +305,8 @@
             {#each music.results as item (item.videoId)}
               {@const thumb = music.thumbs[item.videoId] ?? ""}
               {@const isPlaying = current?.videoId === item.videoId}
+              {@const isAdding = music.addingId === item.videoId}
+              {@const isAdded = Boolean(addedIds[item.videoId])}
               {#if item.unplayable || isPlaying}
                 <div class="group-music-panel__row" class:group-music-panel__row--disabled={item.unplayable}>
                   <span class="group-music-panel__thumb">
@@ -294,7 +336,8 @@
                 <button
                   type="button"
                   class="group-music-panel__row group-music-panel__row--action"
-                  disabled={music.addingId === item.videoId}
+                  class:group-music-panel__row--added={isAdded}
+                  disabled={isAdding}
                   onclick={() => void addTrack(item.videoId)}
                 >
                   <span class="group-music-panel__thumb">
@@ -310,17 +353,50 @@
                     <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
                     <span class="group-music-panel__track-sub">{item.author}</span>
                   </span>
-                  <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
-                  <span class="group-music-panel__add" aria-hidden="true">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.2"
-                      stroke-linecap="round"
-                    >
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
+                  {#if isAdded}
+                    <span class="group-music-panel__added-label">{t("music.added")}</span>
+                  {:else}
+                    <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
+                  {/if}
+                  <span
+                    class="group-music-panel__add"
+                    class:group-music-panel__add--adding={isAdding}
+                    class:group-music-panel__add--added={isAdded}
+                    aria-hidden="true"
+                  >
+                    {#if isAdding}
+                      <svg
+                        class="group-music-panel__spinner"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                      >
+                        <path d="M21 12a9 9 0 1 1-6.2-8.56" stroke-linecap="round" />
+                      </svg>
+                    {:else if isAdded}
+                      <svg
+                        class="group-music-panel__check"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                    {:else}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                      >
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    {/if}
                   </span>
                 </button>
               {/if}
@@ -1419,5 +1495,120 @@
 
   .group-music-panel__retry:hover {
     background: var(--active-color);
+  }
+
+  .group-music-panel__back--pulse {
+    display: inline-block;
+    animation: group-music-panel-queue-bump 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group-music-panel__row--added,
+  .group-music-panel__row--added:hover:not(.group-music-panel__row--disabled) {
+    background: rgba(28, 151, 73, 0.12);
+    border-color: rgba(74, 222, 128, 0.42);
+    animation: group-music-panel-row-added 0.35s ease-out;
+  }
+
+  .group-music-panel__added-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #4ade80;
+    white-space: nowrap;
+    flex: none;
+    animation: group-music-panel-fade-in 0.2s ease-out;
+  }
+
+  .group-music-panel__add--adding {
+    border-color: rgba(199, 125, 255, 0.55);
+    background: rgba(199, 125, 255, 0.2);
+  }
+
+  .group-music-panel__add--added,
+  .group-music-panel__row--action:hover:not(:disabled) .group-music-panel__add--added {
+    border-color: rgba(74, 222, 128, 0.55);
+    background: rgba(28, 151, 73, 0.24);
+    color: #4ade80;
+    animation: group-music-panel-check-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group-music-panel__spinner {
+    animation: group-music-panel-spin 0.7s linear infinite;
+  }
+
+  .group-music-panel__check path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: group-music-panel-check-draw 0.24s ease-out 0.05s forwards;
+  }
+
+  @keyframes group-music-panel-check-pop {
+    0% {
+      transform: scale(0.75);
+    }
+    55% {
+      transform: scale(1.16);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes group-music-panel-check-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes group-music-panel-fade-in {
+    from {
+      opacity: 0;
+      transform: translateX(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes group-music-panel-row-added {
+    0% {
+      background: rgba(28, 151, 73, 0.24);
+    }
+    100% {
+      background: rgba(28, 151, 73, 0.12);
+    }
+  }
+
+  @keyframes group-music-panel-queue-bump {
+    0% {
+      transform: scale(1);
+    }
+    45% {
+      transform: scale(1.12);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes group-music-panel-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-music-panel__back--pulse,
+    .group-music-panel__row--added,
+    .group-music-panel__added-label,
+    .group-music-panel__add--added,
+    .group-music-panel__spinner {
+      animation: none;
+    }
+
+    .group-music-panel__check path {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
   }
 </style>

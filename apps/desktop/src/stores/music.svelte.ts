@@ -140,10 +140,10 @@ class MusicStore {
     }
   }
 
-  async add(videoId: string) {
+  async add(videoId: string): Promise<boolean> {
     const conversationId = groupCall.current?.conversationId;
     if (!this.#client || !conversationId || this.addingId) {
-      return;
+      return false;
     }
     this.addingId = videoId;
     try {
@@ -154,8 +154,10 @@ class MusicStore {
       }
       const state = await this.#client.addMusic(conversationId, videoId);
       this.#apply(state);
+      return true;
     } catch (cause) {
       this.#showActionError(describeActionError(cause));
+      return false;
     } finally {
       this.addingId = "";
     }
