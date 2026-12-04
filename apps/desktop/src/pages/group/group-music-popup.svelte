@@ -1499,36 +1499,39 @@
 
   .group-music-panel__back--pulse {
     display: inline-block;
-    animation: group-music-panel-queue-bump 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    color: var(--neon-color);
+    animation: group-music-panel-queue-bump 0.28s ease-out;
   }
 
   .group-music-panel__row--added,
   .group-music-panel__row--added:hover:not(.group-music-panel__row--disabled) {
-    background: rgba(28, 151, 73, 0.12);
-    border-color: rgba(74, 222, 128, 0.42);
-    animation: group-music-panel-row-added 0.35s ease-out;
+    background: color-mix(in srgb, var(--brand-color) 10%, transparent);
+    border-color: color-mix(in srgb, var(--brand-color) 36%, transparent);
+    box-shadow: inset 2px 0 0 var(--brand-color);
+    animation: group-music-panel-row-added 0.3s ease-out;
   }
 
   .group-music-panel__added-label {
     font-size: 10px;
     font-weight: 700;
-    color: #4ade80;
+    letter-spacing: 0.02em;
+    color: var(--brand-color);
     white-space: nowrap;
     flex: none;
-    animation: group-music-panel-fade-in 0.2s ease-out;
+    animation: group-music-panel-fade-in 0.16s ease-out;
   }
 
   .group-music-panel__add--adding {
-    border-color: rgba(199, 125, 255, 0.55);
-    background: rgba(199, 125, 255, 0.2);
+    border-color: color-mix(in srgb, var(--brand-color) 55%, transparent);
+    background: color-mix(in srgb, var(--brand-color) 20%, transparent);
   }
 
   .group-music-panel__add--added,
   .group-music-panel__row--action:hover:not(:disabled) .group-music-panel__add--added {
-    border-color: rgba(74, 222, 128, 0.55);
-    background: rgba(28, 151, 73, 0.24);
-    color: #4ade80;
-    animation: group-music-panel-check-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    border-color: var(--brand-color);
+    background: var(--brand-color);
+    color: var(--on-brand-color);
+    animation: group-music-panel-check-ring 0.38s ease-out;
   }
 
   .group-music-panel__spinner {
@@ -1538,18 +1541,20 @@
   .group-music-panel__check path {
     stroke-dasharray: 24;
     stroke-dashoffset: 24;
-    animation: group-music-panel-check-draw 0.24s ease-out 0.05s forwards;
+    animation: group-music-panel-check-draw 0.2s ease-out 0.04s forwards;
   }
 
-  @keyframes group-music-panel-check-pop {
+  @keyframes group-music-panel-check-ring {
     0% {
-      transform: scale(0.75);
+      transform: scale(0.9);
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-color) 55%, transparent);
     }
-    55% {
-      transform: scale(1.16);
+    45% {
+      transform: scale(1.04);
     }
     100% {
       transform: scale(1);
+      box-shadow: 0 0 0 6px transparent;
     }
   }
 
@@ -1562,32 +1567,33 @@
   @keyframes group-music-panel-fade-in {
     from {
       opacity: 0;
-      transform: translateX(4px);
+      translate: 3px 0;
     }
     to {
       opacity: 1;
-      transform: translateX(0);
+      translate: 0 0;
     }
   }
 
   @keyframes group-music-panel-row-added {
     0% {
-      background: rgba(28, 151, 73, 0.24);
+      background: color-mix(in srgb, var(--brand-color) 20%, transparent);
     }
     100% {
-      background: rgba(28, 151, 73, 0.12);
+      background: color-mix(in srgb, var(--brand-color) 10%, transparent);
     }
   }
 
   @keyframes group-music-panel-queue-bump {
     0% {
-      transform: scale(1);
-    }
-    45% {
-      transform: scale(1.12);
+      opacity: 0.7;
+      translate: 0 -1px;
+      text-shadow: 0 0 8px color-mix(in srgb, var(--neon-color) 55%, transparent);
     }
     100% {
-      transform: scale(1);
+      opacity: 1;
+      translate: 0 0;
+      text-shadow: none;
     }
   }
 
