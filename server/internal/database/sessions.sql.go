@@ -91,7 +91,8 @@ SELECT
     u.away,
     u.two_factor,
     u.username_changed_at,
-    u.connections_visibility
+    u.connections_visibility,
+    coalesce(u.activity_visibility, 'friends')::text AS activity_visibility
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
@@ -109,6 +110,7 @@ type GetSessionRow struct {
 	TwoFactor             bool
 	UsernameChangedAt     *time.Time
 	ConnectionsVisibility string
+	ActivityVisibility    string
 }
 
 func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error) {
@@ -126,6 +128,7 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 		&i.TwoFactor,
 		&i.UsernameChangedAt,
 		&i.ConnectionsVisibility,
+		&i.ActivityVisibility,
 	)
 	return i, err
 }

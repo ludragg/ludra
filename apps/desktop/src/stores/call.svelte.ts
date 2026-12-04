@@ -619,6 +619,10 @@ class CallStore {
     this.#voice?.setOutputVolume(percent);
   }
 
+  reopenMicrophone() {
+    this.#voice?.microphone?.reopen();
+  }
+
   setOutputDevice(deviceId: string) {
     this.#voice?.setOutputDevice(deviceId);
   }

@@ -1,6 +1,13 @@
 package music
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+
+	"ludra/internal/unfurl"
+)
 
 func TestExtractVideoID(t *testing.T) {
 	cases := []struct {
@@ -29,21 +36,28 @@ func TestDurationParsing(t *testing.T) {
 	if got := parseISODuration("PT1H2M3S"); got != 3723 {
 		t.Fatalf("parseISODuration(PT1H2M3S) = %d, want 3723", got)
 	}
-	if got := parseClockDuration("5:37"); got != 337 {
-		t.Fatalf("parseClockDuration(5:37) = %d, want 337", got)
-	}
-	if got := parseClockDuration("1:02:03"); got != 3723 {
-		t.Fatalf("parseClockDuration(1:02:03) = %d, want 3723", got)
+}
+
+func TestSearchWithoutAPIKeyReturnsUnavailable(t *testing.T) {
+	client := New("", nil)
+	if _, err := client.Search(context.Background(), "daft punk"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("Search without API key returned %v, want ErrUnavailable", err)
 	}
 }
 
-func TestParsePublicSearchHTML(t *testing.T) {
-	html := `<html><script>var ytInitialData = {"contents":{"twoColumnSearchResultsRenderer":{"primaryContents":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[{"videoRenderer":{"videoId":"a5uQMwRMHcs","title":{"runs":[{"text":"Daft Punk - Instant Crush"}]},"ownerText":{"runs":[{"text":"Daft Punk"}]},"lengthText":{"simpleText":"5:37"}}},{"videoRenderer":{"videoId":"liveStream1","title":{"runs":[{"text":"24/7 Live"}]},"ownerText":{"runs":[{"text":"Radio"}]}}}]}}]}}}}};</script></html>`
-	got := parsePublicSearchHTML(html)
-	if len(got) != 1 {
-		t.Fatalf("got %d results, want 1", len(got))
+func TestQuotaErrorDetection(t *testing.T) {
+	quotaErr := &unfurl.StatusError{
+		Code: http.StatusForbidden,
+		Body: []byte(`{"error":{"errors":[{"reason":"quotaExceeded"}]}}`),
 	}
-	if got[0].VideoID != "a5uQMwRMHcs" || got[0].Title != "Daft Punk - Instant Crush" || got[0].Author != "Daft Punk" || got[0].DurationSeconds != 337 {
-		t.Fatalf("unexpected track: %+v", got[0])
+	if !isQuotaError(quotaErr) {
+		t.Fatalf("expected 403 quotaExceeded to be detected as quota error")
+	}
+	otherErr := &unfurl.StatusError{
+		Code: http.StatusForbidden,
+		Body: []byte(`{"error":{"errors":[{"reason":"keyInvalid"}]}}`),
+	}
+	if isQuotaError(otherErr) {
+		t.Fatalf("expected non-quota 403 not to be detected as quota error")
 	}
 }

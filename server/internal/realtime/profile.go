@@ -103,7 +103,13 @@ func (s *session) profile(ctx context.Context, userID string) *protocol.ServerFr
 	}
 	if shown {
 		show(user, s.hub.presence(row.ID))
-		applyActivity(user, s.hub.activityOf(row.ID))
+		playing, err := s.allowedBy(ctx, row.ID, s.hub.audience(row.ID))
+		if err != nil {
+			return failed(err)
+		}
+		if playing {
+			applyActivity(user, s.hub.activityOf(row.ID))
+		}
 	}
 
 	profile := &protocol.Profile{
@@ -113,7 +119,7 @@ func (s *session) profile(ctx context.Context, userID string) *protocol.ServerFr
 		Animation: row.Animation,
 	}
 	if row.GithubLogin != "" {
-		shown, err := s.sharesConnections(ctx, row.ID, row.ConnectionsVisibility)
+		shown, err := s.allowedBy(ctx, row.ID, row.ConnectionsVisibility)
 		if err != nil {
 			return failed(err)
 		}

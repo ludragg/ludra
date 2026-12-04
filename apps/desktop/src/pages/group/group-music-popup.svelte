@@ -105,10 +105,6 @@
     });
   }
 
-  function formatDuration(seconds: number): string {
-    return seconds > 0 ? formatMusicTime(seconds) : t("music.live");
-  }
-
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) {
       return;
@@ -347,8 +343,8 @@
                   </span>
                   {#if isAdded}
                     <span class="group-music-panel__added-label">{t("music.added")}</span>
-                  {:else}
-                    <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
+                  {:else if item.durationSeconds > 0}
+                    <span class="group-music-panel__dur">{formatMusicTime(item.durationSeconds)}</span>
                   {/if}
                   <span
                     class="group-music-panel__add"
@@ -418,11 +414,12 @@
           </span>
           <div class="group-music-panel__now-info">
             <strong class="group-music-panel__now-title" data-tooltip={current.title}>{current.title}</strong>
-            <span class="group-music-panel__now-sub">
-              {current.addedByName
-                ? `${current.author} · ${t("music.addedBy", { name: current.addedByName })}`
-                : current.author}
-            </span>
+            {#if current.author}
+              <span class="group-music-panel__now-sub">{current.author}</span>
+            {/if}
+            {#if current.addedByName}
+              <span class="group-music-panel__now-added">{t("music.addedBy", { name: current.addedByName })}</span>
+            {/if}
           </div>
         </div>
 
@@ -431,7 +428,11 @@
           <div class="group-music-panel__progress-track">
             <div class="group-music-panel__progress-fill" style:width="{music.progress}%"></div>
           </div>
-          <span>{formatDuration(current.durationSeconds)}</span>
+          {#if music.effectiveDurationSeconds > 0}
+            <span>{formatMusicTime(music.effectiveDurationSeconds)}</span>
+          {:else if music.isLive}
+            <span>{t("music.live")}</span>
+          {/if}
         </div>
 
         <div class="group-music-panel__controls">
@@ -522,13 +523,16 @@
                 </span>
                 <div class="group-music-panel__meta">
                   <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
-                  <span class="group-music-panel__track-sub">
-                    {item.addedByName
-                      ? `${item.author} · ${t("music.addedBy", { name: item.addedByName })}`
-                      : item.author}
-                  </span>
+                  {#if item.author}
+                    <span class="group-music-panel__track-sub">{item.author}</span>
+                  {/if}
+                  {#if item.addedByName}
+                    <span class="group-music-panel__track-added">{t("music.addedBy", { name: item.addedByName })}</span>
+                  {/if}
                 </div>
-                <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
+                {#if item.durationSeconds > 0}
+                  <span class="group-music-panel__dur">{formatMusicTime(item.durationSeconds)}</span>
+                {/if}
                 <button
                   type="button"
                   class="group-music-panel__remove"
@@ -567,65 +571,11 @@
       </div>
     {/if}
   </div>
-
-  {#if searchingView && current}
-    {@const miniThumb = music.thumbs[current.videoId] ?? ""}
-    <div class="group-music-panel__dock">
-      <button type="button" class="group-music-panel__dock-main" onclick={clearInput}>
-        <span class="group-music-panel__dock-cover">
-          {#if miniThumb}
-            <img src={miniThumb} alt="" class="group-music-panel__thumb-img" />
-          {:else}
-            <span class="group-music-panel__thumb-icon">
-              <CallIcon name="music" />
-            </span>
-          {/if}
-        </span>
-        <span class="group-music-panel__dock-info">
-          <span class="group-music-panel__dock-title">{current.title}</span>
-          <span class="group-music-panel__dock-time">
-            {music.buffering
-              ? t("music.syncing")
-              : `${formatMusicTime(music.positionMs / 1000)}${current.durationSeconds > 0 ? ` / ${formatMusicTime(current.durationSeconds)}` : ""}`}
-          </span>
-        </span>
-      </button>
-      <button
-        type="button"
-        class="group-music-panel__icon-btn"
-        aria-label={music.playing ? t("music.pause") : t("music.play")}
-        data-tooltip={music.playing ? t("music.pause") : t("music.play")}
-        onclick={() => music.togglePlay()}
-      >
-        {#if music.playing}
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <rect x="6" y="4" width="4" height="16" rx="1" />
-            <rect x="14" y="4" width="4" height="16" rx="1" />
-          </svg>
-        {:else}
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        {/if}
-      </button>
-      <button
-        type="button"
-        class="group-music-panel__icon-btn"
-        aria-label={t("music.skip")}
-        data-tooltip={t("music.skip")}
-        onclick={() => music.skip()}
-      >
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z" />
-        </svg>
-      </button>
-    </div>
-  {/if}
 </aside>
 
 <style>
   .group-music-panel {
-    width: 320px;
+    width: clamp(256px, 32vw, 312px);
     flex: none;
     min-height: 0;
     display: flex;
@@ -636,12 +586,13 @@
   }
 
   .group-music-panel__header {
-    padding: 12px 12px 10px;
+    padding: 10px 10px 9px;
     border-bottom: 1px solid var(--border-color);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex: none;
+    min-width: 0;
   }
 
   .group-music-panel__title {
@@ -658,7 +609,7 @@
     background: var(--surface-color);
     border: 1px solid var(--border-color);
     border-radius: 999px;
-    padding: 2px 7px;
+    padding: 2px 6px;
     white-space: nowrap;
   }
 
@@ -738,8 +689,7 @@
   .group-music-panel__clear svg,
   .group-music-panel__banner-close svg,
   .group-music-panel__add svg,
-  .group-music-panel__remove svg,
-  .group-music-panel__icon-btn svg {
+  .group-music-panel__remove svg {
     width: 100%;
     height: 100%;
     display: block;
@@ -961,6 +911,16 @@
   .group-music-panel__now-sub {
     font-size: var(--tiny-font-size);
     color: var(--subtle-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .group-music-panel__now-added,
+  .group-music-panel__track-added {
+    font-size: 11px;
+    color: var(--subtle-color);
+    opacity: 0.78;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1290,81 +1250,6 @@
     color: var(--warning-color);
     background: rgba(255, 193, 7, 0.12);
     border: 1px solid rgba(255, 193, 7, 0.25);
-  }
-
-  .group-music-panel__dock {
-    margin: 8px 12px 12px;
-    padding: 7px 8px;
-    border-radius: 8px;
-    background: var(--dark-background-color);
-    border: 1px solid var(--border-color);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex: none;
-  }
-
-  .group-music-panel__dock-main {
-    min-width: 0;
-    flex: 1;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: left;
-  }
-
-  .group-music-panel__dock-cover {
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    overflow: hidden;
-    flex: none;
-    background: rgba(199, 125, 255, 0.14);
-    display: grid;
-    place-items: center;
-  }
-
-  .group-music-panel__dock-info {
-    min-width: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .group-music-panel__dock-title {
-    font-size: var(--small-font-size);
-    font-weight: 600;
-    color: var(--muted-color);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .group-music-panel__dock-time {
-    font-size: var(--tiny-font-size);
-    color: var(--subtle-color);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .group-music-panel__icon-btn {
-    width: 26px;
-    height: 26px;
-    padding: 6px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--subtle-color);
-    display: grid;
-    place-items: center;
-    flex: none;
-  }
-
-  .group-music-panel__icon-btn:hover {
-    background: var(--active-color);
-    color: var(--muted-color);
   }
 
   .group-music-panel__empty {

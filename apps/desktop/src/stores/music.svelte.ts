@@ -9,6 +9,8 @@ import { preferences } from "@/stores/preferences.svelte";
 const tickEveryMs = 250;
 const noticeDurationMs = 6000;
 const errorDurationMs = 5000;
+const clockSyncSamples = 4;
+const clockSyncSpacingMs = 120;
 
 class MusicStore {
   room = $state<MusicRoomState | null>(null);
@@ -24,17 +26,32 @@ class MusicStore {
   addingId = $state("");
   notice = $state("");
   thumbs = $state<Record<string, string>>({});
+  detectedDuration = $state<{ itemId: string; seconds: number } | null>(null);
+  detectedLiveItemId = $state("");
 
   active = $derived(!!this.room?.current && this.room.phase !== MusicPhase.IDLE);
   playing = $derived(this.room?.phase === MusicPhase.PLAYING);
   buffering = $derived(this.room?.phase === MusicPhase.BUFFERING);
   paused = $derived(this.room?.phase === MusicPhase.PAUSED);
-  durationMs = $derived((this.room?.current?.durationSeconds ?? 0) * 1000);
+  isLive = $derived(!!this.room?.current && this.detectedLiveItemId === this.room.current.itemId);
+  effectiveDurationSeconds = $derived.by(() => {
+    const current = this.room?.current;
+    if (!current) {
+      return 0;
+    }
+    if (current.durationSeconds > 0) {
+      return current.durationSeconds;
+    }
+    return this.detectedDuration?.itemId === current.itemId ? this.detectedDuration.seconds : 0;
+  });
+  durationMs = $derived(this.effectiveDurationSeconds * 1000);
   progress = $derived(this.durationMs > 0 ? Math.min(100, Math.max(0, (this.positionMs / this.durationMs) * 100)) : 0);
 
   #client: Client | null = null;
   #player = new MusicPlayer();
   #clockOffsetMs = 0;
+  #clockCalibrated = false;
+  #clockSyncGeneration = 0;
   #tickTimer: number | undefined;
   #noticeTimer: number | undefined;
   #errorTimer: number | undefined;
@@ -46,6 +63,17 @@ class MusicStore {
     this.#player.setVolume(preferences.values.musicVolume);
     this.#player.onReady = (itemId) => this.#sendReady(itemId);
     this.#player.onUnplayable = (itemId) => this.#reportUnplayable(itemId);
+    this.#player.onEnded = (itemId) => this.#reportEnded(itemId);
+    this.#player.onDuration = (itemId, seconds) => {
+      if (this.room?.current?.itemId === itemId && seconds > 0) {
+        this.detectedDuration = { itemId, seconds };
+      }
+    };
+    this.#player.onLive = (itemId) => {
+      if (this.room?.current?.itemId === itemId) {
+        this.detectedLiveItemId = itemId;
+      }
+    };
   }
 
   attach(client: Client) {
@@ -124,7 +152,11 @@ class MusicStore {
     const previous = this.listening;
     this.listening = next;
     if (!next) {
+      this.#clockSyncGeneration++;
+      this.#clockCalibrated = false;
       this.#player.destroy();
+    } else if (!previous) {
+      void this.#calibrateClock();
     }
     try {
       const state = await this.#client.setMusicListening(conversationId, next);
@@ -133,6 +165,8 @@ class MusicStore {
       this.listening = previous;
       this.#showActionError(describeActionError(cause));
       if (!previous) {
+        this.#clockSyncGeneration++;
+        this.#clockCalibrated = false;
         this.#player.destroy();
       } else {
         this.#syncPlayer();
@@ -149,6 +183,7 @@ class MusicStore {
     try {
       if (!this.listening) {
         this.listening = true;
+        void this.#calibrateClock();
         const listened = await this.#client.setMusicListening(conversationId, true);
         this.#apply(listened);
       }
@@ -274,6 +309,42 @@ class MusicStore {
     this.#control(MusicAction.UNPLAYABLE, itemId).catch(() => undefined);
   }
 
+  #reportEnded(itemId: string) {
+    const conversationId = groupCall.current?.conversationId;
+    if (!this.#client || !conversationId || !this.listening) {
+      return;
+    }
+    this.#control(MusicAction.ENDED, itemId).catch(() => undefined);
+  }
+
+  async #calibrateClock() {
+    const client = this.#client;
+    if (!client) {
+      return;
+    }
+    const generation = ++this.#clockSyncGeneration;
+    let best: { rtt: number; offsetMs: number } | null = null;
+    for (let i = 0; i < clockSyncSamples; i++) {
+      if (generation !== this.#clockSyncGeneration || this.#client !== client || !this.listening) {
+        return;
+      }
+      const sample = await client.measureClockOffset();
+      if (generation !== this.#clockSyncGeneration || this.#client !== client || !this.listening) {
+        return;
+      }
+      if (sample && (!best || sample.rtt < best.rtt)) {
+        best = sample;
+        this.#clockOffsetMs = Math.round(best.offsetMs);
+        this.#clockCalibrated = true;
+        this.#syncTicker();
+        this.#syncPlayer();
+      }
+      if (i + 1 < clockSyncSamples) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, clockSyncSpacingMs));
+      }
+    }
+  }
+
   #joinedCall(conversationId: string) {
     const pending = this.#pendingState;
     this.#pendingState = null;
@@ -292,8 +363,14 @@ class MusicStore {
       return;
     }
     this.#pendingState = null;
-    if (state.serverNowMs > 0n) {
+    if (!this.#clockCalibrated && state.serverNowMs > 0n) {
       this.#clockOffsetMs = Number(state.serverNowMs) - Date.now();
+    }
+    if (this.detectedDuration && this.detectedDuration.itemId !== state.current?.itemId) {
+      this.detectedDuration = null;
+    }
+    if (this.detectedLiveItemId && this.detectedLiveItemId !== state.current?.itemId) {
+      this.detectedLiveItemId = "";
     }
     this.room = state;
 
@@ -332,8 +409,8 @@ class MusicStore {
         return;
       }
       const elapsed = Date.now() + this.#clockOffsetMs - Number(current.startedAtMs);
-      const limit =
-        current.current.durationSeconds > 0 ? current.current.durationSeconds * 1000 : Number.POSITIVE_INFINITY;
+      const durationSeconds = this.effectiveDurationSeconds;
+      const limit = durationSeconds > 0 ? durationSeconds * 1000 : Number.POSITIVE_INFINITY;
       this.positionMs = Math.max(0, Math.min(limit, elapsed));
     };
     update();
@@ -361,6 +438,9 @@ class MusicStore {
 
   #leaveCall() {
     this.#player.destroy();
+    this.#clockSyncGeneration++;
+    this.#clockCalibrated = false;
+    this.#clockOffsetMs = 0;
     window.clearInterval(this.#tickTimer);
     window.clearTimeout(this.#noticeTimer);
     window.clearTimeout(this.#errorTimer);
@@ -369,6 +449,8 @@ class MusicStore {
     this.#errorTimer = undefined;
     this.room = null;
     this.#pendingState = null;
+    this.detectedDuration = null;
+    this.detectedLiveItemId = "";
     this.listening = false;
     this.popupOpen = false;
     this.positionMs = 0;

@@ -115,6 +115,8 @@
 
   function chooseInput(deviceId: string) {
     preferences.set("inputDevice", deviceId);
+    calls.reopenMicrophone();
+    groupCall.reopenMicrophone();
     test();
   }
 

@@ -15,8 +15,8 @@
       return t("music.syncing");
     }
     const elapsed = formatMusicTime(music.positionMs / 1000);
-    if (track.durationSeconds > 0) {
-      return `${elapsed} / ${formatMusicTime(track.durationSeconds)}`;
+    if (music.effectiveDurationSeconds > 0) {
+      return `${elapsed} / ${formatMusicTime(music.effectiveDurationSeconds)}`;
     }
     return elapsed;
   });

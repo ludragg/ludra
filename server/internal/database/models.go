@@ -149,6 +149,7 @@ type User struct {
 	Badges                []string
 	ConnectionsVisibility string
 	Away                  bool
+	ActivityVisibility    *string
 }
 
 type VerificationCode struct {

@@ -73,18 +73,21 @@ message ClientFrame {
     ConfirmEmailChange confirm_email_change = 68;
     SetConnectionsVisibility set_connections_visibility = 69;
     SetActivity set_activity = 70;
-    MusicSearch music_search = 71;
-    MusicAdd music_add = 72;
-    MusicRemove music_remove = 73;
-    MusicControl music_control = 74;
-    MusicListen music_listen = 75;
-    MusicReady music_ready = 76;
-    MusicThumb music_thumb = 77;
+    SetActivityVisibility set_activity_visibility = 71;
+    MusicSearch music_search = 72;
+    MusicAdd music_add = 73;
+    MusicRemove music_remove = 74;
+    MusicControl music_control = 75;
+    MusicListen music_listen = 76;
+    MusicReady music_ready = 77;
+    MusicThumb music_thumb = 78;
   }
   reserved 58;
 }
 
-message Ping {}
+message Ping {
+  int64 client_time_ms = 1;
+}
 
 enum CodePurpose {
   CODE_PURPOSE_UNSPECIFIED = 0;
@@ -193,6 +196,11 @@ message ConfirmEmailChange {
 
 message SetConnectionsVisibility {
   Visibility visibility = 1;
+}
+
+message SetActivityVisibility {
+  Visibility visibility = 1;
+  bool only_if_unset = 2;
 }
 
 message Resume {

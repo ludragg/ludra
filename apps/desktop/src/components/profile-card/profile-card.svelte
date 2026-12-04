@@ -4,6 +4,7 @@
   import GithubMark from "@/components/github-mark/github-mark.svelte";
   import Status from "@/components/status/status.svelte";
   import { openExternal } from "@/helpers/external";
+  import { Hover } from "@/helpers/hover.svelte";
   import { t } from "@/i18n";
   import type { Presence, Profile } from "@/protocol/ludra/v1/models_pb";
   import { animationUrl, bannerUrl } from "@/services/server";
@@ -37,6 +38,7 @@
   } = $props();
 
   let broken = $state<string[]>([]);
+  const hover = new Hover();
 
   const user = $derived({
     id: person.id,
@@ -49,11 +51,11 @@
 
 {#snippet status()}
   {#if presence !== null}
-    <Status {presence} {activity} {activityIcon} />
+    <Status {presence} {activity} {activityIcon} hovered={hover.is()} hint={false} />
   {/if}
 {/snippet}
 
-<article class="profile-card" aria-label={t("profile.of", { name: user.username })}>
+<article {@attach hover.on()} class="profile-card" aria-label={t("profile.of", { name: user.username })}>
   <div class="profile-card__art">
     {#if art}
       {@render art()}

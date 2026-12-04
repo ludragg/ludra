@@ -71,7 +71,8 @@ class ChatStore {
   photoError = $state("");
   sending = $state("");
   renamedAt = $state<number | null>(null);
-  connectionsVisibility = $state(Visibility.PUBLIC);
+  connectionsVisibility = $state(Visibility.FRIENDS);
+  activityVisibility = $state(Visibility.UNSPECIFIED);
   restoring = $state(true);
   reconnecting = $state(false);
   offline = $state(false);
@@ -251,6 +252,7 @@ class ChatStore {
     client.onTwoFactorChanged = (enabled) => (this.twoFactor = enabled);
     client.onEmailChanged = (email) => (this.email = email);
     client.onVisibilityChanged = (visibility) => (this.connectionsVisibility = visibility);
+    client.onActivityVisibilityChanged = (visibility) => (this.activityVisibility = visibility);
     client.onConversationUpdated = (conversation) => this.#upsert(conversation);
     client.onBlocked = (users) => (this.blocked = users);
     client.onConversationRemoved = (conversationId) => this.#removeConversation(conversationId);
@@ -280,6 +282,8 @@ class ChatStore {
     this.twoFactor = account.twoFactor;
     this.renamedAt = account.renamedAt;
     this.connectionsVisibility = account.connectionsVisibility;
+    this.activityVisibility = account.activityVisibility;
+    void this.#keepSharedActivity().catch(() => undefined);
     this.names = {};
     this.#remember(account.user);
     for (const friend of friends) {
@@ -554,6 +558,18 @@ class ChatStore {
 
   async setConnectionsVisibility(visibility: Visibility) {
     this.connectionsVisibility = await this.#client!.setConnectionsVisibility(visibility);
+  }
+
+  async setActivityVisibility(visibility: Visibility) {
+    this.activityVisibility = await this.#client!.setActivityVisibility(visibility);
+  }
+
+  async #keepSharedActivity() {
+    if (!preferences.values.gameActivity || this.activityVisibility === Visibility.UNSPECIFIED) {
+      return;
+    }
+    this.activityVisibility = await this.#client!.setActivityVisibility(Visibility.PUBLIC, true);
+    preferences.set("gameActivity", false);
   }
 
   async setTwoFactor(enabled: boolean, password = "") {
@@ -1172,7 +1188,8 @@ class ChatStore {
     this.email = "";
     this.twoFactor = false;
     this.renamedAt = null;
-    this.connectionsVisibility = Visibility.PUBLIC;
+    this.connectionsVisibility = Visibility.FRIENDS;
+    this.activityVisibility = Visibility.UNSPECIFIED;
     this.view = "friends";
     this.conversations = [];
     this.friends = [];

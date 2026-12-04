@@ -38,7 +38,9 @@ func (s *session) signIn(start func() (account.Outcome, error)) *protocol.Server
 	s.user = &protocol.User{Id: session.UserID, Username: session.Username, Avatar: session.Avatar}
 	show(s.user, chosen)
 	s.conn.SetReadLimit(signedInFrameSize)
-	if s.hub.register(s.user.Id, s, chosen) {
+	appeared := s.hub.register(s.user.Id, s, chosen)
+	s.hub.setAudience(s.user.Id, session.ActivityVisibility)
+	if appeared {
 		s.announce(s.hub.presence(s.user.Id))
 	}
 	applyActivity(s.user, s.hub.ownActivity(session.UserID))

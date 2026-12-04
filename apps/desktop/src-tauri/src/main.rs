@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 
 mod activity;
+#[cfg(windows)]
+mod adblock;
 mod dev;
 #[cfg(windows)]
 mod dialog;
@@ -8,6 +10,8 @@ mod dialog;
 mod encoder;
 mod files;
 mod front;
+#[cfg(windows)]
+mod mixer;
 mod popup;
 mod registry;
 #[cfg(windows)]
@@ -73,6 +77,10 @@ fn main() {
             #[cfg(windows)]
             webview::setup(app);
             #[cfg(windows)]
+            adblock::setup(app);
+            #[cfg(windows)]
+            mixer::start(app.handle());
+            #[cfg(windows)]
             encoder::set_guard_directory(directory.to_path_buf());
             if let (Some(profile), Some(window)) = (&profile, app.get_webview_window("main")) {
                 let _ = window.set_title(&format!("Ludra Dev · {}", profile.name));
@@ -98,8 +106,6 @@ fn main() {
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 screen::reset(webview.app_handle());
-                #[cfg(windows)]
-                webview::set_music_adblock(false);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -129,7 +135,6 @@ fn main() {
             files::finish_download,
             files::abort_download,
             webview::reload_app,
-            webview::music_adblock_set,
             screen::screen_sources,
             screen::screen_start,
             screen::screen_stop,

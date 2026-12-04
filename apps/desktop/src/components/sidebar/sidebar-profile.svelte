@@ -55,6 +55,7 @@
           presence={chat.user.presence}
           activity={chat.user.presence !== Presence.INVISIBLE ? chat.user.activity : ""}
           activityIcon={chat.user.presence !== Presence.INVISIBLE ? chat.user.activityIcon : undefined}
+          hovered={hover.is()}
         />
       </span>
     </button>

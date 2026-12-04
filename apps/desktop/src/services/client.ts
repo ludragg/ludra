@@ -50,6 +50,7 @@ export type Account = {
   twoFactor: boolean;
   renamedAt: number | null;
   connectionsVisibility: Visibility;
+  activityVisibility: Visibility;
 };
 
 export type SignIn = { account: Account } | { pendingEmail: string } | { twoFactorEmail: string };
@@ -88,6 +89,7 @@ export class Client {
   onConnections: (connections: Connections) => void = () => {};
   onEmailChanged: (email: string) => void = () => {};
   onVisibilityChanged: (visibility: Visibility) => void = () => {};
+  onActivityVisibilityChanged: (visibility: Visibility) => void = () => {};
   onStreamPreview: (conversationId: string, userId: string, image: string) => void = () => {};
   onMusicState: (state: MusicRoomState) => void = () => {};
   onClose: () => void = () => {};
@@ -396,6 +398,14 @@ export class Client {
     return reply.visibility;
   }
 
+  async setActivityVisibility(visibility: Visibility, onlyIfUnset = false): Promise<Visibility> {
+    const reply = await this.#request(
+      { case: "setActivityVisibility", value: { visibility, onlyIfUnset } },
+      "activityVisibilityChanged",
+    );
+    return reply.visibility;
+  }
+
   getConnections() {
     return this.#request({ case: "getConnections", value: {} }, "connections");
   }
@@ -540,6 +550,22 @@ export class Client {
     throw new Error(t("common.unexpectedReply"));
   }
 
+  async measureClockOffset(): Promise<{ rtt: number; offsetMs: number } | null> {
+    const t0 = Date.now();
+    try {
+      const reply = await this.#request({ case: "ping", value: { clientTimeMs: BigInt(t0) } }, "ack");
+      const t1 = Date.now();
+      if (reply.serverTimeMs <= 0n) {
+        return null;
+      }
+      const rtt = Math.max(0, t1 - t0);
+      const offsetMs = Number(reply.serverTimeMs) - (t0 + t1) / 2;
+      return { rtt, offsetMs };
+    } catch {
+      return null;
+    }
+  }
+
   close() {
     this.onClose = () => {};
     this.#socket.close();
@@ -574,9 +600,12 @@ export class Client {
 
     switch (reply.case) {
       case "loggedIn": {
-        const { user, token, email, twoFactor, usernameChangedAt, connectionsVisibility } = reply.value;
+        const { user, token, email, twoFactor, usernameChangedAt, connectionsVisibility, activityVisibility } =
+          reply.value;
         const renamedAt = usernameChangedAt ? timestampMs(usernameChangedAt) : null;
-        return { account: { user: user!, token, email, twoFactor, renamedAt, connectionsVisibility } };
+        return {
+          account: { user: user!, token, email, twoFactor, renamedAt, connectionsVisibility, activityVisibility },
+        };
       }
       case "verificationRequired":
         return { pendingEmail: reply.value.email };
@@ -710,6 +739,9 @@ export class Client {
         break;
       case "connectionsVisibilityChanged":
         this.onVisibilityChanged(payload.value.visibility);
+        break;
+      case "activityVisibilityChanged":
+        this.onActivityVisibilityChanged(payload.value.visibility);
         break;
       case "streamPreview":
         this.onStreamPreview(payload.value.conversationId, payload.value.userId, payload.value.image);

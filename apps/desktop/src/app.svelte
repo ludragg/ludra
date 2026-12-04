@@ -13,6 +13,7 @@
   import Reconnecting from "@/pages/reconnecting/reconnecting.svelte";
   import UpdateGate from "@/pages/updates/update-gate.svelte";
   import WhatsNew from "@/pages/updates/whats-new.svelte";
+  import { Visibility } from "@/protocol/ludra/v1/models_pb";
   import { gameActivity } from "@/services/game-activity";
   import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
@@ -44,9 +45,13 @@
     }
   });
 
+  const detectsGames = $derived(
+    Boolean(chat.user && !chat.offline) &&
+      (chat.activityVisibility === Visibility.PUBLIC || chat.activityVisibility === Visibility.FRIENDS),
+  );
+
   $effect(() => {
-    const enabled = Boolean(chat.user && !chat.offline && preferences.values.gameActivity);
-    if (enabled) {
+    if (detectsGames) {
       gameActivity.start((name, icon) => chat.setActivity(name, icon));
       return () => gameActivity.stop(Boolean(chat.user && !chat.offline));
     }

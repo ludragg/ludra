@@ -23,79 +23,95 @@
   } = $props();
 </script>
 
-{#if own}
+{#if own || onwatch}
   <div
-    class="screen-preview screen-preview--own"
+    class="screen-preview"
+    class:screen-preview--own={own}
     style:width="{width}px"
-    role="group"
-    aria-label={t("screen.yourScreen")}
+    role={own ? "group" : undefined}
+    aria-label={own ? t("screen.yourScreen") : undefined}
   >
-    {#if image}
-      <img class="screen-preview__image" src={image} alt="" />
+    {#if own}
+      {#if image}
+        <img class="screen-preview__image" src={image} alt="" />
+      {/if}
+      <span class="screen-preview__label">
+        <span class="screen-preview__idle">{t("screen.watchShort")}</span>
+        <span class="screen-preview__hover">{t("screen.yourScreen")}</span>
+      </span>
+    {:else}
+      <button
+        class="screen-preview__watch"
+        class:screen-preview__watch--locked={locked}
+        aria-label={locked ? t("screen.locked", { name }) : t("screen.watch", { name })}
+        aria-disabled={locked}
+        data-tooltip={locked ? t("screen.locked", { name }) : undefined}
+        {disabled}
+        onclick={() => {
+          if (!locked) {
+            onwatch?.();
+          }
+        }}
+      >
+        {#if image}
+          <img class="screen-preview__image" src={image} alt="" />
+        {/if}
+        <span class="screen-preview__label">
+          {#if locked}
+            <svg
+              class="screen-preview__lock"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          {/if}
+          {locked ? t("screen.lockedShort") : t("screen.watchShort")}
+        </span>
+      </button>
     {/if}
-    <span class="screen-preview__label">
-      <span class="screen-preview__idle">{t("screen.watchShort")}</span>
-      <span class="screen-preview__hover">{t("screen.yourScreen")}</span>
-    </span>
     {#if viewers.length}
       <span class="screen-preview__viewers">
         <ViewerBadge names={viewers} />
       </span>
     {/if}
   </div>
-{:else if onwatch}
-  <button
-    class="screen-preview screen-preview--watchable"
-    class:screen-preview--locked={locked}
-    style:width="{width}px"
-    aria-label={locked ? t("screen.locked", { name }) : t("screen.watch", { name })}
-    aria-disabled={locked}
-    data-tooltip={locked ? t("screen.locked", { name }) : undefined}
-    {disabled}
-    onclick={() => {
-      if (!locked) {
-        onwatch?.();
-      }
-    }}
-  >
-    {#if image}
-      <img class="screen-preview__image" src={image} alt="" />
-    {/if}
-    <span class="screen-preview__label">
-      {#if locked}
-        <svg
-          class="screen-preview__lock"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="4" y="11" width="16" height="10" rx="2" />
-          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </svg>
-      {/if}
-      {locked ? t("screen.lockedShort") : t("screen.watchShort")}
-    </span>
-  </button>
 {/if}
 
 <style>
   .screen-preview {
     container-type: inline-size;
     position: relative;
-    padding: 0;
     flex: none;
     aspect-ratio: 16 / 9;
     display: grid;
     place-items: center;
-    overflow: hidden;
     border: 1px solid var(--border-color);
     border-radius: 8px;
     background: #000000;
     transition: width ease 0.15s;
+  }
+
+  .screen-preview:hover {
+    z-index: 1;
+  }
+
+  .screen-preview__watch {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
   }
 
   .screen-preview__image {
@@ -104,17 +120,13 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    border-radius: 7px;
     filter: brightness(0.55);
     transition: filter ease 0.15s;
   }
 
   .screen-preview--own {
-    overflow: visible;
     cursor: not-allowed;
-  }
-
-  .screen-preview--own .screen-preview__image {
-    border-radius: 7px;
   }
 
   .screen-preview__viewers {
@@ -136,7 +148,7 @@
     height: clamp(10px, 9.7cqw, 14px);
   }
 
-  .screen-preview--locked {
+  .screen-preview__watch--locked {
     cursor: default;
   }
 
@@ -147,11 +159,11 @@
     vertical-align: -1px;
   }
 
-  .screen-preview--watchable:hover:not(:disabled):not(.screen-preview--locked) .screen-preview__image {
+  .screen-preview__watch:hover:not(:disabled):not(.screen-preview__watch--locked) .screen-preview__image {
     filter: brightness(0.75);
   }
 
-  .screen-preview--watchable:disabled {
+  .screen-preview__watch:disabled {
     cursor: progress;
   }
 

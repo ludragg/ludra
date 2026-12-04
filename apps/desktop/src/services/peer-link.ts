@@ -1,5 +1,6 @@
 import type { IceServer } from "@/protocol/ludra/v1/models_pb";
 import { SignalKind } from "@/protocol/ludra/v1/models_pb";
+import { onDeviceChange, route } from "@/services/audio-devices";
 import { BitrateGuard } from "@/services/bitrate-guard";
 import { cameraCarrier, cameraEncoding } from "@/services/camera";
 import {
@@ -9,9 +10,6 @@ import {
   verifyScreenEncoder,
   type ScreenQuality,
 } from "@/services/screen";
-
-type SinkElement = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
-type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void> };
 
 const encoderCheckEvery = 5000;
 const restartDelay = 1500;
@@ -73,15 +71,17 @@ export class PeerLink {
   #iceServers: RTCIceServer[];
   #polite: boolean;
   #direct: boolean;
-  #context = new AudioContext() as SinkContext;
+  #context = new AudioContext();
   #analyser = this.#context.createAnalyser();
   #boost = this.#context.createGain();
-  #remote = new Audio() as SinkElement;
+  #remote = new Audio();
   #buffer = new Float32Array(this.#analyser.fftSize);
   #pending: RTCIceCandidateInit[] = [];
   #stats: number | undefined;
   #encoderCheck: number | undefined;
   #outputVolume = 1;
+  #outputDevice = "";
+  #unwatch = onDeviceChange(() => this.#reroute());
   #peerVolume = 1;
   #deafened = false;
   #voice: MediaStream | null = null;
@@ -434,11 +434,12 @@ export class PeerLink {
   }
 
   async setOutputDevice(deviceId: string) {
-    await this.#remote.setSinkId?.(deviceId).catch(() => undefined);
-    await this.#context.setSinkId?.(deviceId).catch(() => undefined);
+    this.#outputDevice = deviceId;
+    await Promise.all([route(this.#remote, deviceId), route(this.#context, deviceId)]);
   }
 
   close() {
+    this.#unwatch();
     window.clearTimeout(this.#restartTimer);
     window.clearTimeout(this.#recoverTimer);
     window.clearTimeout(this.#giveUpTimer);
@@ -466,6 +467,19 @@ export class PeerLink {
     } finally {
       this.#makingOffer = false;
     }
+  }
+
+  async #reroute() {
+    await Promise.all([route(this.#remote, this.#outputDevice, true), route(this.#context, this.#outputDevice, true)]);
+    if (this.#connection.connectionState === "closed") {
+      return;
+    }
+    if (this.#voice) {
+      this.#remote.srcObject = null;
+      this.#remote.srcObject = this.#voice;
+      this.#remote.play().catch(() => undefined);
+    }
+    this.#context.resume().catch(() => undefined);
   }
 
   #applyVolume() {

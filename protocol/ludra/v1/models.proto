@@ -104,6 +104,12 @@ message GroupCall {
   repeated string sharing_ids = 8;
   repeated string direct_ids = 9;
   repeated string camera_ids = 10;
+  repeated StreamViewers stream_viewers = 11;
+}
+
+message StreamViewers {
+  string sharer_id = 1;
+  repeated string viewer_ids = 2;
 }
 
 enum CallOutcome {
@@ -252,6 +258,7 @@ enum MusicAction {
   MUSIC_ACTION_PAUSE = 2;
   MUSIC_ACTION_SKIP = 3;
   MUSIC_ACTION_UNPLAYABLE = 4;
+  MUSIC_ACTION_ENDED = 5;
 }
 
 message MusicTrack {

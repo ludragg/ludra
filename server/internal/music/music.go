@@ -3,6 +3,8 @@ package music
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -17,24 +19,23 @@ import (
 const (
 	maxQueryLength = 100
 	maxResults     = 8
-	searchCacheTTL = 24 * time.Hour
-	searchCacheMax = 500
-	knownTTL       = 6 * time.Hour
+	searchCacheTTL = 72 * time.Hour
+	searchCacheMax = 1000
+	knownTTL       = 24 * time.Hour
 	knownMax       = 2000
 	thumbBudget    = 16 << 20
 	thumbLimit     = 512 << 10
 	apiLimit       = 1 << 20
-	htmlLimit      = 2 << 20
 	oembedLimit    = 64 << 10
 )
 
 var (
-	ErrUnavailable = failure.New(failure.Unavailable, "music search is unavailable")
-	ErrInvalidID   = failure.New(failure.Invalid, "invalid video id")
-	ErrNotFound    = failure.New(failure.NotFound, "track not found")
+	ErrUnavailable   = failure.New(failure.Unavailable, "music search is unavailable")
+	ErrQuotaExceeded = failure.New(failure.QuotaExceeded, "daily search quota exceeded")
+	ErrInvalidID     = failure.New(failure.Invalid, "invalid video id")
+	ErrNotFound      = failure.New(failure.NotFound, "track not found")
 
 	isoDurationRegex = regexp.MustCompile(`^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$`)
-	durationSecRegex = regexp.MustCompile(`"lengthSeconds":"(\d+)"`)
 )
 
 type TrackInfo struct {
@@ -135,23 +136,15 @@ func (c *Client) Search(ctx context.Context, raw string) ([]TrackInfo, error) {
 		return cached, nil
 	}
 
-	var (
-		results []TrackInfo
-		err     error
-	)
-	if c.apiKey != "" {
-		results, err = c.searchDataAPI(ctx, query)
+	if c.apiKey == "" || c.fetcher == nil {
+		return nil, ErrUnavailable
 	}
-	if len(results) == 0 {
-		fallback, fallbackErr := c.searchPublic(ctx, query)
-		if fallbackErr == nil {
-			results = fallback
-			err = nil
-		} else if err == nil {
-			err = fallbackErr
-		}
-	}
+
+	results, err := c.searchDataAPI(ctx, query)
 	if err != nil {
+		if isQuotaError(err) {
+			return nil, ErrQuotaExceeded
+		}
 		return nil, ErrUnavailable
 	}
 
@@ -320,161 +313,6 @@ func (c *Client) fetchVideoDetails(ctx context.Context, ids []string) (map[strin
 	return result, nil
 }
 
-func (c *Client) searchPublic(ctx context.Context, query string) ([]TrackInfo, error) {
-	endpoint := "https://www.youtube.com/results?search_query=" + url.QueryEscape(query)
-	body, err := c.fetcher.Download(ctx, endpoint, htmlLimit, "text/html")
-	if err != nil {
-		return nil, err
-	}
-	return parsePublicSearchHTML(string(body)), nil
-}
-
-func parsePublicSearchHTML(page string) []TrackInfo {
-	rawJSON := extractInitialData(page)
-	if rawJSON == "" {
-		return nil
-	}
-	var root any
-	if err := json.Unmarshal([]byte(rawJSON), &root); err != nil {
-		return nil
-	}
-
-	var results []TrackInfo
-	seen := make(map[string]bool)
-	walkVideoRenderers(root, seen, &results)
-	return results
-}
-
-func extractInitialData(page string) string {
-	for _, marker := range []string{"var ytInitialData = ", "window[\"ytInitialData\"] = ", "ytInitialData = "} {
-		idx := strings.Index(page, marker)
-		if idx < 0 {
-			continue
-		}
-		rest := page[idx+len(marker):]
-		start := strings.IndexByte(rest, '{')
-		if start < 0 {
-			continue
-		}
-		if extracted := sliceJSONObject(rest[start:]); extracted != "" {
-			return extracted
-		}
-	}
-	return ""
-}
-
-func sliceJSONObject(text string) string {
-	depth := 0
-	inString := false
-	escaped := false
-	for i := 0; i < len(text); i++ {
-		ch := text[i]
-		if inString {
-			if escaped {
-				escaped = false
-			} else if ch == '\\' {
-				escaped = true
-			} else if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		switch ch {
-		case '"':
-			inString = true
-		case '{':
-			depth++
-		case '}':
-			depth--
-			if depth == 0 {
-				return text[:i+1]
-			}
-		}
-	}
-	return ""
-}
-
-func walkVideoRenderers(node any, seen map[string]bool, out *[]TrackInfo) {
-	if len(*out) >= maxResults {
-		return
-	}
-	switch value := node.(type) {
-	case map[string]any:
-		if renderer, ok := value["videoRenderer"].(map[string]any); ok {
-			if info, ok := decodeRenderer(renderer); ok && !seen[info.VideoID] {
-				seen[info.VideoID] = true
-				*out = append(*out, info)
-			}
-			return
-		}
-		for _, child := range value {
-			walkVideoRenderers(child, seen, out)
-			if len(*out) >= maxResults {
-				return
-			}
-		}
-	case []any:
-		for _, child := range value {
-			walkVideoRenderers(child, seen, out)
-			if len(*out) >= maxResults {
-				return
-			}
-		}
-	}
-}
-
-func decodeRenderer(renderer map[string]any) (TrackInfo, bool) {
-	id, _ := renderer["videoId"].(string)
-	if !ValidVideoID(id) {
-		return TrackInfo{}, false
-	}
-	title := cleanText(readTextField(renderer["title"]), 140)
-	if title == "" {
-		return TrackInfo{}, false
-	}
-	author := cleanText(readTextField(renderer["ownerText"]), 80)
-	if author == "" {
-		author = cleanText(readTextField(renderer["longBylineText"]), 80)
-	}
-	durText := readTextField(renderer["lengthText"])
-	if durText == "" {
-		return TrackInfo{}, false
-	}
-	duration := parseClockDuration(durText)
-	if duration == 0 {
-		return TrackInfo{}, false
-	}
-	return TrackInfo{
-		VideoID:         id,
-		Title:           title,
-		Author:          author,
-		DurationSeconds: duration,
-	}, true
-}
-
-func readTextField(field any) string {
-	obj, ok := field.(map[string]any)
-	if !ok {
-		return ""
-	}
-	if simple, ok := obj["simpleText"].(string); ok {
-		return simple
-	}
-	runs, ok := obj["runs"].([]any)
-	if !ok {
-		return ""
-	}
-	var b strings.Builder
-	for _, entry := range runs {
-		if m, ok := entry.(map[string]any); ok {
-			if text, ok := m["text"].(string); ok {
-				b.WriteString(text)
-			}
-		}
-	}
-	return b.String()
-}
-
 func (c *Client) resolveOEmbed(ctx context.Context, videoID string) (TrackInfo, error) {
 	endpoint := "https://www.youtube.com/oembed?format=json&url=" + url.QueryEscape("https://www.youtube.com/watch?v="+videoID)
 	body, err := c.fetcher.Download(ctx, endpoint, oembedLimit, "application/json")
@@ -492,29 +330,20 @@ func (c *Client) resolveOEmbed(ctx context.Context, videoID string) (TrackInfo, 
 	if title == "" {
 		return TrackInfo{}, ErrNotFound
 	}
-	duration := c.probeDuration(ctx, videoID)
 	return TrackInfo{
-		VideoID:         videoID,
-		Title:           title,
-		Author:          cleanText(data.Author, 80),
-		DurationSeconds: duration,
+		VideoID: videoID,
+		Title:   title,
+		Author:  cleanText(data.Author, 80),
 	}, nil
 }
 
-func (c *Client) probeDuration(ctx context.Context, videoID string) uint32 {
-	body, err := c.fetcher.Download(ctx, "https://www.youtube.com/watch?v="+videoID, htmlLimit, "text/html")
-	if err != nil {
-		return 0
+func isQuotaError(err error) bool {
+	var statusErr *unfurl.StatusError
+	if !errors.As(err, &statusErr) || statusErr.Code != http.StatusForbidden {
+		return false
 	}
-	match := durationSecRegex.FindSubmatch(body)
-	if match == nil {
-		return 0
-	}
-	seconds, err := strconv.ParseUint(string(match[1]), 10, 32)
-	if err != nil {
-		return 0
-	}
-	return uint32(seconds)
+	body := strings.ToLower(string(statusErr.Body))
+	return strings.Contains(body, "quotaexceeded") || strings.Contains(body, "dailylimitexceeded")
 }
 
 func parseISODuration(raw string) uint32 {
@@ -537,22 +366,6 @@ func parseISODuration(raw string) uint32 {
 		if s, err := strconv.ParseUint(match[3], 10, 32); err == nil {
 			total += s
 		}
-	}
-	return uint32(total)
-}
-
-func parseClockDuration(raw string) uint32 {
-	parts := strings.Split(strings.TrimSpace(raw), ":")
-	if len(parts) < 2 || len(parts) > 3 {
-		return 0
-	}
-	var total uint64
-	for _, part := range parts {
-		n, err := strconv.ParseUint(strings.TrimSpace(part), 10, 32)
-		if err != nil {
-			return 0
-		}
-		total = total*60 + n
 	}
 	return uint32(total)
 }

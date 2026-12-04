@@ -52,9 +52,10 @@ message ServerFrame {
     EmailChanged email_changed = 43;
     ConnectionsVisibilityChanged connections_visibility_changed = 44;
     ActivityChanged activity_changed = 45;
-    MusicResults music_results = 46;
-    MusicState music_state = 47;
-    MusicThumbData music_thumb_data = 48;
+    ActivityVisibilityChanged activity_visibility_changed = 46;
+    MusicResults music_results = 47;
+    MusicState music_state = 48;
+    MusicThumbData music_thumb_data = 49;
   }
 }
 
@@ -85,6 +86,7 @@ message LoggedIn {
   bool two_factor = 4;
   google.protobuf.Timestamp username_changed_at = 5;
   Visibility connections_visibility = 6;
+  Visibility activity_visibility = 7;
 }
 
 message LoggedOut {}
@@ -186,7 +188,9 @@ message CallEnded {
   CallEndReason reason = 2;
 }
 
-message Ack {}
+message Ack {
+  int64 server_time_ms = 1;
+}
 
 message ProfileData {
   Profile profile = 1;
@@ -197,6 +201,10 @@ message EmailChanged {
 }
 
 message ConnectionsVisibilityChanged {
+  Visibility visibility = 1;
+}
+
+message ActivityVisibilityChanged {
   Visibility visibility = 1;
 }
 

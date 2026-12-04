@@ -12,7 +12,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away
+RETURNING id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away, activity_visibility
 `
 
 type CreateUserParams struct {
@@ -43,12 +43,13 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Badges,
 		&i.ConnectionsVisibility,
 		&i.Away,
+		&i.ActivityVisibility,
 	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away, activity_visibility FROM users
 WHERE id = $1
 `
 
@@ -74,12 +75,13 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.Badges,
 		&i.ConnectionsVisibility,
 		&i.Away,
+		&i.ActivityVisibility,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away, activity_visibility FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -105,12 +107,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error
 		&i.Badges,
 		&i.ConnectionsVisibility,
 		&i.Away,
+		&i.ActivityVisibility,
 	)
 	return i, err
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away, activity_visibility FROM users
 WHERE lower(username) = lower($1) OR lower(email) = lower($1)
 `
 
@@ -136,12 +139,13 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 		&i.Badges,
 		&i.ConnectionsVisibility,
 		&i.Away,
+		&i.ActivityVisibility,
 	)
 	return i, err
 }
 
 const getVerifiedUserByUsername = `-- name: GetVerifiedUserByUsername :one
-SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away FROM users
+SELECT id, username, created_at, email, password_hash, email_verified_at, invisible, avatar, two_factor, busy, identity_key, username_changed_at, bio, banner, animation, badges, connections_visibility, away, activity_visibility FROM users
 WHERE lower(username) = lower($1) AND email_verified_at IS NOT NULL
 `
 
@@ -167,6 +171,7 @@ func (q *Queries) GetVerifiedUserByUsername(ctx context.Context, lower string) (
 		&i.Badges,
 		&i.ConnectionsVisibility,
 		&i.Away,
+		&i.ActivityVisibility,
 	)
 	return i, err
 }
@@ -269,6 +274,28 @@ WHERE id = $1 AND email_verified_at IS NULL
 func (q *Queries) MarkEmailVerified(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, markEmailVerified, id)
 	return err
+}
+
+const setActivityVisibility = `-- name: SetActivityVisibility :one
+UPDATE users SET activity_visibility = CASE
+    WHEN $1::boolean THEN coalesce(activity_visibility, $2::text)
+    ELSE $2::text
+END
+WHERE id = $3
+RETURNING coalesce(activity_visibility, 'friends')::text
+`
+
+type SetActivityVisibilityParams struct {
+	OnlyIfUnset bool
+	Visibility  string
+	ID          string
+}
+
+func (q *Queries) SetActivityVisibility(ctx context.Context, arg SetActivityVisibilityParams) (string, error) {
+	row := q.db.QueryRow(ctx, setActivityVisibility, arg.OnlyIfUnset, arg.Visibility, arg.ID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const setAvatar = `-- name: SetAvatar :exec

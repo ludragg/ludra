@@ -155,6 +155,21 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 		room.notice = "unplayable"
 		m.advanceLocked(room)
 		return m.snapshotLocked(room), true
+
+	case protocol.MusicAction_MUSIC_ACTION_ENDED:
+		if room.phase != protocol.MusicPhase_MUSIC_PHASE_PLAYING {
+			return m.snapshotLocked(room), false
+		}
+		if itemID == "" || room.current.ItemId != itemID {
+			return m.snapshotLocked(room), false
+		}
+		if room.skipped[room.current.ItemId] {
+			return m.snapshotLocked(room), false
+		}
+		room.skipped[room.current.ItemId] = true
+		room.notice = ""
+		m.advanceLocked(room)
+		return m.snapshotLocked(room), true
 	default:
 		return m.snapshotLocked(room), false
 	}

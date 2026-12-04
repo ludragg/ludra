@@ -1,4 +1,3 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { MusicPhase } from "@/protocol/ludra/v1/models_pb";
 
 export type PlaybackTarget = {
@@ -47,6 +46,9 @@ const unplayableErrors = new Set([2, 5, 100, 101, 150, 153]);
 export class MusicPlayer {
   onReady: (itemId: string) => void = () => {};
   onUnplayable: (itemId: string) => void = () => {};
+  onEnded: (itemId: string) => void = () => {};
+  onDuration: (itemId: string, durationSeconds: number) => void = () => {};
+  onLive: (itemId: string) => void = () => {};
 
   #frame: HTMLIFrameElement | null = null;
   #target: PlaybackTarget | null = null;
@@ -54,13 +56,14 @@ export class MusicPlayer {
   #loadedItemId = "";
   #ready = false;
   #liveStream = false;
+  #reportedDuration = 0;
   #playerState = -1;
   #volume = 50;
   #deafened = false;
-  #adblock = false;
   #playerId = 1;
   #readyReportedItem = "";
   #errorReportedItem = "";
+  #endedReportedItem = "";
   #lastSeekAt = 0;
   #seekSettleUntil = 0;
   #stalledSince = 0;
@@ -121,16 +124,21 @@ export class MusicPlayer {
     this.#loadedItemId = "";
     this.#ready = false;
     this.#liveStream = false;
+    this.#reportedDuration = 0;
     this.#playerState = -1;
     this.#readyReportedItem = "";
     this.#errorReportedItem = "";
+    this.#endedReportedItem = "";
     this.#resetSyncTracking();
     this.#lastVolumeFixAt = 0;
-    this.#setAdblock(false);
+  }
+
+  #effectiveDuration(target: PlaybackTarget): number {
+    return target.durationSeconds > 0 ? target.durationSeconds : this.#reportedDuration;
   }
 
   #isLive(target: PlaybackTarget): boolean {
-    return target.durationSeconds <= 0 || this.#liveStream;
+    return this.#liveStream || (target.durationSeconds <= 0 && this.#reportedDuration <= 0);
   }
 
   #resetSyncTracking() {
@@ -142,19 +150,19 @@ export class MusicPlayer {
   }
 
   #mount(target: PlaybackTarget) {
-    this.#setAdblock(true);
     this.#loadedVideoId = target.videoId;
     this.#loadedItemId = target.itemId;
     this.#ready = false;
-    this.#liveStream = target.durationSeconds <= 0;
+    this.#liveStream = false;
+    this.#reportedDuration = 0;
     this.#playerState = -1;
     this.#resetSyncTracking();
     this.#playerId++;
 
     const serverNow = Date.now() + target.clockOffsetMs;
     const immediatePlay = target.phase === MusicPhase.PLAYING && target.startedAtMs - serverNow <= 30;
-    const live = target.durationSeconds <= 0;
-    const startSeconds = !live && immediatePlay ? Math.floor(this.#expectedSeconds(target, serverNow)) : 0;
+    const startSeconds =
+      target.durationSeconds > 0 && immediatePlay ? Math.floor(this.#expectedSeconds(target, serverNow)) : 0;
     if (immediatePlay) {
       this.#seekSettleUntil = Date.now() + startupSettleMs;
     }
@@ -254,7 +262,8 @@ export class MusicPlayer {
 
     const trackChanged = this.#loadedVideoId !== target.videoId || this.#loadedItemId !== target.itemId;
     if (trackChanged) {
-      this.#liveStream = target.durationSeconds <= 0;
+      this.#liveStream = false;
+      this.#reportedDuration = 0;
       this.#resetSyncTracking();
     }
     const live = this.#isLive(target);
@@ -480,19 +489,30 @@ export class MusicPlayer {
       const prevVideoId = this.#loadedVideoId;
       this.#loadedVideoId = info.videoData.video_id;
       if (this.#target && prevVideoId !== this.#target.videoId && this.#loadedVideoId === this.#target.videoId) {
-        this.#liveStream = this.#target.durationSeconds <= 0;
+        this.#liveStream = false;
+        this.#reportedDuration = 0;
         this.#resetSyncTracking();
         this.#seekSettleUntil = Date.now() + startupSettleMs;
       }
     }
     if (info.videoData?.isLive === true) {
-      this.#liveStream = true;
+      this.#markLive();
     }
     if (typeof info.playerState === "number") {
       this.#handleState(info.playerState);
     }
-    if (typeof info.duration === "number" && info.duration === 0 && this.#playerState === 1) {
-      this.#liveStream = true;
+    if (typeof info.duration === "number") {
+      if (info.duration > 0 && !this.#liveStream) {
+        const rounded = Math.round(info.duration);
+        if (rounded !== this.#reportedDuration) {
+          this.#reportedDuration = rounded;
+          if (this.#target && this.#loadedVideoId === this.#target.videoId && this.#target.durationSeconds <= 0) {
+            this.onDuration(this.#target.itemId, rounded);
+          }
+        }
+      } else if (info.duration === 0 && this.#playerState === 1) {
+        this.#markLive();
+      }
     }
     const effectiveVolume = this.#deafened ? 0 : this.#volume;
     const shouldMute = effectiveVolume <= 0;
@@ -537,6 +557,18 @@ export class MusicPlayer {
         }
       }
     }
+    if (
+      state === 0 &&
+      target.phase === MusicPhase.PLAYING &&
+      this.#loadedVideoId === target.videoId &&
+      !this.#liveStream
+    ) {
+      const serverNow = now + target.clockOffsetMs;
+      if (serverNow >= target.startedAtMs + 2000) {
+        this.#stopPlaybackWatchdog();
+        this.#reportEnded(target.itemId);
+      }
+    }
     if (target.phase === MusicPhase.PLAYING && (state === 5 || state === 2)) {
       const serverNow = now + target.clockOffsetMs;
       if (serverNow >= target.startedAtMs) {
@@ -555,7 +587,8 @@ export class MusicPlayer {
 
   #expectedSeconds(target: PlaybackTarget, serverNow: number): number {
     const raw = Math.max(0, (serverNow - target.startedAtMs) / 1000);
-    return target.durationSeconds > 0 ? Math.min(target.durationSeconds, raw) : raw;
+    const duration = this.#effectiveDuration(target);
+    return duration > 0 ? Math.min(duration, raw) : raw;
   }
 
   #checkDrift(currentSeconds: number) {
@@ -608,7 +641,12 @@ export class MusicPlayer {
       return;
     }
 
-    const targetSeconds = Math.min(target.durationSeconds, expectedSeconds + seekLeadSeconds);
+    const duration = this.#effectiveDuration(target);
+    if (duration > 0 && expectedSeconds >= duration - 0.5) {
+      return;
+    }
+    const targetSeconds =
+      duration > 0 ? Math.min(duration, expectedSeconds + seekLeadSeconds) : expectedSeconds + seekLeadSeconds;
     this.#consecutiveSeeks =
       this.#lastSeekAt > 0 && now - this.#lastSeekAt < repeatSeekWindowMs ? this.#consecutiveSeeks + 1 : 0;
     this.#driftStrikes = 0;
@@ -617,12 +655,30 @@ export class MusicPlayer {
     this.#command("seekTo", [targetSeconds, true]);
   }
 
+  #markLive() {
+    if (this.#liveStream) {
+      return;
+    }
+    this.#liveStream = true;
+    if (this.#target && this.#loadedVideoId === this.#target.videoId) {
+      this.onLive(this.#target.itemId);
+    }
+  }
+
   #reportReady(itemId: string) {
     if (!itemId || this.#readyReportedItem === itemId) {
       return;
     }
     this.#readyReportedItem = itemId;
     this.onReady(itemId);
+  }
+
+  #reportEnded(itemId: string) {
+    if (!itemId || this.#endedReportedItem === itemId) {
+      return;
+    }
+    this.#endedReportedItem = itemId;
+    this.onEnded(itemId);
   }
 
   #handleError(code: number) {
@@ -635,15 +691,5 @@ export class MusicPlayer {
     }
     this.#errorReportedItem = itemId;
     this.onUnplayable(itemId);
-  }
-
-  #setAdblock(enabled: boolean) {
-    if (this.#adblock === enabled) {
-      return;
-    }
-    this.#adblock = enabled;
-    if (isTauri()) {
-      invoke("music_adblock_set", { enabled }).catch(() => undefined);
-    }
   }
 }

@@ -37,6 +37,9 @@ func sanitizeActivity(raw string) string {
 	b.Grow(len(raw))
 	space := false
 	for _, r := range raw {
+		if unicode.Is(unicode.Cf, r) {
+			continue
+		}
 		if unicode.IsControl(r) || unicode.IsSpace(r) {
 			if b.Len() > 0 {
 				space = true

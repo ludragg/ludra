@@ -19,10 +19,10 @@
   const spinning = $derived(music.listening && music.playing);
   const tooltip = $derived(track ? (track.author ? `${track.title} — ${track.author}` : track.title) : "");
   const remainingSec = $derived.by(() => {
-    if (!track || track.durationSeconds <= 0) {
+    if (!track || music.effectiveDurationSeconds <= 0) {
       return 0;
     }
-    return Math.max(0, track.durationSeconds - Math.floor(music.positionMs / 1000));
+    return Math.max(0, music.effectiveDurationSeconds - Math.floor(music.positionMs / 1000));
   });
   const rightTime = $derived.by(() => {
     if (!track) {
@@ -31,7 +31,11 @@
     if (music.buffering) {
       return t("music.syncing");
     }
-    return track.durationSeconds > 0 ? `-${formatMusicTime(remainingSec)}` : t("music.live");
+    return music.effectiveDurationSeconds > 0
+      ? `-${formatMusicTime(remainingSec)}`
+      : music.isLive
+        ? t("music.live")
+        : "";
   });
 
   function measureMarquee() {

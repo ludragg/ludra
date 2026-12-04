@@ -37,7 +37,12 @@
         {peer.username}
       </button>
     </h1>
-    <Status presence={peer.presence} activity={peer.activity} activityIcon={peer.activityIcon} />
+    <Status
+      presence={peer.presence}
+      activity={chat.activityOf(peer.id)}
+      activityIcon={chat.activityIconOf(peer.id)}
+      hovered={hover.is()}
+    />
   </div>
   {#if calls.error}
     <span class="chat-header__error" role="alert">{calls.error}</span>

@@ -46,6 +46,7 @@ type Session struct {
 	Renamed   *time.Time
 
 	ConnectionsVisibility string
+	ActivityVisibility    string
 }
 
 type Outcome struct {
@@ -243,6 +244,7 @@ func (s *Service) Resume(ctx context.Context, token string) (Outcome, error) {
 		Renamed:   row.UsernameChangedAt,
 
 		ConnectionsVisibility: row.ConnectionsVisibility,
+		ActivityVisibility:    row.ActivityVisibility,
 	}}, nil
 }
 
@@ -294,6 +296,7 @@ func (s *Service) startSession(ctx context.Context, user database.User) (Outcome
 		Renamed:   user.UsernameChangedAt,
 
 		ConnectionsVisibility: user.ConnectionsVisibility,
+		ActivityVisibility:    activityVisibility(user.ActivityVisibility),
 	}}, nil
 }
 

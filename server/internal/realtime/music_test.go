@@ -176,4 +176,28 @@ func TestMusicSearchRequiresActiveCallAndRateLimit(t *testing.T) {
 	if errPayload := direct.GetError(); errPayload != nil && errPayload.Code == protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
 		t.Fatalf("direct YouTube link must not be blocked by keyword search rate limit, got %+v", direct)
 	}
+
+	pingReply := s.handle(context.Background(), &protocol.ClientFrame{
+		Payload: &protocol.ClientFrame_Ping{Ping: &protocol.Ping{ClientTimeMs: 1_700_000_000_000}},
+	})
+	if ack := pingReply.GetAck(); ack == nil || ack.ServerTimeMs <= 0 {
+		t.Fatalf("expected Ping with ClientTimeMs to return ServerTimeMs in Ack, got %+v", pingReply)
+	}
+}
+
+func TestMusicRoomsEndedActionDedupe(t *testing.T) {
+	mgr := newMusicRooms(nil)
+	defer mgr.clearAll()
+
+	conv := "group-end"
+	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "OEmbed Track", DurationSeconds: 0}, "u1", "A")
+	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Next Track", DurationSeconds: 180}, "u2", "B")
+
+	afterEnd, changed := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, first.Current.ItemId)
+	if !changed || afterEnd.Current == nil || afterEnd.Current.VideoId != "bbbbbbbbbbb" || afterEnd.Notice != "" {
+		t.Fatalf("expected ENDED to advance to next track cleanly, got %+v", afterEnd)
+	}
+	if _, dupChanged := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, first.Current.ItemId); dupChanged {
+		t.Fatalf("duplicate ENDED for previous track must be ignored")
+	}
 }
