@@ -99,11 +99,25 @@ func ExtractVideoID(raw string) string {
 	return unfurl.YouTubeVideoID(target)
 }
 
-func (c *Client) Search(ctx context.Context, raw string) ([]TrackInfo, error) {
+func trimQuery(raw string) string {
 	query := strings.TrimSpace(raw)
 	if runes := []rune(query); len(runes) > maxQueryLength {
 		query = strings.TrimSpace(string(runes[:maxQueryLength]))
 	}
+	return query
+}
+
+func (c *Client) IsCachedSearch(raw string) bool {
+	query := trimQuery(raw)
+	if query == "" {
+		return false
+	}
+	_, ok := c.lookupSearch(normalizeQuery(query))
+	return ok
+}
+
+func (c *Client) Search(ctx context.Context, raw string) ([]TrackInfo, error) {
+	query := trimQuery(raw)
 	if query == "" {
 		return nil, nil
 	}
@@ -153,6 +167,9 @@ func (c *Client) Resolve(ctx context.Context, videoID string) (TrackInfo, error)
 	if info, ok := c.lookupKnown(videoID); ok {
 		return info, nil
 	}
+	if c.fetcher == nil {
+		return TrackInfo{}, ErrUnavailable
+	}
 
 	if c.apiKey != "" {
 		if details, err := c.fetchVideoDetails(ctx, []string{videoID}); err == nil {
@@ -180,6 +197,9 @@ func (c *Client) Thumbnail(ctx context.Context, videoID string) ([]byte, string,
 	c.mu.Unlock()
 	if ok {
 		return data, "image/jpeg", nil
+	}
+	if c.fetcher == nil {
+		return nil, "", ErrUnavailable
 	}
 
 	endpoint := "https://i.ytimg.com/vi/" + videoID + "/mqdefault.jpg"

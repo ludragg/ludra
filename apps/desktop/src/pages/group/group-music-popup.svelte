@@ -7,8 +7,6 @@
 
   let { onclose }: { onclose: () => void } = $props();
 
-  const searchDelayMs = 600;
-  const minSearchChars = 3;
   const addedFeedbackMs = 1600;
   const skeletons = [0, 1, 2, 3];
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)/i;
@@ -17,12 +15,10 @@
   let input = $state(music.query);
   let addedIds = $state<Record<string, boolean>>({});
   let queuePulse = $state(false);
-  let debounceTimer: number | undefined;
   let queuePulseTimer: number | undefined;
   const addedTimers = new Map<string, number>();
 
   onDestroy(() => {
-    window.clearTimeout(debounceTimer);
     window.clearTimeout(queuePulseTimer);
     for (const timer of addedTimers.values()) {
       window.clearTimeout(timer);
@@ -36,13 +32,7 @@
   const readyCount = $derived(music.room?.readyCount ?? 0);
   const trimmedInput = $derived(input.trim());
   const isDirectLink = $derived(youtubeLinkPattern.test(trimmedInput) || videoIdPattern.test(trimmedInput));
-  const searchingView = $derived(
-    music.searching ||
-      music.searched ||
-      Boolean(music.searchError) ||
-      trimmedInput.length >= minSearchChars ||
-      isDirectLink,
-  );
+  const searchingView = $derived(music.searching || music.searched || Boolean(music.searchError));
   const banner = $derived(music.actionError || music.notice);
   const volume = $derived(preferences.values.musicVolume);
   const statusBadge = $derived.by(() => {
@@ -58,9 +48,8 @@
     return t("music.synced");
   });
 
-  function scheduleSearch(value: string) {
+  function handleInput(value: string) {
     input = value;
-    window.clearTimeout(debounceTimer);
     const trimmed = value.trim();
     if (!trimmed) {
       music.clearSearch();
@@ -68,24 +57,19 @@
     }
     if (youtubeLinkPattern.test(trimmed) || videoIdPattern.test(trimmed)) {
       void music.search(trimmed);
-      return;
     }
-    if (trimmed.length < minSearchChars) {
-      return;
-    }
-    debounceTimer = window.setTimeout(() => {
-      void music.search(trimmed);
-    }, searchDelayMs);
   }
 
   function submitSearch(event: SubmitEvent) {
     event.preventDefault();
-    window.clearTimeout(debounceTimer);
-    void music.search(input);
+    if (!trimmedInput) {
+      music.clearSearch();
+      return;
+    }
+    void music.search(trimmedInput);
   }
 
   function clearInput() {
-    window.clearTimeout(debounceTimer);
     input = "";
     music.clearSearch();
   }
@@ -180,26 +164,13 @@
   <div class="group-music-panel__scroll">
     <div class="group-music-panel__top">
       <form class="group-music-panel__search" onsubmit={submitSearch}>
-        <svg
-          class="group-music-panel__search-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
         <input
           class="group-music-panel__input"
           type="search"
           value={input}
           placeholder={t("music.searchPlaceholder")}
           aria-label={t("music.searchPlaceholder")}
-          oninput={(event) => scheduleSearch(event.currentTarget.value)}
+          oninput={(event) => handleInput(event.currentTarget.value)}
         />
         {#if input}
           <button
@@ -220,6 +191,27 @@
             </svg>
           </button>
         {/if}
+        <button
+          type="submit"
+          class="group-music-panel__search-btn"
+          class:group-music-panel__search-btn--ready={Boolean(trimmedInput)}
+          disabled={!trimmedInput}
+          aria-label={t("music.searchSubmit")}
+          data-tooltip={t("music.searchSubmit")}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        </button>
       </form>
 
       {#if banner}
@@ -772,10 +764,10 @@
 
   .group-music-panel__search {
     height: 34px;
-    padding: 0 10px;
+    padding: 0 6px 0 10px;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     border: 1px solid var(--border-color);
     border-radius: 6px;
     background: var(--dark-background-color);
@@ -787,10 +779,34 @@
     border-color: var(--brand-color);
   }
 
-  .group-music-panel__search-icon {
-    width: 14px;
-    height: 14px;
+  .group-music-panel__search-btn {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--subtle-color);
+    display: grid;
+    place-items: center;
     flex: none;
+    transition:
+      background ease 0.1s,
+      color ease 0.1s;
+  }
+
+  .group-music-panel__search-btn svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .group-music-panel__search-btn--ready {
+    color: var(--brand-color);
+  }
+
+  .group-music-panel__search-btn--ready:hover {
+    background: color-mix(in srgb, var(--brand-color) 16%, transparent);
   }
 
   .group-music-panel__input {

@@ -651,6 +651,7 @@ export const en: Messages = {
     listeners: "{count} listening",
     playingInCall: "Playing in call:",
     searchPlaceholder: "Search a song or paste a YouTube link...",
+    searchSubmit: "Search",
     clearSearch: "Clear search",
     play: "Play",
     pause: "Pause",
