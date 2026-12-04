@@ -15,6 +15,8 @@ type YouTubeInfo = {
   playerState?: number;
   currentTime?: number;
   errorCode?: number;
+  muted?: boolean;
+  volume?: number;
   videoData?: { video_id?: string };
 };
 
@@ -24,10 +26,15 @@ type YouTubeMessage = {
 };
 
 const youtubeOrigin = "https://www.youtube-nocookie.com";
+const allowedMessageOrigins = new Set([youtubeOrigin, "https://www.youtube.com"]);
 const videoIdPattern = /^[\w-]{11}$/;
 const driftToleranceSeconds = 0.3;
 const seekCooldownMs = 1800;
+const volumeSyncCooldownMs = 600;
 const handshakeIntervalMs = 250;
+const handshakeFallbackMs = 1500;
+const playWatchdogIntervalMs = 1200;
+const maxPlayWatchdogAttempts = 8;
 const unplayableErrors = new Set([2, 5, 100, 101, 150, 153]);
 
 export class MusicPlayer {
@@ -47,8 +54,12 @@ export class MusicPlayer {
   #readyReportedItem = "";
   #errorReportedItem = "";
   #lastSeekAt = 0;
+  #lastVolumeFixAt = 0;
   #handshakeTimer: number | undefined;
+  #handshakeFallbackTimer: number | undefined;
   #startTimer: number | undefined;
+  #playWatchdog: number | undefined;
+  #playWatchdogAttempts = 0;
   #listener = (event: MessageEvent) => this.#onMessage(event);
 
   sync(target: PlaybackTarget | null) {
@@ -59,7 +70,7 @@ export class MusicPlayer {
     }
 
     if (!this.#frame) {
-      this.#mount(target.videoId);
+      this.#mount(target);
       return;
     }
 
@@ -82,8 +93,11 @@ export class MusicPlayer {
 
   destroy() {
     window.clearInterval(this.#handshakeTimer);
+    window.clearTimeout(this.#handshakeFallbackTimer);
     window.clearTimeout(this.#startTimer);
+    this.#stopPlaybackWatchdog();
     this.#handshakeTimer = undefined;
+    this.#handshakeFallbackTimer = undefined;
     this.#startTimer = undefined;
     window.removeEventListener("message", this.#listener);
     if (this.#frame) {
@@ -98,38 +112,69 @@ export class MusicPlayer {
     this.#readyReportedItem = "";
     this.#errorReportedItem = "";
     this.#lastSeekAt = 0;
+    this.#lastVolumeFixAt = 0;
     this.#setAdblock(false);
   }
 
-  #mount(videoId: string) {
+  #mount(target: PlaybackTarget) {
     this.#setAdblock(true);
-    this.#loadedVideoId = videoId;
-    this.#loadedItemId = this.#target?.itemId ?? "";
+    this.#loadedVideoId = target.videoId;
+    this.#loadedItemId = target.itemId;
     this.#ready = false;
     this.#playerState = -1;
     this.#playerId++;
 
+    const serverNow = Date.now() + target.clockOffsetMs;
+    const immediatePlay = target.phase === MusicPhase.PLAYING && target.startedAtMs - serverNow <= 30;
+    const startSeconds = immediatePlay ? Math.floor(this.#expectedSeconds(target, serverNow)) : 0;
+
+    const params = new URLSearchParams({
+      enablejsapi: "1",
+      autoplay: immediatePlay ? "1" : "0",
+      controls: "0",
+      disablekb: "1",
+      fs: "0",
+      iv_load_policy: "3",
+      modestbranding: "1",
+      playsinline: "1",
+      rel: "0",
+      origin: window.location.origin,
+      widgetid: String(this.#playerId),
+    });
+    if (startSeconds > 0) {
+      params.set("start", String(startSeconds));
+    }
+
     const frame = document.createElement("iframe");
-    const origin = encodeURIComponent(window.location.origin);
-    frame.src = `${youtubeOrigin}/embed/${videoId}?enablejsapi=1&autoplay=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&origin=${origin}`;
-    frame.allow = "autoplay; encrypted-media";
+    frame.src = `${youtubeOrigin}/embed/${target.videoId}?${params.toString()}`;
+    frame.allow = "autoplay; encrypted-media; picture-in-picture";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
     frame.style.position = "fixed";
-    frame.style.left = "-9999px";
-    frame.style.top = "-9999px";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
     frame.style.width = "200px";
     frame.style.height = "200px";
-    frame.style.opacity = "0";
+    frame.style.opacity = "0.001";
     frame.style.pointerEvents = "none";
+    frame.style.zIndex = "-1";
     frame.style.border = "0";
 
     window.addEventListener("message", this.#listener);
-    frame.onload = () => this.#startHandshake();
+    frame.onload = () => {
+      window.clearTimeout(this.#handshakeFallbackTimer);
+      this.#handshakeFallbackTimer = undefined;
+      this.#startHandshake();
+    };
     document.body.appendChild(frame);
     this.#frame = frame;
-    this.#startHandshake();
+    this.#handshakeFallbackTimer = window.setTimeout(() => {
+      this.#handshakeFallbackTimer = undefined;
+      if (!this.#ready && this.#frame === frame) {
+        this.#startHandshake();
+      }
+    }, handshakeFallbackMs);
   }
 
   #startHandshake() {
@@ -140,7 +185,10 @@ export class MusicPlayer {
         this.#handshakeTimer = undefined;
         return;
       }
-      this.#frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: this.#playerId }), youtubeOrigin);
+      this.#frame.contentWindow.postMessage(
+        JSON.stringify({ event: "listening", id: this.#playerId, channel: "widget" }),
+        youtubeOrigin,
+      );
     };
     ping();
     this.#handshakeTimer = window.setInterval(ping, handshakeIntervalMs);
@@ -151,7 +199,7 @@ export class MusicPlayer {
       return;
     }
     this.#frame.contentWindow.postMessage(
-      JSON.stringify({ event: "command", func, args, id: this.#playerId }),
+      JSON.stringify({ event: "command", func, args, id: this.#playerId, channel: "widget" }),
       youtubeOrigin,
     );
   }
@@ -174,6 +222,7 @@ export class MusicPlayer {
     this.#startTimer = undefined;
 
     if (target.phase === MusicPhase.BUFFERING) {
+      this.#stopPlaybackWatchdog();
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
@@ -193,6 +242,7 @@ export class MusicPlayer {
     }
 
     if (target.phase === MusicPhase.PAUSED) {
+      this.#stopPlaybackWatchdog();
       const pauseSeconds = target.pausedAtMs / 1000;
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
@@ -212,6 +262,7 @@ export class MusicPlayer {
       const serverNow = Date.now() + target.clockOffsetMs;
       const delayMs = target.startedAtMs - serverNow;
       if (delayMs > 30) {
+        this.#stopPlaybackWatchdog();
         if (this.#loadedVideoId !== target.videoId) {
           this.#loadedVideoId = target.videoId;
           this.#loadedItemId = target.itemId;
@@ -219,13 +270,17 @@ export class MusicPlayer {
           this.#command("cueVideoById", [{ videoId: target.videoId, startSeconds: 0 }]);
         } else {
           this.#loadedItemId = target.itemId;
-          this.#command("seekTo", [0, true]);
-          this.#command("pauseVideo");
+          if (this.#playerState === 1 || this.#playerState === 2) {
+            this.#command("seekTo", [0, true]);
+            this.#command("pauseVideo");
+          }
         }
         this.#startTimer = window.setTimeout(() => {
+          this.#startTimer = undefined;
           if (this.#target?.itemId === target.itemId && this.#target.phase === MusicPhase.PLAYING) {
             this.#applyVolume();
             this.#command("playVideo");
+            this.#ensurePlaybackWatchdog();
           }
         }, delayMs);
         return;
@@ -239,19 +294,68 @@ export class MusicPlayer {
         this.#playerState = -1;
         this.#command("loadVideoById", [{ videoId: target.videoId, startSeconds: expectedSeconds }]);
         this.#lastSeekAt = Date.now();
+        this.#ensurePlaybackWatchdog();
         return;
       }
       this.#loadedItemId = target.itemId;
       if (this.#playerState !== 1 && this.#playerState !== 3) {
-        this.#command("seekTo", [expectedSeconds, true]);
+        if (expectedSeconds > driftToleranceSeconds || this.#playerState === 2) {
+          this.#command("seekTo", [expectedSeconds, true]);
+        }
         this.#command("playVideo");
         this.#lastSeekAt = Date.now();
+        this.#ensurePlaybackWatchdog();
       }
     }
   }
 
+  #ensurePlaybackWatchdog() {
+    if (this.#playWatchdog !== undefined) {
+      return;
+    }
+    this.#playWatchdogAttempts = 0;
+    this.#playWatchdog = window.setInterval(() => {
+      const target = this.#target;
+      if (!target || target.phase !== MusicPhase.PLAYING || !this.#ready) {
+        this.#stopPlaybackWatchdog();
+        return;
+      }
+      if (this.#playerState === 1 || this.#playWatchdogAttempts >= maxPlayWatchdogAttempts) {
+        this.#stopPlaybackWatchdog();
+        return;
+      }
+      if (this.#playerState === 3) {
+        return;
+      }
+      const serverNow = Date.now() + target.clockOffsetMs;
+      if (serverNow < target.startedAtMs) {
+        return;
+      }
+      this.#playWatchdogAttempts++;
+      const expectedSeconds = this.#expectedSeconds(target, serverNow);
+      this.#applyVolume();
+      if (this.#loadedVideoId !== target.videoId) {
+        this.#loadedVideoId = target.videoId;
+        this.#loadedItemId = target.itemId;
+        this.#command("loadVideoById", [{ videoId: target.videoId, startSeconds: expectedSeconds }]);
+      } else {
+        if (expectedSeconds > driftToleranceSeconds) {
+          this.#command("seekTo", [expectedSeconds, true]);
+        }
+        this.#command("playVideo");
+      }
+      this.#lastSeekAt = Date.now();
+    }, playWatchdogIntervalMs);
+  }
+
+  #stopPlaybackWatchdog() {
+    window.clearInterval(this.#playWatchdog);
+    this.#playWatchdog = undefined;
+    this.#playWatchdogAttempts = 0;
+  }
+
   #onMessage(event: MessageEvent) {
-    if (event.origin !== youtubeOrigin || event.source !== this.#frame?.contentWindow) {
+    if (!allowedMessageOrigins.has(event.origin) || event.source !== this.#frame?.contentWindow) {
       return;
     }
 
@@ -295,7 +399,9 @@ export class MusicPlayer {
   #markInitialized() {
     this.#ready = true;
     window.clearInterval(this.#handshakeTimer);
+    window.clearTimeout(this.#handshakeFallbackTimer);
     this.#handshakeTimer = undefined;
+    this.#handshakeFallbackTimer = undefined;
     this.#command("addEventListener", ["onStateChange"]);
     this.#command("addEventListener", ["onError"]);
     this.#applyVolume();
@@ -319,6 +425,14 @@ export class MusicPlayer {
     if (typeof info.playerState === "number") {
       this.#handleState(info.playerState);
     }
+    const effectiveVolume = this.#deafened ? 0 : this.#volume;
+    const wrongMute = typeof info.muted === "boolean" && info.muted !== effectiveVolume <= 0;
+    const wrongVolume =
+      typeof info.volume === "number" && effectiveVolume > 0 && Math.abs(info.volume - effectiveVolume) > 2;
+    if ((wrongMute || wrongVolume) && Date.now() - this.#lastVolumeFixAt >= volumeSyncCooldownMs) {
+      this.#lastVolumeFixAt = Date.now();
+      this.#applyVolume();
+    }
     if (typeof info.currentTime === "number") {
       this.#checkDrift(info.currentTime);
     }
@@ -331,8 +445,20 @@ export class MusicPlayer {
     if (!target) {
       return;
     }
-    if (state === 1 && prevState !== 1 && target.phase === MusicPhase.PLAYING) {
-      this.#lastSeekAt = 0;
+    if (state === 1) {
+      this.#stopPlaybackWatchdog();
+      if (prevState !== 1) {
+        this.#applyVolume();
+        if (target.phase === MusicPhase.PLAYING) {
+          this.#lastSeekAt = 0;
+        }
+      }
+    }
+    if (target.phase === MusicPhase.PLAYING && (state === 5 || state === 2)) {
+      const serverNow = Date.now() + target.clockOffsetMs;
+      if (serverNow >= target.startedAtMs) {
+        this.#ensurePlaybackWatchdog();
+      }
     }
     if (target.phase === MusicPhase.BUFFERING && this.#loadedVideoId === target.videoId) {
       if (state === 5 || state === 2 || state === 1 || state === -1) {
