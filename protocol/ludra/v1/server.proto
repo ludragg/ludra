@@ -53,6 +53,9 @@ message ServerFrame {
     ConnectionsVisibilityChanged connections_visibility_changed = 44;
     ActivityChanged activity_changed = 45;
     ActivityVisibilityChanged activity_visibility_changed = 46;
+    MusicResults music_results = 47;
+    MusicState music_state = 48;
+    MusicThumbData music_thumb_data = 49;
   }
 }
 
@@ -185,7 +188,9 @@ message CallEnded {
   CallEndReason reason = 2;
 }
 
-message Ack {}
+message Ack {
+  int64 server_time_ms = 1;
+}
 
 message ProfileData {
   Profile profile = 1;
@@ -290,4 +295,18 @@ message StreamPreview {
   string conversation_id = 1;
   string user_id = 2;
   string image = 3;
+}
+
+message MusicResults {
+  repeated MusicSearchResult results = 1;
+}
+
+message MusicState {
+  MusicRoomState state = 1;
+}
+
+message MusicThumbData {
+  string video_id = 1;
+  bytes data = 2;
+  string mime = 3;
 }

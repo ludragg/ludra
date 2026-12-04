@@ -13,6 +13,9 @@ import {
   type Friend,
   type GroupCall,
   type Message,
+  type MusicAction,
+  type MusicRoomState,
+  type MusicSearchResult,
   type Presence,
   type Profile,
   type ProfileImageKind,
@@ -88,6 +91,7 @@ export class Client {
   onVisibilityChanged: (visibility: Visibility) => void = () => {};
   onActivityVisibilityChanged: (visibility: Visibility) => void = () => {};
   onStreamPreview: (conversationId: string, userId: string, image: string) => void = () => {};
+  onMusicState: (state: MusicRoomState) => void = () => {};
   onClose: () => void = () => {};
 
   #socket: WebSocket;
@@ -503,6 +507,65 @@ export class Client {
     await this.#request({ case: "leaveGroupCall", value: { callId } }, "ack");
   }
 
+  async searchMusic(query: string): Promise<MusicSearchResult[]> {
+    const { results } = await this.#request({ case: "musicSearch", value: { query } }, "musicResults");
+    return results;
+  }
+
+  musicThumb(videoId: string) {
+    return this.#request({ case: "musicThumb", value: { videoId } }, "musicThumbData");
+  }
+
+  async addMusic(conversationId: string, videoId: string): Promise<MusicRoomState> {
+    const { state } = await this.#request({ case: "musicAdd", value: { conversationId, videoId } }, "musicState");
+    return state!;
+  }
+
+  async removeMusic(conversationId: string, itemId: string): Promise<MusicRoomState> {
+    const { state } = await this.#request({ case: "musicRemove", value: { conversationId, itemId } }, "musicState");
+    return state!;
+  }
+
+  async controlMusic(conversationId: string, action: MusicAction, itemId = ""): Promise<MusicRoomState> {
+    const { state } = await this.#request(
+      { case: "musicControl", value: { conversationId, action, itemId } },
+      "musicState",
+    );
+    return state!;
+  }
+
+  async setMusicListening(conversationId: string, listening: boolean): Promise<MusicRoomState> {
+    const { state } = await this.#request({ case: "musicListen", value: { conversationId, listening } }, "musicState");
+    return state!;
+  }
+
+  async readyMusic(conversationId: string, itemId: string): Promise<MusicRoomState | null> {
+    const reply = await this.#send({ case: "musicReady", value: { conversationId, itemId } });
+    if (reply.case === "musicState") {
+      return reply.value.state ?? null;
+    }
+    if (reply.case === "ack") {
+      return null;
+    }
+    throw new Error(t("common.unexpectedReply"));
+  }
+
+  async measureClockOffset(): Promise<{ rtt: number; offsetMs: number } | null> {
+    const t0 = Date.now();
+    try {
+      const reply = await this.#request({ case: "ping", value: { clientTimeMs: BigInt(t0) } }, "ack");
+      const t1 = Date.now();
+      if (reply.serverTimeMs <= 0n) {
+        return null;
+      }
+      const rtt = Math.max(0, t1 - t0);
+      const offsetMs = Number(reply.serverTimeMs) - (t0 + t1) / 2;
+      return { rtt, offsetMs };
+    } catch {
+      return null;
+    }
+  }
+
   close() {
     this.onClose = () => {};
     this.#socket.close();
@@ -682,6 +745,11 @@ export class Client {
         break;
       case "streamPreview":
         this.onStreamPreview(payload.value.conversationId, payload.value.userId, payload.value.image);
+        break;
+      case "musicState":
+        if (payload.value.state) {
+          this.onMusicState(payload.value.state);
+        }
         break;
     }
   }

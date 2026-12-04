@@ -161,7 +161,8 @@ func (f *Fetcher) get(ctx context.Context, address string, limit int64, accept s
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		return nil, nil, errors.New("unexpected status")
+		snippet, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+		return nil, nil, &StatusError{Code: res.StatusCode, Body: snippet}
 	}
 	kind, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if !strings.HasPrefix(kind, accept) && !(accept == "text/html" && kind == "application/xhtml+xml") {
@@ -178,6 +179,15 @@ func (f *Fetcher) get(ctx context.Context, address string, limit int64, accept s
 		body = body[:limit]
 	}
 	return body, res.Request.URL, nil
+}
+
+type StatusError struct {
+	Code int
+	Body []byte
+}
+
+func (e *StatusError) Error() string {
+	return "unexpected status"
 }
 
 func (f *Fetcher) Download(ctx context.Context, address string, limit int64, accept string) ([]byte, error) {

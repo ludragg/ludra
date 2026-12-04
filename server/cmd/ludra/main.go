@@ -20,6 +20,7 @@ import (
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/mail"
+	"ludra/internal/music"
 	"ludra/internal/realtime"
 	"ludra/internal/unfurl"
 	"ludra/internal/updates"
@@ -64,7 +65,7 @@ func run() error {
 	fetcher := unfurl.New()
 	links := github.NewService(database.New(pool), github.NewClient(cfg.GitHubID, cfg.GitHubRepo))
 	gateway := realtime.NewGateway(
-		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), links,
+		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), music.New(cfg.YouTubeKey, fetcher), links,
 		cfg.Origins, cfg.Proxies,
 	)
 	go links.Run(ctx)

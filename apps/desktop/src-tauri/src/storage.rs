@@ -13,6 +13,8 @@ const DATA_FOLDER: &str = "data";
 const PASTED_FOLDER: &str = "pasted";
 const MOVE_ATTEMPTS: u32 = 50;
 const MOVE_RETRY: Duration = Duration::from_millis(100);
+#[cfg(windows)]
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 static DIRECTORY: OnceLock<PathBuf> = OnceLock::new();
 
@@ -42,10 +44,13 @@ pub fn directory() -> Option<&'static Path> {
 pub fn webview<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
-    match directory() {
+    let builder = match directory() {
         Some(directory) => builder.data_directory(directory.to_path_buf()),
         None => builder,
-    }
+    };
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(BROWSER_ARGS);
+    builder
 }
 
 fn adopt(previous: PathBuf, current: PathBuf) -> PathBuf {
