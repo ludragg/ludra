@@ -142,49 +142,11 @@
     </button>
   </header>
 
-  <div class="group-music-panel__top">
-    <form class="group-music-panel__search" onsubmit={submitSearch}>
-      <svg
-        class="group-music-panel__search-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.3-4.3" />
-      </svg>
-      <input
-        class="group-music-panel__input"
-        type="search"
-        value={input}
-        placeholder={t("music.searchPlaceholder")}
-        aria-label={t("music.searchPlaceholder")}
-        oninput={(event) => scheduleSearch(event.currentTarget.value)}
-      />
-      {#if input}
-        <button type="button" class="group-music-panel__clear" aria-label={t("music.clearSearch")} onclick={clearInput}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
-      {/if}
-    </form>
-
-    {#if banner}
-      <div class="group-music-panel__banner" role="status">
+  <div class="group-music-panel__scroll">
+    <div class="group-music-panel__top">
+      <form class="group-music-panel__search" onsubmit={submitSearch}>
         <svg
-          class="group-music-panel__banner-icon"
+          class="group-music-panel__search-icon"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -193,16 +155,23 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-          <path d="M12 9v4M12 17h.01" />
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
         </svg>
-        <span class="group-music-panel__banner-text">{banner}</span>
-        {#if music.notice && !music.actionError}
+        <input
+          class="group-music-panel__input"
+          type="search"
+          value={input}
+          placeholder={t("music.searchPlaceholder")}
+          aria-label={t("music.searchPlaceholder")}
+          oninput={(event) => scheduleSearch(event.currentTarget.value)}
+        />
+        {#if input}
           <button
             type="button"
-            class="group-music-panel__banner-close"
-            aria-label={t("music.dismissNotice")}
-            onclick={() => music.dismissNotice()}
+            class="group-music-panel__clear"
+            aria-label={t("music.clearSearch")}
+            onclick={clearInput}
           >
             <svg
               viewBox="0 0 24 24"
@@ -216,54 +185,267 @@
             </svg>
           </button>
         {/if}
-      </div>
-    {/if}
-  </div>
+      </form>
 
-  {#if searchingView}
-    <div class="group-music-panel__body">
-      {#if music.searching}
-        <div class="group-music-panel__list" aria-busy="true">
-          {#each skeletons as item (item)}
-            <div class="group-music-panel__skeleton-row">
-              <span class="group-music-panel__skeleton group-music-panel__skeleton--thumb"></span>
-              <div class="group-music-panel__skeleton-lines">
-                <span class="group-music-panel__skeleton group-music-panel__skeleton--title"></span>
-                <span class="group-music-panel__skeleton group-music-panel__skeleton--sub"></span>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {:else if music.searchError}
-        <div class="group-music-panel__error">
-          <p class="group-music-panel__error-title">{music.searchError}</p>
-          <p class="group-music-panel__error-hint">{t("music.searchHint")}</p>
-          <button type="button" class="group-music-panel__retry" onclick={() => music.search(input)}>
-            {t("music.retry")}
-          </button>
-        </div>
-      {:else if music.results.length === 0 && music.searched}
-        <div class="group-music-panel__empty">
-          <p class="group-music-panel__empty-desc">{t("music.noResults")}</p>
-        </div>
-      {:else if music.results.length > 0}
-        <div class="group-music-panel__section-label">
-          <span>{t("music.results")}</span>
-          {#if current}
-            <button type="button" class="group-music-panel__back" onclick={clearInput}>
-              {t("music.backToQueue")}
+      {#if banner}
+        <div class="group-music-panel__banner" role="status">
+          <svg
+            class="group-music-panel__banner-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <path d="M12 9v4M12 17h.01" />
+          </svg>
+          <span class="group-music-panel__banner-text">{banner}</span>
+          {#if music.notice && !music.actionError}
+            <button
+              type="button"
+              class="group-music-panel__banner-close"
+              aria-label={t("music.dismissNotice")}
+              onclick={() => music.dismissNotice()}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           {/if}
         </div>
-        <div class="group-music-panel__list">
-          {#each music.results as item (item.videoId)}
-            {@const thumb = music.thumbs[item.videoId] ?? ""}
-            {@const isPlaying = current?.videoId === item.videoId}
-            {#if item.unplayable || isPlaying}
-              <div class="group-music-panel__row" class:group-music-panel__row--disabled={item.unplayable}>
-                <span class="group-music-panel__thumb">
-                  {#if thumb}
-                    <img src={thumb} alt="" class="group-music-panel__thumb-img" />
+      {/if}
+    </div>
+
+    {#if searchingView}
+      <div class="group-music-panel__body">
+        {#if music.searching}
+          <div class="group-music-panel__list" aria-busy="true">
+            {#each skeletons as item (item)}
+              <div class="group-music-panel__skeleton-row">
+                <span class="group-music-panel__skeleton group-music-panel__skeleton--thumb"></span>
+                <div class="group-music-panel__skeleton-lines">
+                  <span class="group-music-panel__skeleton group-music-panel__skeleton--title"></span>
+                  <span class="group-music-panel__skeleton group-music-panel__skeleton--sub"></span>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {:else if music.searchError}
+          <div class="group-music-panel__error">
+            <p class="group-music-panel__error-title">{music.searchError}</p>
+            <p class="group-music-panel__error-hint">{t("music.searchHint")}</p>
+            <button type="button" class="group-music-panel__retry" onclick={() => music.search(input)}>
+              {t("music.retry")}
+            </button>
+          </div>
+        {:else if music.results.length === 0 && music.searched}
+          <div class="group-music-panel__empty">
+            <p class="group-music-panel__empty-desc">{t("music.noResults")}</p>
+          </div>
+        {:else if music.results.length > 0}
+          <div class="group-music-panel__section-label">
+            <span>{t("music.results")}</span>
+            {#if current}
+              <button type="button" class="group-music-panel__back" onclick={clearInput}>
+                {t("music.backToQueue")}
+              </button>
+            {/if}
+          </div>
+          <div class="group-music-panel__list">
+            {#each music.results as item (item.videoId)}
+              {@const thumb = music.thumbs[item.videoId] ?? ""}
+              {@const isPlaying = current?.videoId === item.videoId}
+              {#if item.unplayable || isPlaying}
+                <div class="group-music-panel__row" class:group-music-panel__row--disabled={item.unplayable}>
+                  <span class="group-music-panel__thumb">
+                    {#if thumb}
+                      <img src={thumb} alt="" class="group-music-panel__thumb-img" />
+                    {:else}
+                      <span class="group-music-panel__thumb-icon">
+                        <CallIcon name="music" />
+                      </span>
+                    {/if}
+                  </span>
+                  <div class="group-music-panel__meta">
+                    <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
+                    <span class="group-music-panel__track-sub">{item.author}</span>
+                  </div>
+                  {#if item.unplayable}
+                    <span class="group-music-panel__pill group-music-panel__pill--blocked">
+                      {t("music.unplayable")}
+                    </span>
+                  {:else}
+                    <span class="group-music-panel__pill group-music-panel__pill--playing">
+                      {t("music.playingNow")}
+                    </span>
+                  {/if}
+                </div>
+              {:else}
+                <button
+                  type="button"
+                  class="group-music-panel__row group-music-panel__row--action"
+                  disabled={music.addingId === item.videoId}
+                  onclick={() => void addTrack(item.videoId)}
+                >
+                  <span class="group-music-panel__thumb">
+                    {#if thumb}
+                      <img src={thumb} alt="" class="group-music-panel__thumb-img" />
+                    {:else}
+                      <span class="group-music-panel__thumb-icon">
+                        <CallIcon name="music" />
+                      </span>
+                    {/if}
+                  </span>
+                  <span class="group-music-panel__meta">
+                    <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
+                    <span class="group-music-panel__track-sub">{item.author}</span>
+                  </span>
+                  <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
+                  <span class="group-music-panel__add" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                    >
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </span>
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {:else if current}
+      {@const nowThumb = music.thumbs[current.videoId] ?? ""}
+      <section class="group-music-panel__now" aria-label={t("music.nowPlaying")}>
+        <div class="group-music-panel__now-head">
+          <span class="group-music-panel__now-label">{t("music.nowPlaying")}</span>
+          <span class="group-music-panel__sync-badge" class:group-music-panel__sync-badge--paused={music.paused}>
+            {statusBadge}
+          </span>
+        </div>
+
+        <div class="group-music-panel__now-top">
+          <span class="group-music-panel__cover">
+            {#if nowThumb}
+              <img src={nowThumb} alt="" class="group-music-panel__thumb-img" />
+            {:else}
+              <span class="group-music-panel__cover-icon">
+                <CallIcon name="music" />
+              </span>
+            {/if}
+          </span>
+          <div class="group-music-panel__now-info">
+            <strong class="group-music-panel__now-title" data-tooltip={current.title}>{current.title}</strong>
+            <span class="group-music-panel__now-sub">
+              {current.addedByName
+                ? `${current.author} · ${t("music.addedBy", { name: current.addedByName })}`
+                : current.author}
+            </span>
+          </div>
+        </div>
+
+        <div class="group-music-panel__progress-row">
+          <span>{formatMusicTime(music.positionMs / 1000)}</span>
+          <div class="group-music-panel__progress-track">
+            <div class="group-music-panel__progress-fill" style:width="{music.progress}%"></div>
+          </div>
+          <span>{formatDuration(current.durationSeconds)}</span>
+        </div>
+
+        <div class="group-music-panel__controls">
+          <button
+            type="button"
+            class="group-music-panel__ctrl group-music-panel__ctrl--primary"
+            onclick={() => music.togglePlay()}
+          >
+            {#if music.playing}
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+              <span>{t("music.pause")}</span>
+            {:else}
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span>{t("music.play")}</span>
+            {/if}
+          </button>
+          <button type="button" class="group-music-panel__ctrl" onclick={() => music.skip()}>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z" />
+            </svg>
+            <span>{t("music.skip")}</span>
+          </button>
+        </div>
+
+        {#if !music.listening}
+          <button type="button" class="group-music-panel__listen-cta" onclick={() => music.setListening(true)}>
+            {t("music.listenPrompt")}
+          </button>
+        {/if}
+
+        <div class="group-music-panel__volume">
+          <svg
+            class="group-music-panel__volume-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 5 6 9H2v6h4l5 4V5z" />
+            {#if volume > 0}
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            {/if}
+            {#if volume > 50}
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            {/if}
+          </svg>
+          <input
+            class="group-music-panel__slider"
+            type="range"
+            min="0"
+            max="100"
+            value={volume}
+            aria-label={t("music.volume")}
+            style:--fill="{volume}%"
+            oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
+          />
+          <span class="group-music-panel__volume-value">{volume}%</span>
+        </div>
+      </section>
+
+      <section class="group-music-panel__body" aria-label={t("music.queue")}>
+        <div class="group-music-panel__section-label">
+          <span>{t("music.queue")}</span>
+          <span>{t("music.queueCount", { count: queue.length })}</span>
+        </div>
+        {#if queue.length > 0}
+          <div class="group-music-panel__list">
+            {#each queue as item, index (item.itemId)}
+              {@const itemThumb = music.thumbs[item.videoId] ?? ""}
+              <div class="group-music-panel__row group-music-panel__row--queued">
+                <span class="group-music-panel__index">{index + 1}</span>
+                <span class="group-music-panel__thumb group-music-panel__thumb--sm">
+                  {#if itemThumb}
+                    <img src={itemThumb} alt="" class="group-music-panel__thumb-img" />
                   {:else}
                     <span class="group-music-panel__thumb-icon">
                       <CallIcon name="music" />
@@ -272,272 +454,103 @@
                 </span>
                 <div class="group-music-panel__meta">
                   <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
-                  <span class="group-music-panel__track-sub">{item.author}</span>
+                  <span class="group-music-panel__track-sub">
+                    {item.addedByName
+                      ? `${item.author} · ${t("music.addedBy", { name: item.addedByName })}`
+                      : item.author}
+                  </span>
                 </div>
-                {#if item.unplayable}
-                  <span class="group-music-panel__pill group-music-panel__pill--blocked">
-                    {t("music.unplayable")}
-                  </span>
-                {:else}
-                  <span class="group-music-panel__pill group-music-panel__pill--playing">
-                    {t("music.playingNow")}
-                  </span>
-                {/if}
-              </div>
-            {:else}
-              <button
-                type="button"
-                class="group-music-panel__row group-music-panel__row--action"
-                disabled={music.addingId === item.videoId}
-                onclick={() => void addTrack(item.videoId)}
-              >
-                <span class="group-music-panel__thumb">
-                  {#if thumb}
-                    <img src={thumb} alt="" class="group-music-panel__thumb-img" />
-                  {:else}
-                    <span class="group-music-panel__thumb-icon">
-                      <CallIcon name="music" />
-                    </span>
-                  {/if}
-                </span>
-                <span class="group-music-panel__meta">
-                  <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
-                  <span class="group-music-panel__track-sub">{item.author}</span>
-                </span>
                 <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
-                <span class="group-music-panel__add" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                    <path d="M12 5v14M5 12h14" />
+                <button
+                  type="button"
+                  class="group-music-panel__remove"
+                  aria-label={t("music.remove")}
+                  data-tooltip={t("music.remove")}
+                  onclick={() => music.remove(item.itemId)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
                   </svg>
-                </span>
-              </button>
-            {/if}
-          {/each}
-        </div>
-      {/if}
-    </div>
-
-    {#if current}
-      {@const miniThumb = music.thumbs[current.videoId] ?? ""}
-      <div class="group-music-panel__dock">
-        <button type="button" class="group-music-panel__dock-main" onclick={clearInput}>
-          <span class="group-music-panel__dock-cover">
-            {#if miniThumb}
-              <img src={miniThumb} alt="" class="group-music-panel__thumb-img" />
-            {:else}
-              <span class="group-music-panel__thumb-icon">
-                <CallIcon name="music" />
-              </span>
-            {/if}
-          </span>
-          <span class="group-music-panel__dock-info">
-            <span class="group-music-panel__dock-title">{current.title}</span>
-            <span class="group-music-panel__dock-time">
-              {music.buffering
-                ? t("music.syncing")
-                : `${formatMusicTime(music.positionMs / 1000)}${current.durationSeconds > 0 ? ` / ${formatMusicTime(current.durationSeconds)}` : ""}`}
-            </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          class="group-music-panel__icon-btn"
-          aria-label={music.playing ? t("music.pause") : t("music.play")}
-          data-tooltip={music.playing ? t("music.pause") : t("music.play")}
-          onclick={() => music.togglePlay()}
-        >
-          {#if music.playing}
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="4" width="4" height="16" rx="1" />
-              <rect x="14" y="4" width="4" height="16" rx="1" />
-            </svg>
-          {:else}
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          {/if}
-        </button>
-        <button
-          type="button"
-          class="group-music-panel__icon-btn"
-          aria-label={t("music.skip")}
-          data-tooltip={t("music.skip")}
-          onclick={() => music.skip()}
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z" />
-          </svg>
-        </button>
+                </button>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <div class="group-music-panel__queue-empty">
+            <span>{t("music.queueEmpty")}</span>
+          </div>
+        {/if}
+      </section>
+    {:else}
+      <div class="group-music-panel__empty">
+        <span class="group-music-panel__empty-icon">
+          <CallIcon name="music" />
+        </span>
+        <p class="group-music-panel__empty-title">{t("music.emptyTitle")}</p>
+        <p class="group-music-panel__empty-desc">{t("music.emptyBody")}</p>
+        <p class="group-music-panel__privacy">{t("music.privacyHint")}</p>
       </div>
     {/if}
-  {:else if current}
-    {@const nowThumb = music.thumbs[current.videoId] ?? ""}
-    <section class="group-music-panel__now" aria-label={t("music.nowPlaying")}>
-      <div class="group-music-panel__now-head">
-        <span class="group-music-panel__now-label">{t("music.nowPlaying")}</span>
-        <span class="group-music-panel__sync-badge" class:group-music-panel__sync-badge--paused={music.paused}>
-          {statusBadge}
-        </span>
-      </div>
+  </div>
 
-      <div class="group-music-panel__now-top">
-        <span class="group-music-panel__cover">
-          {#if nowThumb}
-            <img src={nowThumb} alt="" class="group-music-panel__thumb-img" />
+  {#if searchingView && current}
+    {@const miniThumb = music.thumbs[current.videoId] ?? ""}
+    <div class="group-music-panel__dock">
+      <button type="button" class="group-music-panel__dock-main" onclick={clearInput}>
+        <span class="group-music-panel__dock-cover">
+          {#if miniThumb}
+            <img src={miniThumb} alt="" class="group-music-panel__thumb-img" />
           {:else}
-            <span class="group-music-panel__cover-icon">
+            <span class="group-music-panel__thumb-icon">
               <CallIcon name="music" />
             </span>
           {/if}
         </span>
-        <div class="group-music-panel__now-info">
-          <strong class="group-music-panel__now-title" data-tooltip={current.title}>{current.title}</strong>
-          <span class="group-music-panel__now-sub">
-            {current.addedByName
-              ? `${current.author} · ${t("music.addedBy", { name: current.addedByName })}`
-              : current.author}
+        <span class="group-music-panel__dock-info">
+          <span class="group-music-panel__dock-title">{current.title}</span>
+          <span class="group-music-panel__dock-time">
+            {music.buffering
+              ? t("music.syncing")
+              : `${formatMusicTime(music.positionMs / 1000)}${current.durationSeconds > 0 ? ` / ${formatMusicTime(current.durationSeconds)}` : ""}`}
           </span>
-        </div>
-      </div>
-
-      <div class="group-music-panel__progress-row">
-        <span>{formatMusicTime(music.positionMs / 1000)}</span>
-        <div class="group-music-panel__progress-track">
-          <div class="group-music-panel__progress-fill" style:width="{music.progress}%"></div>
-        </div>
-        <span>{formatDuration(current.durationSeconds)}</span>
-      </div>
-
-      <div class="group-music-panel__controls">
-        <button
-          type="button"
-          class="group-music-panel__ctrl group-music-panel__ctrl--primary"
-          onclick={() => music.togglePlay()}
-        >
-          {#if music.playing}
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="4" width="4" height="16" rx="1" />
-              <rect x="14" y="4" width="4" height="16" rx="1" />
-            </svg>
-            <span>{t("music.pause")}</span>
-          {:else}
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-            <span>{t("music.play")}</span>
-          {/if}
-        </button>
-        <button type="button" class="group-music-panel__ctrl" onclick={() => music.skip()}>
+        </span>
+      </button>
+      <button
+        type="button"
+        class="group-music-panel__icon-btn"
+        aria-label={music.playing ? t("music.pause") : t("music.play")}
+        data-tooltip={music.playing ? t("music.pause") : t("music.play")}
+        onclick={() => music.togglePlay()}
+      >
+        {#if music.playing}
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z" />
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
           </svg>
-          <span>{t("music.skip")}</span>
-        </button>
-      </div>
-
-      {#if !music.listening}
-        <button type="button" class="group-music-panel__listen-cta" onclick={() => music.setListening(true)}>
-          {t("music.listenPrompt")}
-        </button>
-      {/if}
-
-      <div class="group-music-panel__volume">
-        <svg
-          class="group-music-panel__volume-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M11 5 6 9H2v6h4l5 4V5z" />
-          {#if volume > 0}
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-          {/if}
-          {#if volume > 50}
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-          {/if}
+        {:else}
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="group-music-panel__icon-btn"
+        aria-label={t("music.skip")}
+        data-tooltip={t("music.skip")}
+        onclick={() => music.skip()}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z" />
         </svg>
-        <input
-          class="group-music-panel__slider"
-          type="range"
-          min="0"
-          max="100"
-          value={volume}
-          aria-label={t("music.volume")}
-          style:--fill="{volume}%"
-          oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
-        />
-        <span class="group-music-panel__volume-value">{volume}%</span>
-      </div>
-    </section>
-
-    <section class="group-music-panel__body" aria-label={t("music.queue")}>
-      <div class="group-music-panel__section-label">
-        <span>{t("music.queue")}</span>
-        <span>{t("music.queueCount", { count: queue.length })}</span>
-      </div>
-      {#if queue.length > 0}
-        <div class="group-music-panel__list">
-          {#each queue as item, index (item.itemId)}
-            {@const itemThumb = music.thumbs[item.videoId] ?? ""}
-            <div class="group-music-panel__row group-music-panel__row--queued">
-              <span class="group-music-panel__index">{index + 1}</span>
-              <span class="group-music-panel__thumb group-music-panel__thumb--sm">
-                {#if itemThumb}
-                  <img src={itemThumb} alt="" class="group-music-panel__thumb-img" />
-                {:else}
-                  <span class="group-music-panel__thumb-icon">
-                    <CallIcon name="music" />
-                  </span>
-                {/if}
-              </span>
-              <div class="group-music-panel__meta">
-                <span class="group-music-panel__track-title" data-tooltip={item.title}>{item.title}</span>
-                <span class="group-music-panel__track-sub">
-                  {item.addedByName
-                    ? `${item.author} · ${t("music.addedBy", { name: item.addedByName })}`
-                    : item.author}
-                </span>
-              </div>
-              <span class="group-music-panel__dur">{formatDuration(item.durationSeconds)}</span>
-              <button
-                type="button"
-                class="group-music-panel__remove"
-                aria-label={t("music.remove")}
-                data-tooltip={t("music.remove")}
-                onclick={() => music.remove(item.itemId)}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-          {/each}
-        </div>
-      {:else}
-        <div class="group-music-panel__queue-empty">
-          <span>{t("music.queueEmpty")}</span>
-        </div>
-      {/if}
-    </section>
-  {:else}
-    <div class="group-music-panel__empty">
-      <span class="group-music-panel__empty-icon">
-        <CallIcon name="music" />
-      </span>
-      <p class="group-music-panel__empty-title">{t("music.emptyTitle")}</p>
-      <p class="group-music-panel__empty-desc">{t("music.emptyBody")}</p>
-      <p class="group-music-panel__privacy">{t("music.privacyHint")}</p>
+      </button>
     </div>
   {/if}
 </aside>
@@ -664,8 +677,17 @@
     display: block;
   }
 
+  .group-music-panel__scroll {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
   .group-music-panel__top {
-    padding: 10px 12px 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -761,7 +783,6 @@
   }
 
   .group-music-panel__now {
-    margin: 10px 12px 0;
     padding: 12px;
     border-radius: 8px;
     background: var(--dark-background-color);
@@ -979,13 +1000,10 @@
   }
 
   .group-music-panel__body {
-    min-height: 0;
-    flex: 1;
-    padding: 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    overflow: hidden;
+    flex: none;
   }
 
   .group-music-panel__section-label {
@@ -1016,13 +1034,9 @@
   }
 
   .group-music-panel__list {
-    min-height: 0;
-    flex: 1;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding-right: 2px;
   }
 
   .group-music-panel__row {
@@ -1187,7 +1201,7 @@
   }
 
   .group-music-panel__dock {
-    margin: 0 12px 12px;
+    margin: 8px 12px 12px;
     padding: 7px 8px;
     border-radius: 8px;
     background: var(--dark-background-color);
