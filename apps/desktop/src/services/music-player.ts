@@ -41,7 +41,7 @@ const handshakeIntervalMs = 250;
 const handshakeFallbackMs = 1500;
 const playWatchdogIntervalMs = 1200;
 const maxPlayWatchdogAttempts = 8;
-const unplayableErrors = new Set([2, 5, 100, 101, 150, 153]);
+const unplayableErrors = new Set([100, 101, 150, 153]);
 
 export class MusicPlayer {
   onReady: (itemId: string) => void = () => {};

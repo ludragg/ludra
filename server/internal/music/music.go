@@ -22,6 +22,7 @@ const (
 	searchCacheTTL = 72 * time.Hour
 	searchCacheMax = 1000
 	knownTTL       = 24 * time.Hour
+	missingTTL     = time.Hour
 	knownMax       = 2000
 	thumbBudget    = 16 << 20
 	thumbLimit     = 512 << 10
@@ -53,6 +54,7 @@ type cachedSearch struct {
 
 type cachedTrack struct {
 	info    TrackInfo
+	missing bool
 	expires time.Time
 }
 
@@ -117,6 +119,14 @@ func (c *Client) IsCachedSearch(raw string) bool {
 	return ok
 }
 
+func (c *Client) IsCachedTrack(videoID string) bool {
+	if !ValidVideoID(videoID) {
+		return false
+	}
+	_, ok := c.lookupKnown(videoID)
+	return ok
+}
+
 func (c *Client) Search(ctx context.Context, raw string) ([]TrackInfo, error) {
 	query := trimQuery(raw)
 	if query == "" {
@@ -157,8 +167,11 @@ func (c *Client) Resolve(ctx context.Context, videoID string) (TrackInfo, error)
 	if !ValidVideoID(videoID) {
 		return TrackInfo{}, ErrInvalidID
 	}
-	if info, ok := c.lookupKnown(videoID); ok {
-		return info, nil
+	if entry, ok := c.lookupKnown(videoID); ok {
+		if entry.missing {
+			return TrackInfo{}, ErrNotFound
+		}
+		return entry.info, nil
 	}
 	if c.fetcher == nil {
 		return TrackInfo{}, ErrUnavailable
@@ -170,11 +183,16 @@ func (c *Client) Resolve(ctx context.Context, videoID string) (TrackInfo, error)
 				c.remember([]TrackInfo{info})
 				return info, nil
 			}
+			c.rememberMissing(videoID)
+			return TrackInfo{}, ErrNotFound
 		}
 	}
 
 	info, err := c.resolveOEmbed(ctx, videoID)
 	if err != nil {
+		if isNotFoundError(err) {
+			c.rememberMissing(videoID)
+		}
 		return TrackInfo{}, ErrNotFound
 	}
 	c.remember([]TrackInfo{info})
@@ -346,6 +364,22 @@ func isQuotaError(err error) bool {
 	return strings.Contains(body, "quotaexceeded") || strings.Contains(body, "dailylimitexceeded")
 }
 
+func isNotFoundError(err error) bool {
+	if errors.Is(err, ErrNotFound) {
+		return true
+	}
+	var statusErr *unfurl.StatusError
+	if !errors.As(err, &statusErr) {
+		return false
+	}
+	switch statusErr.Code {
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
 func parseISODuration(raw string) uint32 {
 	match := isoDurationRegex.FindStringSubmatch(raw)
 	if match == nil {
@@ -427,14 +461,28 @@ func (c *Client) remember(list []TrackInfo) {
 	}
 }
 
-func (c *Client) lookupKnown(id string) (TrackInfo, bool) {
+func (c *Client) rememberMissing(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := time.Now()
+	if len(c.known)+1 > knownMax {
+		for k, entry := range c.known {
+			if now.After(entry.expires) || len(c.known)+1 > knownMax {
+				delete(c.known, k)
+			}
+		}
+	}
+	c.known[id] = cachedTrack{missing: true, expires: now.Add(missingTTL)}
+}
+
+func (c *Client) lookupKnown(id string) (cachedTrack, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.known[id]
 	if !ok || time.Now().After(entry.expires) {
-		return TrackInfo{}, false
+		return cachedTrack{}, false
 	}
-	return entry.info, true
+	return entry, true
 }
 
 func (c *Client) keepThumb(id string, data []byte) {

@@ -115,7 +115,6 @@ func TestMusicRoomsReadyBarrierTimeoutAndRemove(t *testing.T) {
 		t.Fatalf("expected 1 queued item, got %d", len(second.Queue))
 	}
 
-	// Simulate slow listener failing to report ready within the 3s barrier.
 	mgr.markReady(conv, a, first.Current.ItemId)
 	mgr.mu.Lock()
 	room := mgr.rooms[conv]
@@ -165,8 +164,6 @@ func TestMusicSearchRequiresActiveCallAndRateLimit(t *testing.T) {
 		t.Fatalf("11th search within a minute must be rate-limited")
 	}
 
-	// Put the session into an active room and verify keyword search is blocked
-	// while a direct YouTube link bypasses the keyword search rate limit.
 	roomMgr.join("group-rl", s, false)
 	blocked := s.musicSearch(context.Background(), &protocol.MusicSearch{Query: "new uncached query"})
 	if errPayload := blocked.GetError(); errPayload == nil || errPayload.Code != protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
@@ -174,7 +171,21 @@ func TestMusicSearchRequiresActiveCallAndRateLimit(t *testing.T) {
 	}
 	direct := s.musicSearch(context.Background(), &protocol.MusicSearch{Query: "https://youtu.be/a5uQMwRMHcs"})
 	if errPayload := direct.GetError(); errPayload != nil && errPayload.Code == protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
-		t.Fatalf("direct YouTube link must not be blocked by keyword search rate limit, got %+v", direct)
+		t.Fatalf("direct YouTube link must use resolve limiter instead of keyword limiter, got %+v", direct)
+	}
+
+	for i := 1; i < 10; i++ {
+		if !s.guard.allowMusicResolve("u1") {
+			t.Fatalf("expected resolve %d within per-minute limit to be allowed", i+1)
+		}
+	}
+	blockedLink := s.musicSearch(context.Background(), &protocol.MusicSearch{Query: "https://youtu.be/bbbbbbbbbbb"})
+	if errPayload := blockedLink.GetError(); errPayload == nil || errPayload.Code != protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
+		t.Fatalf("uncached link search after resolve rate-limit got %+v, want TOO_MANY_REQUESTS", blockedLink)
+	}
+	blockedAdd := s.musicAdd(context.Background(), &protocol.MusicAdd{ConversationId: "group-rl", VideoId: "ccccccccccc"})
+	if errPayload := blockedAdd.GetError(); errPayload == nil || errPayload.Code != protocol.ErrorCode_ERROR_CODE_TOO_MANY_REQUESTS {
+		t.Fatalf("uncached musicAdd after resolve rate-limit got %+v, want TOO_MANY_REQUESTS", blockedAdd)
 	}
 
 	pingReply := s.handle(context.Background(), &protocol.ClientFrame{
@@ -185,19 +196,88 @@ func TestMusicSearchRequiresActiveCallAndRateLimit(t *testing.T) {
 	}
 }
 
-func TestMusicRoomsEndedActionDedupe(t *testing.T) {
+func TestMusicRoomsEndedActionDedupeAndDurationGuard(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
 	mgr := newMusicRooms(nil)
+	mgr.now = func() time.Time { return now }
 	defer mgr.clearAll()
 
 	conv := "group-end"
 	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "OEmbed Track", DurationSeconds: 0}, "u1", "A")
-	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Next Track", DurationSeconds: 180}, "u2", "B")
+	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Known Duration", DurationSeconds: 180}, "u2", "B")
+	mgr.add(conv, music.TrackInfo{VideoID: "ccccccccccc", Title: "Third Track", DurationSeconds: 120}, "u3", "C")
 
 	afterEnd, changed := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, first.Current.ItemId)
 	if !changed || afterEnd.Current == nil || afterEnd.Current.VideoId != "bbbbbbbbbbb" || afterEnd.Notice != "" {
-		t.Fatalf("expected ENDED to advance to next track cleanly, got %+v", afterEnd)
+		t.Fatalf("expected ENDED on unknown-duration track to advance cleanly, got %+v", afterEnd)
 	}
 	if _, dupChanged := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, first.Current.ItemId); dupChanged {
 		t.Fatalf("duplicate ENDED for previous track must be ignored")
+	}
+
+	secondItem := afterEnd.Current.ItemId
+	now = time.UnixMilli(afterEnd.StartedAtMs + 60_000)
+	if early, earlyChanged := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, secondItem); earlyChanged || early.Current.VideoId != "bbbbbbbbbbb" {
+		t.Fatalf("early ENDED at 60s/180s must be ignored, got changed=%v state=%+v", earlyChanged, early)
+	}
+
+	now = time.UnixMilli(afterEnd.StartedAtMs + 176_999)
+	if early, earlyChanged := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, secondItem); earlyChanged || early.Current.VideoId != "bbbbbbbbbbb" {
+		t.Fatalf("ENDED before duration-3s must be ignored, got changed=%v state=%+v", earlyChanged, early)
+	}
+
+	now = time.UnixMilli(afterEnd.StartedAtMs + 177_000)
+	afterNearEnd, nearEndChanged := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, secondItem)
+	if !nearEndChanged || afterNearEnd.Current == nil || afterNearEnd.Current.VideoId != "ccccccccccc" {
+		t.Fatalf("ENDED within last 3s must advance to third track, got changed=%v state=%+v", nearEndChanged, afterNearEnd)
+	}
+}
+
+func TestMusicRoomsReclaimRemovesGhostListener(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	var broadcasts []*protocol.MusicRoomState
+	musicMgr := newMusicRooms(nil)
+	musicMgr.now = func() time.Time { return now }
+	defer musicMgr.clearAll()
+
+	roomMgr := newRooms(nil, func(conversationID string, s *session, empty bool) {
+		if state, changed := musicMgr.leave(conversationID, s, empty); changed {
+			broadcasts = append(broadcasts, state)
+		}
+	})
+
+	conv := "group-reclaim"
+	oldA := &session{user: &protocol.User{Id: "u1", Username: "A"}, send: make(chan []byte, 4)}
+	newA := &session{user: &protocol.User{Id: "u1", Username: "A"}, send: make(chan []byte, 4)}
+	b := &session{user: &protocol.User{Id: "u2", Username: "B"}, send: make(chan []byte, 4)}
+
+	roomMgr.join(conv, oldA, false)
+	roomMgr.join(conv, b, false)
+	musicMgr.setListening(conv, oldA, true)
+	musicMgr.setListening(conv, b, true)
+
+	first, _ := musicMgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "Track 1", DurationSeconds: 180}, "u1", "A")
+	if first.Phase != protocol.MusicPhase_MUSIC_PHASE_BUFFERING || first.ListenerCount != 2 {
+		t.Fatalf("expected buffering with 2 listeners, got %+v", first)
+	}
+
+	prev := roomMgr.reclaim(conv, newA, false)
+	if prev != oldA {
+		t.Fatalf("expected reclaim to return oldA, got %v", prev)
+	}
+	if len(broadcasts) != 1 || broadcasts[0].ListenerCount != 1 {
+		t.Fatalf("expected reclaim to remove ghost listener and broadcast count=1, got %+v", broadcasts)
+	}
+
+	roomMgr.leave(oldA)
+
+	state, changed := musicMgr.markReady(conv, b, first.Current.ItemId)
+	if !changed || state.Phase != protocol.MusicPhase_MUSIC_PHASE_PLAYING || state.ListenerCount != 1 {
+		t.Fatalf("expected ready from remaining listener to immediately start playback, got changed=%v state=%+v", changed, state)
+	}
+
+	afterRelisten := musicMgr.setListening(conv, newA, true)
+	if afterRelisten.ListenerCount != 2 {
+		t.Fatalf("expected reconnected session to re-enter listeners with count=2, got %+v", afterRelisten)
 	}
 }

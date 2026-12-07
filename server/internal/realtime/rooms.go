@@ -105,11 +105,10 @@ func (r *rooms) holder(userID string) (*session, string) {
 
 func (r *rooms) reclaim(conversationID string, s *session, direct bool) *session {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-
 	userID := s.user.Id
 	current := r.byConversation[conversationID]
 	if current == nil || r.byUser[userID] != current {
+		r.mu.Unlock()
 		return nil
 	}
 	var previous *session
@@ -120,6 +119,7 @@ func (r *rooms) reclaim(conversationID string, s *session, direct bool) *session
 		}
 	}
 	if previous == nil {
+		r.mu.Unlock()
 		return nil
 	}
 	delete(current.sessions, previous)
@@ -127,6 +127,12 @@ func (r *rooms) reclaim(conversationID string, s *session, direct bool) *session
 	delete(current.direct, userID)
 	if direct {
 		current.direct[userID] = true
+	}
+	onLeave := r.onLeave
+	r.mu.Unlock()
+
+	if onLeave != nil && previous != s {
+		onLeave(conversationID, previous, false)
 	}
 	return previous
 }

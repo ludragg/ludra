@@ -6,6 +6,11 @@ import { MusicPlayer } from "@/services/music-player";
 import { groupCall } from "@/stores/group-call.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 
+export type MusicSnapshot = {
+  conversationId: string;
+  listening: boolean;
+};
+
 const tickEveryMs = 250;
 const noticeDurationMs = 6000;
 const errorDurationMs = 5000;
@@ -90,6 +95,21 @@ class MusicStore {
     this.#client = null;
     this.#leaveCall();
     this.#clearThumbs();
+  }
+
+  snapshot(): MusicSnapshot | null {
+    const conversationId = groupCall.current?.conversationId;
+    if (!conversationId || !this.listening) {
+      return null;
+    }
+    return { conversationId, listening: true };
+  }
+
+  async restore(snapshot: MusicSnapshot) {
+    if (!snapshot.listening || groupCall.current?.conversationId !== snapshot.conversationId) {
+      return;
+    }
+    await this.setListening(true);
   }
 
   async search(raw: string) {

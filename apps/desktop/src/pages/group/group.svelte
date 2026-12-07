@@ -4,12 +4,10 @@
   import ChatComposer from "@/pages/chat/chat-composer.svelte";
   import ChatMessages from "@/pages/chat/chat-messages.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
-  import { music } from "@/stores/music.svelte";
   import GroupCallPanel from "./group-call-panel.svelte";
   import GroupDialog from "./group-dialog.svelte";
   import GroupHeader from "./group-header.svelte";
   import GroupMembers from "./group-members.svelte";
-  import GroupMusicPopup from "./group-music-popup.svelte";
 
   let { group }: { group: Conversation } = $props();
 
@@ -30,11 +28,7 @@
     {/key}
     <DropZone target={group.name} />
   </div>
-  {#if joined && music.popupOpen}
-    <GroupMusicPopup onclose={() => music.closePopup()} />
-  {:else}
-    <GroupMembers {group} />
-  {/if}
+  <GroupMembers {group} />
 </div>
 
 {#if adding}

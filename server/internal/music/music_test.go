@@ -61,3 +61,26 @@ func TestQuotaErrorDetection(t *testing.T) {
 		t.Fatalf("expected non-quota 403 not to be detected as quota error")
 	}
 }
+
+func TestNegativeTrackCache(t *testing.T) {
+	client := New("", nil)
+	id := "zzzzzzzzzzz"
+
+	if client.IsCachedTrack(id) {
+		t.Fatalf("expected unknown id not to be cached initially")
+	}
+
+	client.rememberMissing(id)
+	if !client.IsCachedTrack(id) {
+		t.Fatalf("expected missing id to be present in negative cache")
+	}
+	if _, err := client.Resolve(context.Background(), id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Resolve for negative-cached id returned %v, want ErrNotFound", err)
+	}
+	if !isNotFoundError(&unfurl.StatusError{Code: http.StatusNotFound}) {
+		t.Fatalf("expected 404 to be treated as not-found error")
+	}
+	if isNotFoundError(&unfurl.StatusError{Code: http.StatusInternalServerError}) {
+		t.Fatalf("expected 500 not to be treated as not-found error")
+	}
+}

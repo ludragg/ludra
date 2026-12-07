@@ -46,6 +46,8 @@ type guard struct {
 	gifSearches         *limit.Limiter
 	musicSearches       *limit.Limiter
 	musicSearchesHourly *limit.Limiter
+	musicResolves       *limit.Limiter
+	musicResolvesHourly *limit.Limiter
 	musicControls       *limit.Limiter
 	profileReads        *limit.Limiter
 	bioChanges          *limit.Limiter
@@ -85,6 +87,8 @@ func newGuard() *guard {
 		gifSearches:         limit.New(60, time.Minute),
 		musicSearches:       limit.New(10, time.Minute),
 		musicSearchesHourly: limit.New(30, time.Hour),
+		musicResolves:       limit.New(10, time.Minute),
+		musicResolvesHourly: limit.New(60, time.Hour),
 		musicControls:       limit.New(40, time.Minute),
 		profileReads:        limit.New(120, time.Minute),
 		bioChanges:          limit.New(20, 10*time.Minute),
@@ -111,6 +115,10 @@ func (g *guard) allowCodeSend(ip, email string) bool {
 
 func (g *guard) allowMusicSearch(userID string) bool {
 	return g.musicSearches.Allow(userID) && g.musicSearchesHourly.Allow(userID)
+}
+
+func (g *guard) allowMusicResolve(userID string) bool {
+	return g.musicResolves.Allow(userID) && g.musicResolvesHourly.Allow(userID)
 }
 
 func normalize(value string) string {

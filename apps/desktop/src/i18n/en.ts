@@ -642,7 +642,6 @@ export const en: Messages = {
     title: "Music",
     open: "Call music",
     close: "Close music",
-    dockLabel: "Now playing: {title}. Click to open controls and queue.",
     listen: "Listen",
     listenPrompt: 'Audio is off for you. Click here to turn on "Listen".',
     listening: "Listening",
