@@ -13,7 +13,10 @@
   import { t } from "@/i18n";
   import type { Conversation, User } from "@/protocol/ludra/v1/models_pb";
   import CallVolumeMenu from "@/pages/chat/call-volume-menu.svelte";
+  import GroupMusicBar from "@/pages/group/group-music-bar.svelte";
+  import GroupMusicPopup from "@/pages/group/group-music-popup.svelte";
   import { chat } from "@/stores/chat.svelte";
+  import { music } from "@/stores/music.svelte";
   import { preferences } from "@/stores/preferences.svelte";
   import { profiles } from "@/stores/profiles.svelte";
   import { groupCall, type GroupCurrent } from "@/stores/group-call.svelte";
@@ -275,6 +278,9 @@
       </button>
     </div>
   {:else}
+    {#if music.active}
+      <GroupMusicBar onopen={() => music.openPopup()} />
+    {/if}
     <div class="group-call__controls">
       <button
         class="group-call__button"
@@ -327,6 +333,20 @@
         {/if}
       </span>
       <button
+        class="group-call__button"
+        class:group-call__button--music={music.listening}
+        class:group-call__button--music-open={music.popupOpen && !music.listening}
+        aria-label={t("music.open")}
+        data-tooltip={t("music.open")}
+        aria-pressed={music.popupOpen || music.listening}
+        onclick={() => music.togglePopup()}
+      >
+        <CallIcon name="music" />
+        {#if music.active && !music.listening}
+          <span class="group-call__music-dot" aria-hidden="true"></span>
+        {/if}
+      </button>
+      <button
         class="group-call__button group-call__button--leave"
         aria-label={t("group.leaveCall")}
         data-tooltip={t("group.leaveCall")}
@@ -341,6 +361,10 @@
 
 {#if menu}
   <CallVolumeMenu user={menu.user} x={menu.x} y={menu.y} onclose={() => (menu = null)} />
+{/if}
+
+{#if call && music.popupOpen}
+  <GroupMusicPopup onclose={() => music.closePopup()} />
 {/if}
 
 <style>
@@ -470,6 +494,7 @@
   }
 
   .group-call__button {
+    position: relative;
     width: 48px;
     height: 48px;
     padding: 14px;
@@ -491,6 +516,30 @@
   .group-call__button--off:hover {
     background: var(--muted-color);
     color: var(--on-brand-color);
+  }
+
+  .group-call__button--music,
+  .group-call__button--music:hover {
+    background: var(--brand-color);
+    color: var(--on-brand-color);
+  }
+
+  .group-call__button--music-open,
+  .group-call__button--music-open:hover {
+    background: rgba(199, 125, 255, 0.16);
+    color: var(--brand-color);
+  }
+
+  .group-call__music-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--brand-color);
+    border: 2px solid #090909;
+    pointer-events: none;
   }
 
   .group-call__button--leave,

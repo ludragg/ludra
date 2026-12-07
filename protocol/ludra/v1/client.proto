@@ -74,11 +74,20 @@ message ClientFrame {
     SetConnectionsVisibility set_connections_visibility = 69;
     SetActivity set_activity = 70;
     SetActivityVisibility set_activity_visibility = 71;
+    MusicSearch music_search = 72;
+    MusicAdd music_add = 73;
+    MusicRemove music_remove = 74;
+    MusicControl music_control = 75;
+    MusicListen music_listen = 76;
+    MusicReady music_ready = 77;
+    MusicThumb music_thumb = 78;
   }
   reserved 58;
 }
 
-message Ping {}
+message Ping {
+  int64 client_time_ms = 1;
+}
 
 enum CodePurpose {
   CODE_PURPOSE_UNSPECIFIED = 0;
@@ -378,4 +387,38 @@ message RenameGroup {
 message TransferGroup {
   string conversation_id = 1;
   string user_id = 2;
+}
+
+message MusicSearch {
+  string query = 1;
+}
+
+message MusicAdd {
+  string conversation_id = 1;
+  string video_id = 2;
+}
+
+message MusicRemove {
+  string conversation_id = 1;
+  string item_id = 2;
+}
+
+message MusicControl {
+  string conversation_id = 1;
+  MusicAction action = 2;
+  string item_id = 3;
+}
+
+message MusicListen {
+  string conversation_id = 1;
+  bool listening = 2;
+}
+
+message MusicReady {
+  string conversation_id = 1;
+  string item_id = 2;
+}
+
+message MusicThumb {
+  string video_id = 1;
 }

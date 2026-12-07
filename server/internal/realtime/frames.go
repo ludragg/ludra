@@ -293,9 +293,39 @@ func streamPreviewFrame(conversationID, userID, image string) *protocol.ServerFr
 	}
 }
 
+func musicResultsFrame(results []*protocol.MusicSearchResult) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_MusicResults{
+			MusicResults: &protocol.MusicResults{Results: results},
+		},
+	}
+}
+
+func musicStateFrame(state *protocol.MusicRoomState) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_MusicState{
+			MusicState: &protocol.MusicState{State: state},
+		},
+	}
+}
+
+func musicThumbDataFrame(videoID string, data []byte, mime string) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_MusicThumbData{
+			MusicThumbData: &protocol.MusicThumbData{VideoId: videoID, Data: data, Mime: mime},
+		},
+	}
+}
+
 func ackFrame() *protocol.ServerFrame {
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_Ack{Ack: &protocol.Ack{}},
+	}
+}
+
+func ackFrameWithTime(serverTimeMs int64) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_Ack{Ack: &protocol.Ack{ServerTimeMs: serverTimeMs}},
 	}
 }
 

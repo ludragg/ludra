@@ -24,6 +24,8 @@ const ORIGINS: [&str; 3] = [
     "http://localhost:6767",
 ];
 
+const YOUTUBE_EMBED_ORIGIN: &str = "https://www.youtube-nocookie.com";
+
 pub fn permission<R: Runtime>(_: Webview<R>, kind: PermissionKind) -> PermissionResponse {
     match kind {
         PermissionKind::Microphone
@@ -104,5 +106,12 @@ fn save_permissions<R: Runtime>(window: &WebviewWindow<R>) {
                 );
             }
         }
+        let handler = SetPermissionStateCompletedHandler::create(Box::new(|_| Ok(())));
+        let _ = profile.SetPermissionState(
+            COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY,
+            &HSTRING::from(YOUTUBE_EMBED_ORIGIN),
+            COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+            &handler,
+        );
     });
 }

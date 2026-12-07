@@ -25,29 +25,34 @@ type guard struct {
 	messages    *limit.Limiter
 	openings    *limit.Limiter
 
-	friendRequests  *limit.Limiter
-	friendChanges   *limit.Limiter
-	presenceChanges *limit.Limiter
-	activityChanges *limit.Limiter
-	passwordChecks  *limit.Limiter
-	avatarChanges   *limit.Limiter
-	callStarts      *limit.Limiter
-	callCooldown    *limit.Limiter
-	signals         *limit.Limiter
-	groupChanges    *limit.Limiter
-	roomStarts      *limit.Limiter
-	voiceChanges    *limit.Limiter
-	largeSignals    *limit.Limiter
-	identityChanges *limit.Limiter
-	identityLookups *limit.Limiter
-	usernameChanges *limit.Limiter
-	images          *limit.Limiter
-	imageReads      *limit.Limiter
-	gifSearches     *limit.Limiter
-	profileReads    *limit.Limiter
-	bioChanges      *limit.Limiter
-	githubLinks     *limit.Limiter
-	emailCodeChecks *limit.Limiter
+	friendRequests      *limit.Limiter
+	friendChanges       *limit.Limiter
+	presenceChanges     *limit.Limiter
+	activityChanges     *limit.Limiter
+	passwordChecks      *limit.Limiter
+	avatarChanges       *limit.Limiter
+	callStarts          *limit.Limiter
+	callCooldown        *limit.Limiter
+	signals             *limit.Limiter
+	groupChanges        *limit.Limiter
+	roomStarts          *limit.Limiter
+	voiceChanges        *limit.Limiter
+	largeSignals        *limit.Limiter
+	identityChanges     *limit.Limiter
+	identityLookups     *limit.Limiter
+	usernameChanges     *limit.Limiter
+	images              *limit.Limiter
+	imageReads          *limit.Limiter
+	gifSearches         *limit.Limiter
+	musicSearches       *limit.Limiter
+	musicSearchesHourly *limit.Limiter
+	musicResolves       *limit.Limiter
+	musicResolvesHourly *limit.Limiter
+	musicControls       *limit.Limiter
+	profileReads        *limit.Limiter
+	bioChanges          *limit.Limiter
+	githubLinks         *limit.Limiter
+	emailCodeChecks     *limit.Limiter
 }
 
 func newGuard() *guard {
@@ -61,29 +66,34 @@ func newGuard() *guard {
 		messages:    limit.New(20, 10*time.Second),
 		openings:    limit.New(30, time.Minute),
 
-		friendRequests:  limit.New(20, time.Hour),
-		friendChanges:   limit.New(60, time.Minute),
-		presenceChanges: limit.New(20, time.Minute),
-		activityChanges: limit.New(30, time.Minute),
-		passwordChecks:  limit.New(10, 15*time.Minute),
-		avatarChanges:   limit.New(10, 10*time.Minute),
-		callStarts:      limit.New(10, time.Minute),
-		callCooldown:    limit.New(1, callInterval),
-		signals:         limit.New(100, 10*time.Second),
-		groupChanges:    limit.New(30, 10*time.Minute),
-		roomStarts:      limit.New(3, 5*time.Minute),
-		voiceChanges:    limit.New(10, 10*time.Second),
-		largeSignals:    limit.New(6, 10*time.Second),
-		identityChanges: limit.New(20, time.Hour),
-		identityLookups: limit.New(60, time.Minute),
-		usernameChanges: limit.New(10, time.Hour),
-		images:          limit.New(10, time.Minute),
-		imageReads:      limit.New(1200, time.Minute),
-		gifSearches:     limit.New(60, time.Minute),
-		profileReads:    limit.New(120, time.Minute),
-		bioChanges:      limit.New(20, 10*time.Minute),
-		githubLinks:     limit.New(5, 10*time.Minute),
-		emailCodeChecks: limit.New(10, time.Hour),
+		friendRequests:      limit.New(20, time.Hour),
+		friendChanges:       limit.New(60, time.Minute),
+		presenceChanges:     limit.New(20, time.Minute),
+		activityChanges:     limit.New(30, time.Minute),
+		passwordChecks:      limit.New(10, 15*time.Minute),
+		avatarChanges:       limit.New(10, 10*time.Minute),
+		callStarts:          limit.New(10, time.Minute),
+		callCooldown:        limit.New(1, callInterval),
+		signals:             limit.New(100, 10*time.Second),
+		groupChanges:        limit.New(30, 10*time.Minute),
+		roomStarts:          limit.New(3, 5*time.Minute),
+		voiceChanges:        limit.New(10, 10*time.Second),
+		largeSignals:        limit.New(6, 10*time.Second),
+		identityChanges:     limit.New(20, time.Hour),
+		identityLookups:     limit.New(60, time.Minute),
+		usernameChanges:     limit.New(10, time.Hour),
+		images:              limit.New(10, time.Minute),
+		imageReads:          limit.New(1200, time.Minute),
+		gifSearches:         limit.New(60, time.Minute),
+		musicSearches:       limit.New(10, time.Minute),
+		musicSearchesHourly: limit.New(30, time.Hour),
+		musicResolves:       limit.New(10, time.Minute),
+		musicResolvesHourly: limit.New(60, time.Hour),
+		musicControls:       limit.New(40, time.Minute),
+		profileReads:        limit.New(120, time.Minute),
+		bioChanges:          limit.New(20, 10*time.Minute),
+		githubLinks:         limit.New(5, 10*time.Minute),
+		emailCodeChecks:     limit.New(10, time.Hour),
 	}
 }
 
@@ -101,6 +111,14 @@ func (g *guard) allowCodeCheck(ip, email string) bool {
 
 func (g *guard) allowCodeSend(ip, email string) bool {
 	return g.codesByIP.Allow(ip) && g.codeSends.Allow(normalize(email))
+}
+
+func (g *guard) allowMusicSearch(userID string) bool {
+	return g.musicSearches.Allow(userID) && g.musicSearchesHourly.Allow(userID)
+}
+
+func (g *guard) allowMusicResolve(userID string) bool {
+	return g.musicResolves.Allow(userID) && g.musicResolvesHourly.Allow(userID)
 }
 
 func normalize(value string) string {
