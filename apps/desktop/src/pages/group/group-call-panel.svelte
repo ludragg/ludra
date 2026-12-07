@@ -14,6 +14,7 @@
   import type { Conversation, User } from "@/protocol/ludra/v1/models_pb";
   import CallVolumeMenu from "@/pages/chat/call-volume-menu.svelte";
   import GroupMusicBar from "@/pages/group/group-music-bar.svelte";
+  import GroupMusicPopup from "@/pages/group/group-music-popup.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { music } from "@/stores/music.svelte";
   import { preferences } from "@/stores/preferences.svelte";
@@ -362,6 +363,10 @@
   <CallVolumeMenu user={menu.user} x={menu.x} y={menu.y} onclose={() => (menu = null)} />
 {/if}
 
+{#if call && music.popupOpen}
+  <GroupMusicPopup onclose={() => music.closePopup()} />
+{/if}
+
 <style>
   .group-call {
     position: relative;
@@ -517,7 +522,6 @@
   .group-call__button--music:hover {
     background: var(--brand-color);
     color: var(--on-brand-color);
-    box-shadow: 0 0 0 4px rgba(199, 125, 255, 0.18);
   }
 
   .group-call__button--music-open,

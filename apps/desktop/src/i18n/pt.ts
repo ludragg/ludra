@@ -640,7 +640,6 @@ export const pt = {
     title: "Música",
     open: "Música da chamada",
     close: "Fechar música",
-    dockLabel: "Tocando agora: {title}. Clique para abrir controles e fila.",
     listen: "Ouvir",
     listenPrompt: 'O som está desligado para você. Clique aqui para ativar "Ouvir".',
     listening: "Ouvindo",

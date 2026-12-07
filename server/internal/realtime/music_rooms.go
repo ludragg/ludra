@@ -11,10 +11,11 @@ import (
 )
 
 const (
-	maxMusicQueue    = 50
-	musicReadyWindow = 3 * time.Second
-	musicStartLead   = 250 * time.Millisecond
-	musicEndGrace    = 1500 * time.Millisecond
+	maxMusicQueue         = 50
+	musicReadyWindow      = 3 * time.Second
+	musicStartLead        = 250 * time.Millisecond
+	musicEndGrace         = 1500 * time.Millisecond
+	musicEndedEarlyWindow = 3 * time.Second
 )
 
 type musicRoom struct {
@@ -162,6 +163,12 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 		}
 		if itemID == "" || room.current.ItemId != itemID {
 			return m.snapshotLocked(room), false
+		}
+		if room.current.DurationSeconds > 0 {
+			minEndMs := room.startedAtMs + int64(room.current.DurationSeconds)*1000 - musicEndedEarlyWindow.Milliseconds()
+			if now < minEndMs {
+				return m.snapshotLocked(room), false
+			}
 		}
 		if room.skipped[room.current.ItemId] {
 			return m.snapshotLocked(room), false

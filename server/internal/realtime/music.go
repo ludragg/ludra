@@ -16,7 +16,11 @@ func (s *session) musicSearch(ctx context.Context, req *protocol.MusicSearch) *p
 	if query == "" {
 		return musicResultsFrame(nil)
 	}
-	if music.ExtractVideoID(query) == "" && !s.music.IsCachedSearch(query) {
+	if videoID := music.ExtractVideoID(query); videoID != "" {
+		if !s.music.IsCachedTrack(videoID) && !s.guard.allowMusicResolve(s.user.Id) {
+			return tooManyRequests()
+		}
+	} else if !s.music.IsCachedSearch(query) {
 		if !s.guard.allowMusicSearch(s.user.Id) {
 			return tooManyRequests()
 		}
@@ -55,6 +59,9 @@ func (s *session) musicAdd(ctx context.Context, req *protocol.MusicAdd) *protoco
 	}
 	if !music.ValidVideoID(req.VideoId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid video id")
+	}
+	if !s.music.IsCachedTrack(req.VideoId) && !s.guard.allowMusicResolve(s.user.Id) {
+		return tooManyRequests()
 	}
 	info, err := s.music.Resolve(ctx, req.VideoId)
 	if err != nil {

@@ -318,6 +318,7 @@ class ChatStore {
     }
 
     const voice = groupCall.snapshot();
+    const audio = music.snapshot();
     this.#suspend();
     const generation = this.#generation;
     const wanted = () => generation === this.#generation;
@@ -361,6 +362,9 @@ class ChatStore {
     }
     if (voice && this.conversations.some(({ id, call }) => id === voice.conversationId && call)) {
       await groupCall.restore(voice, user.id);
+      if (audio && audio.conversationId === voice.conversationId) {
+        await music.restore(audio);
+      }
     }
   }
 

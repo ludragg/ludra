@@ -3,12 +3,10 @@
   import { calls } from "@/stores/call.svelte";
   import { chat, type SidebarTab } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
-  import { music } from "@/stores/music.svelte";
   import GroupDialog from "@/pages/group/group-dialog.svelte";
   import SidebarCall from "./sidebar-call.svelte";
   import SidebarConversation from "./sidebar-conversation.svelte";
   import SidebarGroup from "./sidebar-group.svelte";
-  import SidebarMusic from "./sidebar-music.svelte";
   import SidebarProfile from "./sidebar-profile.svelte";
 
   let creating = $state(false);
@@ -26,15 +24,6 @@
   function openGroup(conversationId: string) {
     chat.sidebarTab = "group";
     chat.select(conversationId).catch(() => undefined);
-  }
-
-  function openMusic() {
-    const conversationId = groupCall.current?.conversationId;
-    if (!conversationId) {
-      return;
-    }
-    openGroup(conversationId);
-    music.openPopup();
   }
 </script>
 
@@ -131,9 +120,6 @@
   </section>
 
   <div class="sidebar__footer">
-    {#if groupCall.current && music.active}
-      <SidebarMusic onopen={openMusic} />
-    {/if}
     {#if calls.current && calls.current.status !== "incoming"}
       {@const call = calls.current}
       {@const connecting = call.status === "connecting" || calls.connecting}
