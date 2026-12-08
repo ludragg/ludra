@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cubicIn, cubicOut } from "svelte/easing";
+  import { cubicIn, quartOut } from "svelte/easing";
   import type { TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
@@ -27,8 +27,8 @@
     }
     return {
       duration: params.duration,
-      easing: cubicOut,
-      css: (t) => `opacity: ${t.toFixed(3)};`,
+      easing: quartOut,
+      css: (t) => `background-color: rgba(0, 0, 0, ${(0.55 * Math.max(0, Math.min(1, t))).toFixed(3)});`,
     };
   }
 
@@ -40,22 +40,21 @@
       return { duration: 0 };
     }
     const backdrop = node.parentElement;
-    const baseTop = backdrop ? backdrop.getBoundingClientRect().top : 32;
-    const centerX = node.offsetLeft + node.offsetWidth / 2;
-    const centerY = baseTop + node.offsetTop + node.offsetHeight / 2;
-    const dx = params.origin ? params.origin.x - centerX : 0;
-    const dy = params.origin ? params.origin.y - centerY : 24;
+    const base = backdrop ? backdrop.getBoundingClientRect() : { left: 0, top: 32 };
+    const nodeLeft = base.left + node.offsetLeft;
+    const nodeTop = base.top + node.offsetTop;
+    const ox = params.origin ? params.origin.x - nodeLeft : node.offsetWidth / 2;
+    const oy = params.origin ? params.origin.y - nodeTop : node.offsetHeight;
     return {
       duration: params.duration,
       easing: params.easing,
       css: (t) => {
-        const inv = 1 - t;
-        const x = dx * inv;
-        const y = dy * inv;
-        const scaleX = 0.14 + 0.86 * Math.pow(t, 0.85);
-        const scaleY = 0.1 + 0.9 * Math.pow(t, 1.15);
-        const opacity = Math.min(1, t * 2.5);
-        return `transform: translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}); opacity: ${opacity.toFixed(3)};`;
+        const p = Math.max(0, Math.min(1, t));
+        const scaleX = 0.08 + 0.92 * Math.pow(p, 0.78);
+        const scaleY = 0.06 + 0.94 * Math.pow(p, 1.18);
+        const radius = 10 + 22 * (1 - p);
+        const opacity = Math.min(1, p * 5.5);
+        return `transform-origin: ${ox.toFixed(1)}px ${oy.toFixed(1)}px; transform: scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}); border-radius: ${radius.toFixed(1)}px; opacity: ${opacity.toFixed(3)};`;
       },
     };
   }
@@ -118,7 +117,7 @@
 <div
   class="group-music-popup__backdrop"
   role="presentation"
-  transition:backdropFade|global={{ duration: 220 }}
+  transition:backdropFade|global={{ duration: 280 }}
   {onpointerdown}
 >
   <div
@@ -126,8 +125,8 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="group-music-popup-title"
-    in:macWindow|global={{ origin, duration: 320, easing: cubicOut }}
-    out:macWindow|global={{ origin, duration: 220, easing: cubicIn }}
+    in:macWindow|global={{ origin, duration: 380, easing: quartOut }}
+    out:macWindow|global={{ origin, duration: 280, easing: cubicIn }}
   >
     <header class="group-music-popup__header">
       <h2 id="group-music-popup-title" class="group-music-popup__title">{t("music.title")}</h2>
