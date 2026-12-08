@@ -3,7 +3,7 @@
   import { t } from "@/i18n";
   import { formatMusicTime, music } from "@/stores/music.svelte";
 
-  let { onopen }: { onopen: () => void } = $props();
+  let { onopen }: { onopen: (event: MouseEvent) => void } = $props();
 
   const track = $derived(music.room?.current ?? null);
   const thumb = $derived(track ? (music.thumbs[track.videoId] ?? "") : "");

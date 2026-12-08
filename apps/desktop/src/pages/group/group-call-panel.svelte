@@ -26,13 +26,15 @@
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
   let picking = $state(false);
   let musicOrigin = $state<{ x: number; y: number } | null>(null);
+  let musicButton = $state<HTMLButtonElement | null>(null);
 
   function captureOrigin(target: EventTarget | null) {
-    if (!(target instanceof HTMLElement)) {
+    const element = target instanceof HTMLElement ? target : musicButton;
+    if (!element) {
       musicOrigin = null;
       return;
     }
-    const rect = target.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
     musicOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   }
 
@@ -41,8 +43,8 @@
     music.togglePopup();
   }
 
-  function openMusicFromBar() {
-    musicOrigin = null;
+  function openMusicFromBar(event: MouseEvent) {
+    captureOrigin(event.currentTarget);
     music.openPopup();
   }
 
@@ -353,6 +355,7 @@
         {/if}
       </span>
       <button
+        bind:this={musicButton}
         class="group-call__button group-call__button--music-trigger"
         class:group-call__button--music={music.listening}
         class:group-call__button--music-open={music.popupOpen && !music.listening}
