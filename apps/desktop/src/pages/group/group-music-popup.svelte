@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicIn, quartOut } from "svelte/easing";
+  import type { TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import { music } from "@/stores/music.svelte";
@@ -6,12 +8,56 @@
   import GroupMusicQueue from "./group-music-queue.svelte";
   import GroupMusicSearch from "./group-music-search.svelte";
 
-  let { onclose }: { onclose: () => void } = $props();
+  type Origin = { x: number; y: number };
+
+  let { origin = null, onclose }: { origin?: Origin | null; onclose: () => void } = $props();
 
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)/i;
   const videoIdPattern = /^[\w-]{11}$/;
 
   let input = $state(music.query);
+
+  function reducedMotion(): boolean {
+    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function backdropFade(_node: HTMLElement, params: { duration: number }): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
+    }
+    return {
+      duration: params.duration,
+      easing: quartOut,
+      css: (t) => `background-color: rgba(0, 0, 0, ${(0.55 * Math.max(0, Math.min(1, t))).toFixed(3)});`,
+    };
+  }
+
+  function macWindow(
+    node: HTMLElement,
+    params: { origin: Origin | null; duration: number; easing: (t: number) => number },
+  ): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
+    }
+    const backdrop = node.parentElement;
+    const base = backdrop ? backdrop.getBoundingClientRect() : { left: 0, top: 32 };
+    const nodeLeft = base.left + node.offsetLeft;
+    const nodeTop = base.top + node.offsetTop;
+    const ox = params.origin ? params.origin.x - nodeLeft : node.offsetWidth / 2;
+    const oy = params.origin ? params.origin.y - nodeTop : node.offsetHeight;
+    return {
+      duration: params.duration,
+      easing: params.easing,
+      css: (t) => {
+        const p = Math.max(0, Math.min(1, t));
+        const scaleX = 0.08 + 0.92 * Math.pow(p, 0.78);
+        const scaleY = 0.06 + 0.94 * Math.pow(p, 1.18);
+        const radius = 10 + 22 * (1 - p);
+        const opacity = Math.min(1, p * 5.5);
+        return `transform-origin: ${ox.toFixed(1)}px ${oy.toFixed(1)}px; transform: scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}); border-radius: ${radius.toFixed(1)}px; opacity: ${opacity.toFixed(3)};`;
+      },
+    };
+  }
 
   const current = $derived(music.room?.current ?? null);
   const queue = $derived(music.room?.queue ?? []);
@@ -68,8 +114,20 @@
 
 <svelte:window {onkeydown} />
 
-<div class="group-music-popup__backdrop" role="presentation" {onpointerdown}>
-  <div class="group-music-popup" role="dialog" aria-modal="true" aria-labelledby="group-music-popup-title">
+<div
+  class="group-music-popup__backdrop"
+  role="presentation"
+  transition:backdropFade|global={{ duration: 280 }}
+  {onpointerdown}
+>
+  <div
+    class="group-music-popup"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="group-music-popup-title"
+    in:macWindow|global={{ origin, duration: 380, easing: quartOut }}
+    out:macWindow|global={{ origin, duration: 280, easing: cubicIn }}
+  >
     <header class="group-music-popup__header">
       <h2 id="group-music-popup-title" class="group-music-popup__title">{t("music.title")}</h2>
       {#if listenerCount > 0}
@@ -244,6 +302,7 @@
     border-radius: 10px;
     background: var(--background-color);
     overflow: hidden;
+    will-change: transform, opacity;
   }
 
   .group-music-popup__header {

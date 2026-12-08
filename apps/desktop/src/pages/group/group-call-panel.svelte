@@ -25,6 +25,28 @@
 
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
   let picking = $state(false);
+  let musicOrigin = $state<{ x: number; y: number } | null>(null);
+  let musicButton = $state<HTMLButtonElement | null>(null);
+
+  function captureOrigin(target: EventTarget | null) {
+    const element = target instanceof HTMLElement ? target : musicButton;
+    if (!element) {
+      musicOrigin = null;
+      return;
+    }
+    const rect = element.getBoundingClientRect();
+    musicOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+
+  function toggleMusic(event: MouseEvent) {
+    captureOrigin(event.currentTarget);
+    music.togglePopup();
+  }
+
+  function openMusicFromBar(event: MouseEvent) {
+    captureOrigin(event.currentTarget);
+    music.openPopup();
+  }
 
   const elapsed = new Elapsed();
   onDestroy(() => elapsed.stop());
@@ -279,7 +301,7 @@
     </div>
   {:else}
     {#if music.active}
-      <GroupMusicBar onopen={() => music.openPopup()} />
+      <GroupMusicBar onopen={openMusicFromBar} />
     {/if}
     <div class="group-call__controls">
       <button
@@ -333,13 +355,14 @@
         {/if}
       </span>
       <button
-        class="group-call__button"
+        bind:this={musicButton}
+        class="group-call__button group-call__button--music-trigger"
         class:group-call__button--music={music.listening}
         class:group-call__button--music-open={music.popupOpen && !music.listening}
         aria-label={t("music.open")}
         data-tooltip={t("music.open")}
         aria-pressed={music.popupOpen || music.listening}
-        onclick={() => music.togglePopup()}
+        onclick={toggleMusic}
       >
         <CallIcon name="music" />
         {#if music.active && !music.listening}
@@ -364,7 +387,7 @@
 {/if}
 
 {#if call && music.popupOpen}
-  <GroupMusicPopup onclose={() => music.closePopup()} />
+  <GroupMusicPopup origin={musicOrigin} onclose={() => music.closePopup()} />
 {/if}
 
 <style>
@@ -516,6 +539,16 @@
   .group-call__button--off:hover {
     background: var(--muted-color);
     color: var(--on-brand-color);
+  }
+
+  .group-call__button--music-trigger {
+    transition:
+      background ease 0.1s,
+      transform ease 0.1s;
+  }
+
+  .group-call__button--music-trigger:active {
+    transform: scale(0.94);
   }
 
   .group-call__button--music,
