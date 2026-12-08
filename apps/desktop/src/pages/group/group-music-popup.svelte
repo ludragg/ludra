@@ -6,12 +6,23 @@
   import GroupMusicQueue from "./group-music-queue.svelte";
   import GroupMusicSearch from "./group-music-search.svelte";
 
-  let { onclose }: { onclose: () => void } = $props();
+  let { origin = null, onclose }: { origin?: { x: number; y: number } | null; onclose: () => void } = $props();
 
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)/i;
   const videoIdPattern = /^[\w-]{11}$/;
 
   let input = $state(music.query);
+
+  const enterOffset = $derived.by(() => {
+    if (!origin || typeof window === "undefined") {
+      return { x: 0, y: 12 };
+    }
+    const centerX = window.innerWidth / 2;
+    const centerY = (window.innerHeight + 32) / 2;
+    const x = Math.max(-48, Math.min(48, Math.round((origin.x - centerX) * 0.25)));
+    const y = Math.max(-36, Math.min(36, Math.round((origin.y - centerY) * 0.25)));
+    return { x, y };
+  });
 
   const current = $derived(music.room?.current ?? null);
   const queue = $derived(music.room?.queue ?? []);
@@ -69,7 +80,14 @@
 <svelte:window {onkeydown} />
 
 <div class="group-music-popup__backdrop" role="presentation" {onpointerdown}>
-  <div class="group-music-popup" role="dialog" aria-modal="true" aria-labelledby="group-music-popup-title">
+  <div
+    class="group-music-popup"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="group-music-popup-title"
+    style:--enter-x="{enterOffset.x}px"
+    style:--enter-y="{enterOffset.y}px"
+  >
     <header class="group-music-popup__header">
       <h2 id="group-music-popup-title" class="group-music-popup__title">{t("music.title")}</h2>
       {#if listenerCount > 0}
@@ -233,6 +251,7 @@
     place-items: center;
     padding: 16px;
     background: rgba(0, 0, 0, 0.55);
+    animation: group-music-popup-fade 0.15s ease-out;
   }
 
   .group-music-popup {
@@ -244,6 +263,7 @@
     border-radius: 10px;
     background: var(--background-color);
     overflow: hidden;
+    animation: group-music-popup-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .group-music-popup__header {
@@ -524,5 +544,29 @@
     border: 1px solid var(--border-color);
     font-size: var(--tiny-font-size);
     color: var(--subtle-color);
+  }
+
+  @keyframes group-music-popup-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes group-music-popup-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--enter-x, 0px), var(--enter-y, 12px)) scale(0.93);
+    }
+    to {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-music-popup__backdrop,
+    .group-music-popup {
+      animation: none;
+    }
   }
 </style>
