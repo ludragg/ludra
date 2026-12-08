@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicIn, cubicOut } from "svelte/easing";
+  import type { TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import { music } from "@/stores/music.svelte";
@@ -6,23 +8,57 @@
   import GroupMusicQueue from "./group-music-queue.svelte";
   import GroupMusicSearch from "./group-music-search.svelte";
 
-  let { origin = null, onclose }: { origin?: { x: number; y: number } | null; onclose: () => void } = $props();
+  type Origin = { x: number; y: number };
+
+  let { origin = null, onclose }: { origin?: Origin | null; onclose: () => void } = $props();
 
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)/i;
   const videoIdPattern = /^[\w-]{11}$/;
 
   let input = $state(music.query);
 
-  const enterOffset = $derived.by(() => {
-    if (!origin || typeof window === "undefined") {
-      return { x: 0, y: 12 };
+  function reducedMotion(): boolean {
+    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function backdropFade(_node: HTMLElement, params: { duration: number }): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
     }
-    const centerX = window.innerWidth / 2;
-    const centerY = (window.innerHeight + 32) / 2;
-    const x = Math.max(-48, Math.min(48, Math.round((origin.x - centerX) * 0.25)));
-    const y = Math.max(-36, Math.min(36, Math.round((origin.y - centerY) * 0.25)));
-    return { x, y };
-  });
+    return {
+      duration: params.duration,
+      easing: cubicOut,
+      css: (t) => `opacity: ${t.toFixed(3)};`,
+    };
+  }
+
+  function macWindow(
+    node: HTMLElement,
+    params: { origin: Origin | null; duration: number; easing: (t: number) => number },
+  ): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
+    }
+    const backdrop = node.parentElement;
+    const baseTop = backdrop ? backdrop.getBoundingClientRect().top : 32;
+    const centerX = node.offsetLeft + node.offsetWidth / 2;
+    const centerY = baseTop + node.offsetTop + node.offsetHeight / 2;
+    const dx = params.origin ? params.origin.x - centerX : 0;
+    const dy = params.origin ? params.origin.y - centerY : 24;
+    return {
+      duration: params.duration,
+      easing: params.easing,
+      css: (t) => {
+        const inv = 1 - t;
+        const x = dx * inv;
+        const y = dy * inv;
+        const scaleX = 0.14 + 0.86 * Math.pow(t, 0.85);
+        const scaleY = 0.1 + 0.9 * Math.pow(t, 1.15);
+        const opacity = Math.min(1, t * 2.5);
+        return `transform: translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}); opacity: ${opacity.toFixed(3)};`;
+      },
+    };
+  }
 
   const current = $derived(music.room?.current ?? null);
   const queue = $derived(music.room?.queue ?? []);
@@ -79,14 +115,19 @@
 
 <svelte:window {onkeydown} />
 
-<div class="group-music-popup__backdrop" role="presentation" {onpointerdown}>
+<div
+  class="group-music-popup__backdrop"
+  role="presentation"
+  transition:backdropFade|global={{ duration: 220 }}
+  {onpointerdown}
+>
   <div
     class="group-music-popup"
     role="dialog"
     aria-modal="true"
     aria-labelledby="group-music-popup-title"
-    style:--enter-x="{enterOffset.x}px"
-    style:--enter-y="{enterOffset.y}px"
+    in:macWindow|global={{ origin, duration: 320, easing: cubicOut }}
+    out:macWindow|global={{ origin, duration: 220, easing: cubicIn }}
   >
     <header class="group-music-popup__header">
       <h2 id="group-music-popup-title" class="group-music-popup__title">{t("music.title")}</h2>
@@ -251,7 +292,6 @@
     place-items: center;
     padding: 16px;
     background: rgba(0, 0, 0, 0.55);
-    animation: group-music-popup-fade 0.15s ease-out;
   }
 
   .group-music-popup {
@@ -263,7 +303,7 @@
     border-radius: 10px;
     background: var(--background-color);
     overflow: hidden;
-    animation: group-music-popup-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
   }
 
   .group-music-popup__header {
@@ -544,29 +584,5 @@
     border: 1px solid var(--border-color);
     font-size: var(--tiny-font-size);
     color: var(--subtle-color);
-  }
-
-  @keyframes group-music-popup-fade {
-    from {
-      opacity: 0;
-    }
-  }
-
-  @keyframes group-music-popup-in {
-    from {
-      opacity: 0;
-      transform: translate(var(--enter-x, 0px), var(--enter-y, 12px)) scale(0.93);
-    }
-    to {
-      opacity: 1;
-      transform: translate(0, 0) scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .group-music-popup__backdrop,
-    .group-music-popup {
-      animation: none;
-    }
   }
 </style>
