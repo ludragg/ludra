@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.7.1",
+    "notes": {
+      "pt": {
+        "features": [
+          "A janela de música em chamadas em grupo agora abre e fecha com animação a partir do botão clicado."
+        ],
+        "fixes": []
+      },
+      "en": {
+        "features": ["The group call music popup now animates smoothly out from and back into the button you clicked."],
+        "fixes": []
+      }
+    }
+  },
+  {
     "version": "0.7.0",
     "notes": {
       "pt": {
