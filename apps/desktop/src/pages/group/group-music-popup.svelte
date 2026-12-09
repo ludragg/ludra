@@ -27,9 +27,15 @@
   const preferredWidth = 420;
   const preferredMaxHeight = 480;
   const minimumSpaceBelow = 220;
+  const menuWidth = 172;
+
+  type InputMenu = { x: number; y: number; start: number; end: number };
 
   let input = $state(music.query);
   let popup = $state<HTMLElement | null>(null);
+  let searchInput = $state<HTMLInputElement | null>(null);
+  let inputMenu = $state<InputMenu | null>(null);
+  let inputMenuEl = $state<HTMLElement | null>(null);
   let viewport = $state({ width: window.innerWidth, height: window.innerHeight });
   let anchorRect = $state<DOMRect | null>(untrack(() => anchor?.getBoundingClientRect() ?? null));
 
@@ -56,9 +62,18 @@
       if (!target) {
         return;
       }
-      if (popup?.contains(target) || anchor?.contains(target) || bar?.contains(target)) {
+      if (inputMenu && !inputMenuEl?.contains(target)) {
+        inputMenu = null;
+      }
+      if (
+        popup?.contains(target) ||
+        anchor?.contains(target) ||
+        bar?.contains(target) ||
+        inputMenuEl?.contains(target)
+      ) {
         return;
       }
+      inputMenu = null;
       onclose();
     };
     window.addEventListener("pointerdown", dismiss, true);
@@ -204,11 +219,98 @@
     music.clearSearch();
   }
 
+  const menuPosition = $derived.by(() => {
+    if (!inputMenu) {
+      return null;
+    }
+    const hasSelection = inputMenu.end > inputMenu.start;
+    const itemCount = 1 + (hasSelection ? 2 : 0) + (input.length > 0 ? 1 : 0);
+    const height = itemCount * 34 + 12;
+    return {
+      left: Math.round(Math.max(8, Math.min(inputMenu.x, viewport.width - menuWidth - 8))),
+      top: Math.round(Math.max(titleBar + 8, Math.min(inputMenu.y, viewport.height - height - 8))),
+      hasSelection,
+    };
+  });
+
+  function openInputMenu(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const focused = document.activeElement === searchInput;
+    const start = focused ? (searchInput?.selectionStart ?? input.length) : input.length;
+    const end = focused ? (searchInput?.selectionEnd ?? input.length) : input.length;
+    inputMenu = { x: event.clientX, y: event.clientY, start, end };
+  }
+
+  async function pasteFromMenu() {
+    const range = inputMenu;
+    inputMenu = null;
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text) {
+        searchInput?.focus();
+        return;
+      }
+      const start = range ? range.start : input.length;
+      const end = range ? range.end : input.length;
+      const next = `${input.slice(0, start)}${text}${input.slice(end)}`;
+      handleInput(next);
+      const caret = start + text.length;
+      requestAnimationFrame(() => {
+        searchInput?.focus();
+        searchInput?.setSelectionRange(caret, caret);
+      });
+    } catch {
+      searchInput?.focus();
+    }
+  }
+
+  async function copyFromMenu() {
+    const range = inputMenu;
+    inputMenu = null;
+    if (!range || range.end <= range.start) {
+      return;
+    }
+    await navigator.clipboard.writeText(input.slice(range.start, range.end)).catch(() => undefined);
+    requestAnimationFrame(() => {
+      searchInput?.focus();
+      searchInput?.setSelectionRange(range.start, range.end);
+    });
+  }
+
+  async function cutFromMenu() {
+    const range = inputMenu;
+    inputMenu = null;
+    if (!range || range.end <= range.start) {
+      return;
+    }
+    await navigator.clipboard.writeText(input.slice(range.start, range.end)).catch(() => undefined);
+    const next = `${input.slice(0, range.start)}${input.slice(range.end)}`;
+    handleInput(next);
+    requestAnimationFrame(() => {
+      searchInput?.focus();
+      searchInput?.setSelectionRange(range.start, range.start);
+    });
+  }
+
+  function selectAllFromMenu() {
+    inputMenu = null;
+    requestAnimationFrame(() => {
+      searchInput?.focus();
+      searchInput?.select();
+    });
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== "Escape" || event.defaultPrevented) {
       return;
     }
     event.preventDefault();
+    if (inputMenu) {
+      inputMenu = null;
+      searchInput?.focus();
+      return;
+    }
     if (input || searchingView) {
       clearInput();
       return;
@@ -284,8 +386,9 @@
 
     <div class="group-music-popup__scroll">
       <div class="group-music-popup__top">
-        <form class="group-music-popup__search" onsubmit={submitSearch}>
+        <form class="group-music-popup__search" onsubmit={submitSearch} oncontextmenu={openInputMenu}>
           <input
+            bind:this={searchInput}
             class="group-music-popup__input"
             type="search"
             value={input}
@@ -406,6 +509,111 @@
     </div>
   </div>
 </div>
+
+{#if inputMenu && menuPosition}
+  <div
+    bind:this={inputMenuEl}
+    class="group-music-popup__menu"
+    role="menu"
+    style:left="{menuPosition.left}px"
+    style:top="{menuPosition.top}px"
+    style:width="{menuWidth}px"
+  >
+    {#if menuPosition.hasSelection}
+      <button
+        type="button"
+        class="group-music-popup__menu-item"
+        role="menuitem"
+        onpointerdown={(event) => event.preventDefault()}
+        onclick={() => void cutFromMenu()}
+      >
+        <svg
+          class="group-music-popup__menu-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+        </svg>
+        {t("music.cut")}
+      </button>
+      <button
+        type="button"
+        class="group-music-popup__menu-item"
+        role="menuitem"
+        onpointerdown={(event) => event.preventDefault()}
+        onclick={() => void copyFromMenu()}
+      >
+        <svg
+          class="group-music-popup__menu-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="9" y="9" width="13" height="13" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+        {t("music.copy")}
+      </button>
+    {/if}
+    <button
+      type="button"
+      class="group-music-popup__menu-item"
+      role="menuitem"
+      onpointerdown={(event) => event.preventDefault()}
+      onclick={() => void pasteFromMenu()}
+    >
+      <svg
+        class="group-music-popup__menu-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="8" y="2" width="8" height="4" rx="1" />
+        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      </svg>
+      {t("music.paste")}
+    </button>
+    {#if input.length > 0}
+      <button
+        type="button"
+        class="group-music-popup__menu-item"
+        role="menuitem"
+        onpointerdown={(event) => event.preventDefault()}
+        onclick={selectAllFromMenu}
+      >
+        <svg
+          class="group-music-popup__menu-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M7 8h10M7 12h10M7 16h6" />
+        </svg>
+        {t("music.selectAll")}
+      </button>
+    {/if}
+  </div>
+{/if}
 
 <style>
   .group-music-popup {
@@ -755,6 +963,53 @@
     color: var(--subtle-color);
   }
 
+  .group-music-popup__menu {
+    position: fixed;
+    z-index: 100;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--background-color);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    animation: group-music-menu-in 0.12s ease-out;
+  }
+
+  .group-music-popup__menu-item {
+    width: 100%;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted-color);
+    font-size: var(--hint-font-size);
+    text-align: left;
+    transition: background ease 0.1s;
+  }
+
+  .group-music-popup__menu-item:hover,
+  .group-music-popup__menu-item:focus-visible {
+    background: var(--hover-color);
+  }
+
+  .group-music-popup__menu-icon {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--subtle-color);
+  }
+
+  @keyframes group-music-menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
   @keyframes group-music-header-in {
     from {
       opacity: 0;
@@ -772,7 +1027,8 @@
   @media (prefers-reduced-motion: reduce) {
     .group-music-popup__header,
     .group-music-popup__top,
-    .group-music-popup__content {
+    .group-music-popup__content,
+    .group-music-popup__menu {
       animation: none;
     }
   }
