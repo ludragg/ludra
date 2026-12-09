@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.7.2",
+    "notes": {
+      "pt": {
+        "features": [
+          "Quando não dá para compartilhar a tela, o Ludra agora explica o motivo, e avisa quando a transmissão está sem o som do PC."
+        ],
+        "fixes": [
+          "Compartilhar tela voltou a funcionar no Windows 10 e no Windows 11 anterior ao 24H2. Nessas versões, o Windows mostra uma borda amarela em volta do que está sendo compartilhado.",
+          "Trocar de tela rapidamente durante a transmissão não mostra mais um erro falso."
+        ]
+      },
+      "en": {
+        "features": [
+          "When screen sharing can't start, Ludra now tells you why, and warns you when the stream has no PC sound."
+        ],
+        "fixes": [
+          "Screen sharing works again on Windows 10 and on Windows 11 before 24H2. On these versions, Windows draws a yellow border around what you share.",
+          "Quickly switching screens while streaming no longer shows a false error."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.7.1",
     "notes": {
       "pt": {
