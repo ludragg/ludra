@@ -654,6 +654,8 @@ export const en: Messages = {
     pause: "Pause",
     skip: "Skip",
     volume: "Music volume",
+    muteVolume: "Mute music",
+    unmuteVolume: "Unmute music",
     synced: "Synced",
     syncing: "Syncing…",
     syncingCount: "Syncing ({ready}/{total})…",

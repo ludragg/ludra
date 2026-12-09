@@ -652,6 +652,8 @@ export const pt = {
     pause: "Pausar",
     skip: "Pular",
     volume: "Volume da música",
+    muteVolume: "Silenciar música",
+    unmuteVolume: "Ativar som da música",
     synced: "Sincronizado",
     syncing: "Sincronizando…",
     syncingCount: "Sincronizando ({ready}/{total})…",

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
@@ -10,7 +11,25 @@
   const listenerCount = $derived(music.room?.listenerCount ?? 0);
   const readyCount = $derived(music.room?.readyCount ?? 0);
   const volume = $derived(preferences.values.musicVolume);
+  const muted = $derived(volume === 0);
   const cover = $derived(music.thumbs[current.videoId] ?? "");
+  let lastVolume = $state(untrack(() => (preferences.values.musicVolume > 0 ? preferences.values.musicVolume : 50)));
+
+  function setVolume(next: number) {
+    if (next > 0) {
+      lastVolume = next;
+    }
+    music.setVolume(next);
+  }
+
+  function toggleMute() {
+    if (volume > 0) {
+      lastVolume = volume;
+      music.setVolume(0);
+      return;
+    }
+    music.setVolume(lastVolume > 0 ? lastVolume : 50);
+  }
   const statusBadge = $derived.by(() => {
     if (music.buffering) {
       if (listenerCount > 0) {
@@ -107,24 +126,36 @@
   {/if}
 
   <div class="group-music-now__volume">
-    <svg
-      class="group-music-now__volume-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
+    <button
+      type="button"
+      class="group-music-now__volume-btn"
+      class:group-music-now__volume-btn--muted={muted}
+      aria-label={muted ? t("music.unmuteVolume") : t("music.muteVolume")}
+      data-tooltip={muted ? t("music.unmuteVolume") : t("music.muteVolume")}
+      aria-pressed={muted}
+      onclick={toggleMute}
     >
-      <path d="M11 5 6 9H2v6h4l5 4V5z" />
-      {#if volume > 0}
-        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      {/if}
-      {#if volume > 50}
-        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-      {/if}
-    </svg>
+      <svg
+        class="group-music-now__volume-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        {#if muted}
+          <path d="m22 9-6 6M16 9l6 6" />
+        {:else}
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          {#if volume > 50}
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          {/if}
+        {/if}
+      </svg>
+    </button>
     <input
       class="group-music-now__slider"
       type="range"
@@ -133,7 +164,7 @@
       value={volume}
       aria-label={t("music.volume")}
       style:--fill="{volume}%"
-      oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
+      oninput={(event) => setVolume(Number(event.currentTarget.value))}
     />
     <span class="group-music-now__volume-value">{volume}%</span>
   </div>
@@ -390,10 +421,36 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .group-music-now__volume-btn {
+    width: 24px;
+    height: 24px;
+    padding: 5px;
+    margin-left: -4px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--subtle-color);
+    display: grid;
+    place-items: center;
+    flex: none;
+    transition:
+      background ease 0.1s,
+      color ease 0.1s;
+  }
+
+  .group-music-now__volume-btn:hover {
+    background: var(--active-color);
+    color: var(--muted-color);
+  }
+
+  .group-music-now__volume-btn--muted {
+    color: var(--muted-color);
+  }
+
   .group-music-now__volume-icon {
     width: 14px;
     height: 14px;
-    flex: none;
+    display: block;
   }
 
   .group-music-now__slider {
