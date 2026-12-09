@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
@@ -10,7 +11,25 @@
   const listenerCount = $derived(music.room?.listenerCount ?? 0);
   const readyCount = $derived(music.room?.readyCount ?? 0);
   const volume = $derived(preferences.values.musicVolume);
+  const muted = $derived(volume === 0);
   const cover = $derived(music.thumbs[current.videoId] ?? "");
+  let lastVolume = $state(untrack(() => (preferences.values.musicVolume > 0 ? preferences.values.musicVolume : 50)));
+
+  function setVolume(next: number) {
+    if (next > 0) {
+      lastVolume = next;
+    }
+    music.setVolume(next);
+  }
+
+  function toggleMute() {
+    if (volume > 0) {
+      lastVolume = volume;
+      music.setVolume(0);
+      return;
+    }
+    music.setVolume(lastVolume > 0 ? lastVolume : 50);
+  }
   const statusBadge = $derived.by(() => {
     if (music.buffering) {
       if (listenerCount > 0) {
@@ -29,7 +48,14 @@
   <div class="group-music-now__head">
     <span class="group-music-now__label">{t("music.nowPlaying")}</span>
     <span class="group-music-now__badge" class:group-music-now__badge--paused={music.paused}>
-      {statusBadge}
+      {#if music.playing && !music.buffering}
+        <span class="group-music-now__eq" aria-hidden="true">
+          <i class="group-music-now__eq-bar"></i>
+          <i class="group-music-now__eq-bar"></i>
+          <i class="group-music-now__eq-bar"></i>
+        </span>
+      {/if}
+      <span>{statusBadge}</span>
     </span>
   </div>
 
@@ -100,24 +126,36 @@
   {/if}
 
   <div class="group-music-now__volume">
-    <svg
-      class="group-music-now__volume-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
+    <button
+      type="button"
+      class="group-music-now__volume-btn"
+      class:group-music-now__volume-btn--muted={muted}
+      aria-label={muted ? t("music.unmuteVolume") : t("music.muteVolume")}
+      data-tooltip={muted ? t("music.unmuteVolume") : t("music.muteVolume")}
+      aria-pressed={muted}
+      onclick={toggleMute}
     >
-      <path d="M11 5 6 9H2v6h4l5 4V5z" />
-      {#if volume > 0}
-        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      {/if}
-      {#if volume > 50}
-        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-      {/if}
-    </svg>
+      <svg
+        class="group-music-now__volume-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        {#if muted}
+          <path d="m22 9-6 6M16 9l6 6" />
+        {:else}
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          {#if volume > 50}
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          {/if}
+        {/if}
+      </svg>
+    </button>
     <input
       class="group-music-now__slider"
       type="range"
@@ -126,7 +164,7 @@
       value={volume}
       aria-label={t("music.volume")}
       style:--fill="{volume}%"
-      oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
+      oninput={(event) => setVolume(Number(event.currentTarget.value))}
     />
     <span class="group-music-now__volume-value">{volume}%</span>
   </div>
@@ -160,6 +198,9 @@
   }
 
   .group-music-now__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -169,6 +210,51 @@
     padding: 2px 6px;
     flex: none;
     white-space: nowrap;
+  }
+
+  .group-music-now__eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1.5px;
+    height: 9px;
+    flex: none;
+  }
+
+  .group-music-now__eq-bar {
+    display: block;
+    width: 2px;
+    height: 3px;
+    border-radius: 1px;
+    background: var(--brand-color);
+  }
+
+  .group-music-now__eq-bar:nth-child(1) {
+    animation: group-music-now-eq 0.9s ease-in-out infinite;
+  }
+
+  .group-music-now__eq-bar:nth-child(2) {
+    animation: group-music-now-eq 0.72s ease-in-out 0.18s infinite;
+  }
+
+  .group-music-now__eq-bar:nth-child(3) {
+    animation: group-music-now-eq 0.84s ease-in-out 0.34s infinite;
+  }
+
+  @keyframes group-music-now-eq {
+    0%,
+    100% {
+      height: 3px;
+    }
+    50% {
+      height: 9px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-music-now__eq-bar {
+      animation: none;
+      height: 6px;
+    }
   }
 
   .group-music-now__badge--paused {
@@ -335,10 +421,36 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .group-music-now__volume-btn {
+    width: 24px;
+    height: 24px;
+    padding: 5px;
+    margin-left: -4px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--subtle-color);
+    display: grid;
+    place-items: center;
+    flex: none;
+    transition:
+      background ease 0.1s,
+      color ease 0.1s;
+  }
+
+  .group-music-now__volume-btn:hover {
+    background: var(--active-color);
+    color: var(--muted-color);
+  }
+
+  .group-music-now__volume-btn--muted {
+    color: var(--muted-color);
+  }
+
   .group-music-now__volume-icon {
     width: 14px;
     height: 14px;
-    flex: none;
+    display: block;
   }
 
   .group-music-now__slider {

@@ -1,22 +1,50 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
+  import { cubicOut } from "svelte/easing";
+  import { fly, type TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
   import { formatMusicTime, music } from "@/stores/music.svelte";
 
   let { queue }: { queue: MusicTrack[] } = $props();
+
+  const totalDuration = $derived(
+    queue.reduce((sum, item) => sum + (item.durationSeconds > 0 ? item.durationSeconds : 0), 0),
+  );
+
+  function reducedMotion(): boolean {
+    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function queueFlip(node: Element, animation: { from: DOMRect; to: DOMRect }) {
+    return flip(node, animation, { duration: reducedMotion() ? 0 : 220, easing: cubicOut });
+  }
+
+  function queueItem(node: Element): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
+    }
+    return fly(node, { y: 8, duration: 180, easing: cubicOut });
+  }
 </script>
 
 <section class="group-music-queue" aria-label={t("music.queue")}>
   <div class="group-music-queue__head">
     <span>{t("music.queue")}</span>
-    <span>{t("music.queueCount", { count: queue.length })}</span>
+    <span class="group-music-queue__summary">
+      <span>{t("music.queueCount", { count: queue.length })}</span>
+      {#if totalDuration > 0}
+        <span aria-hidden="true">·</span>
+        <span class="group-music-queue__total">{formatMusicTime(totalDuration)}</span>
+      {/if}
+    </span>
   </div>
   {#if queue.length > 0}
     <div class="group-music-queue__list">
       {#each queue as item, index (item.itemId)}
         {@const thumb = music.thumbs[item.videoId] ?? ""}
-        <div class="group-music-queue__row">
+        <div class="group-music-queue__row" animate:queueFlip transition:queueItem>
           <span class="group-music-queue__index">{index + 1}</span>
           <span class="group-music-queue__thumb">
             {#if thumb}
@@ -61,7 +89,7 @@
       {/each}
     </div>
   {:else}
-    <div class="group-music-queue__empty">
+    <div class="group-music-queue__empty" in:queueItem>
       <span>{t("music.queueEmpty")}</span>
     </div>
   {/if}
@@ -85,6 +113,18 @@
     justify-content: space-between;
     align-items: center;
     flex: none;
+  }
+
+  .group-music-queue__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .group-music-queue__total {
+    color: var(--muted-color);
+    opacity: 0.78;
   }
 
   .group-music-queue__list {
