@@ -665,7 +665,7 @@ export const pt = {
     results: "Resultados",
     addedBy: "adicionada por {name}",
     add: "Adicionar à fila",
-    added: "Na fila",
+    added: "Adicionado",
     remove: "Remover da fila",
     nowPlaying: "Tocando agora",
     playingNow: "Tocando",
