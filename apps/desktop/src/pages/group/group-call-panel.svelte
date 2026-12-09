@@ -25,28 +25,8 @@
 
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
   let picking = $state(false);
-  let musicOrigin = $state<{ x: number; y: number } | null>(null);
   let musicButton = $state<HTMLButtonElement | null>(null);
-
-  function captureOrigin(target: EventTarget | null) {
-    const element = target instanceof HTMLElement ? target : musicButton;
-    if (!element) {
-      musicOrigin = null;
-      return;
-    }
-    const rect = element.getBoundingClientRect();
-    musicOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  }
-
-  function toggleMusic(event: MouseEvent) {
-    captureOrigin(event.currentTarget);
-    music.togglePopup();
-  }
-
-  function openMusicFromBar(event: MouseEvent) {
-    captureOrigin(event.currentTarget);
-    music.openPopup();
-  }
+  let musicBar = $state<HTMLDivElement | null>(null);
 
   const elapsed = new Elapsed();
   onDestroy(() => elapsed.stop());
@@ -301,7 +281,9 @@
     </div>
   {:else}
     {#if music.active}
-      <GroupMusicBar onopen={openMusicFromBar} />
+      <div class="group-call__music-bar" bind:this={musicBar}>
+        <GroupMusicBar onopen={() => music.togglePopup()} />
+      </div>
     {/if}
     <div class="group-call__controls">
       <button
@@ -362,7 +344,7 @@
         aria-label={t("music.open")}
         data-tooltip={t("music.open")}
         aria-pressed={music.popupOpen || music.listening}
-        onclick={toggleMusic}
+        onclick={() => music.togglePopup()}
       >
         <CallIcon name="music" />
         {#if music.active && !music.listening}
@@ -387,7 +369,7 @@
 {/if}
 
 {#if call && music.popupOpen}
-  <GroupMusicPopup origin={musicOrigin} onclose={() => music.closePopup()} />
+  <GroupMusicPopup anchor={musicButton} bar={musicBar} onclose={() => music.closePopup()} />
 {/if}
 
 <style>
@@ -539,6 +521,10 @@
   .group-call__button--off:hover {
     background: var(--muted-color);
     color: var(--on-brand-color);
+  }
+
+  .group-call__music-bar {
+    display: contents;
   }
 
   .group-call__button--music-trigger {

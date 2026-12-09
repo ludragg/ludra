@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { cubicIn, quartOut } from "svelte/easing";
   import type { TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
@@ -8,43 +9,116 @@
   import GroupMusicQueue from "./group-music-queue.svelte";
   import GroupMusicSearch from "./group-music-search.svelte";
 
-  type Origin = { x: number; y: number };
-
-  let { origin = null, onclose }: { origin?: Origin | null; onclose: () => void } = $props();
+  let {
+    anchor = null,
+    bar = null,
+    onclose,
+  }: {
+    anchor?: HTMLElement | null;
+    bar?: HTMLElement | null;
+    onclose: () => void;
+  } = $props();
 
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)/i;
   const videoIdPattern = /^[\w-]{11}$/;
+  const gap = 10;
+  const margin = 12;
+  const titleBar = 32;
+  const preferredWidth = 420;
+  const preferredMaxHeight = 480;
+  const minimumSpaceBelow = 220;
 
   let input = $state(music.query);
+  let popup = $state<HTMLElement | null>(null);
+  let viewport = $state({ width: window.innerWidth, height: window.innerHeight });
+  let anchorRect = $state<DOMRect | null>(untrack(() => anchor?.getBoundingClientRect() ?? null));
+
+  function measure() {
+    viewport = { width: window.innerWidth, height: window.innerHeight };
+    anchorRect = anchor?.getBoundingClientRect() ?? null;
+  }
+
+  $effect(() => {
+    void [anchor, music.active];
+    measure();
+    const container = anchor?.closest(".group-call") ?? anchor;
+    if (!container || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    const dismiss = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) {
+        return;
+      }
+      if (popup?.contains(target) || anchor?.contains(target) || bar?.contains(target)) {
+        return;
+      }
+      onclose();
+    };
+    window.addEventListener("pointerdown", dismiss, true);
+    return () => window.removeEventListener("pointerdown", dismiss, true);
+  });
+
+  const placement = $derived.by(() => {
+    const width = Math.min(preferredWidth, viewport.width - margin * 2);
+    if (!anchorRect) {
+      return {
+        side: "below" as const,
+        width,
+        left: Math.round((viewport.width - width) / 2),
+        top: titleBar + margin + 48,
+        bottom: null as number | null,
+        maxHeight: Math.min(preferredMaxHeight, Math.max(180, viewport.height - titleBar - margin * 2 - 48)),
+      };
+    }
+    const centerX = (anchorRect.left + anchorRect.right) / 2;
+    const left = Math.round(Math.max(margin, Math.min(centerX - width / 2, viewport.width - width - margin)));
+    const spaceBelow = viewport.height - (anchorRect.bottom + gap) - margin;
+    const spaceAbove = anchorRect.top - gap - (titleBar + margin);
+    if (spaceBelow < minimumSpaceBelow && spaceAbove > spaceBelow) {
+      return {
+        side: "above" as const,
+        width,
+        left,
+        top: null as number | null,
+        bottom: Math.round(viewport.height - (anchorRect.top - gap)),
+        maxHeight: Math.min(preferredMaxHeight, Math.max(180, spaceAbove)),
+      };
+    }
+    return {
+      side: "below" as const,
+      width,
+      left,
+      top: Math.round(anchorRect.bottom + gap),
+      bottom: null as number | null,
+      maxHeight: Math.min(preferredMaxHeight, Math.max(180, spaceBelow)),
+    };
+  });
 
   function reducedMotion(): boolean {
     return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  function backdropFade(_node: HTMLElement, params: { duration: number }): TransitionConfig {
+  function macWindow(node: HTMLElement, params: { duration: number; easing: (t: number) => number }): TransitionConfig {
     if (reducedMotion()) {
       return { duration: 0 };
     }
-    return {
-      duration: params.duration,
-      easing: quartOut,
-      css: (t) => `background-color: rgba(0, 0, 0, ${(0.55 * Math.max(0, Math.min(1, t))).toFixed(3)});`,
-    };
-  }
-
-  function macWindow(
-    node: HTMLElement,
-    params: { origin: Origin | null; duration: number; easing: (t: number) => number },
-  ): TransitionConfig {
-    if (reducedMotion()) {
-      return { duration: 0 };
-    }
-    const backdrop = node.parentElement;
-    const base = backdrop ? backdrop.getBoundingClientRect() : { left: 0, top: 32 };
-    const nodeLeft = base.left + node.offsetLeft;
-    const nodeTop = base.top + node.offsetTop;
-    const ox = params.origin ? params.origin.x - nodeLeft : node.offsetWidth / 2;
-    const oy = params.origin ? params.origin.y - nodeTop : node.offsetHeight;
+    const rect = anchor?.getBoundingClientRect() ?? anchorRect;
+    const nodeLeft = placement.left;
+    const nodeTop =
+      placement.side === "below" ? (placement.top ?? 0) : viewport.height - (placement.bottom ?? 0) - node.offsetHeight;
+    const ox = rect ? rect.left + rect.width / 2 - nodeLeft : node.offsetWidth / 2;
+    const oy = rect
+      ? rect.top + rect.height / 2 - nodeTop
+      : placement.side === "below"
+        ? -gap
+        : node.offsetHeight + gap;
     return {
       duration: params.duration,
       easing: params.easing,
@@ -52,7 +126,7 @@
         const p = Math.max(0, Math.min(1, t));
         const scaleX = 0.08 + 0.92 * Math.pow(p, 0.78);
         const scaleY = 0.06 + 0.94 * Math.pow(p, 1.18);
-        const radius = 10 + 22 * (1 - p);
+        const radius = 12 + 20 * (1 - p);
         const opacity = Math.min(1, p * 5.5);
         return `transform-origin: ${ox.toFixed(1)}px ${oy.toFixed(1)}px; transform: scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}); border-radius: ${radius.toFixed(1)}px; opacity: ${opacity.toFixed(3)};`;
       },
@@ -93,12 +167,6 @@
     music.clearSearch();
   }
 
-  function onpointerdown(event: PointerEvent) {
-    if (event.target === event.currentTarget) {
-      onclose();
-    }
-  }
-
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== "Escape" || event.defaultPrevented) {
       return;
@@ -109,79 +177,139 @@
       return;
     }
     onclose();
+    anchor?.focus();
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onresize={measure} />
 
 <div
-  class="group-music-popup__backdrop"
-  role="presentation"
-  transition:backdropFade|global={{ duration: 280 }}
-  {onpointerdown}
+  bind:this={popup}
+  class="group-music-popup"
+  role="dialog"
+  tabindex="-1"
+  aria-labelledby="group-music-popup-title"
+  style:width="{placement.width}px"
+  style:left="{placement.left}px"
+  style:top={placement.top !== null ? `${placement.top}px` : undefined}
+  style:bottom={placement.bottom !== null ? `${placement.bottom}px` : undefined}
+  style:max-height="{placement.maxHeight}px"
+  in:macWindow|global={{ duration: 340, easing: quartOut }}
+  out:macWindow|global={{ duration: 240, easing: cubicIn }}
+  {@attach (card) => card.focus({ preventScroll: true })}
 >
-  <div
-    class="group-music-popup"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="group-music-popup-title"
-    in:macWindow|global={{ origin, duration: 380, easing: quartOut }}
-    out:macWindow|global={{ origin, duration: 280, easing: cubicIn }}
-  >
-    <header class="group-music-popup__header">
-      <h2 id="group-music-popup-title" class="group-music-popup__title">{t("music.title")}</h2>
-      {#if listenerCount > 0}
-        <span class="group-music-popup__listeners">{t("music.listeners", { count: listenerCount })}</span>
-      {/if}
-      <button
-        type="button"
-        class="group-music-popup__listen"
-        class:group-music-popup__listen--off={!music.listening}
-        role="switch"
-        aria-checked={music.listening}
-        onclick={() => music.setListening(!music.listening)}
+  <header class="group-music-popup__header">
+    <h2 id="group-music-popup-title" class="group-music-popup__title">{t("music.title")}</h2>
+    {#if listenerCount > 0}
+      <span class="group-music-popup__listeners">{t("music.listeners", { count: listenerCount })}</span>
+    {/if}
+    <button
+      type="button"
+      class="group-music-popup__listen"
+      class:group-music-popup__listen--off={!music.listening}
+      role="switch"
+      aria-checked={music.listening}
+      onclick={() => music.setListening(!music.listening)}
+    >
+      <span>{t("music.listen")}</span>
+      <span class="group-music-popup__switch" class:group-music-popup__switch--on={music.listening} aria-hidden="true"
+      ></span>
+    </button>
+    <button
+      type="button"
+      class="group-music-popup__close"
+      aria-label={t("music.close")}
+      data-tooltip={t("music.close")}
+      onclick={onclose}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
       >
-        <span>{t("music.listen")}</span>
-        <span class="group-music-popup__switch" class:group-music-popup__switch--on={music.listening} aria-hidden="true"
-        ></span>
-      </button>
-      <button
-        type="button"
-        class="group-music-popup__close"
-        aria-label={t("music.close")}
-        data-tooltip={t("music.close")}
-        onclick={onclose}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
-    </header>
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
+  </header>
 
-    <div class="group-music-popup__scroll">
-      <div class="group-music-popup__top">
-        <form class="group-music-popup__search" onsubmit={submitSearch}>
-          <input
-            class="group-music-popup__input"
-            type="search"
-            value={input}
-            placeholder={t("music.searchPlaceholder")}
-            aria-label={t("music.searchPlaceholder")}
-            oninput={(event) => handleInput(event.currentTarget.value)}
-          />
-          {#if input}
+  <div class="group-music-popup__scroll">
+    <div class="group-music-popup__top">
+      <form class="group-music-popup__search" onsubmit={submitSearch}>
+        <input
+          class="group-music-popup__input"
+          type="search"
+          value={input}
+          placeholder={t("music.searchPlaceholder")}
+          aria-label={t("music.searchPlaceholder")}
+          oninput={(event) => handleInput(event.currentTarget.value)}
+        />
+        {#if input}
+          <button
+            type="button"
+            class="group-music-popup__clear"
+            aria-label={t("music.clearSearch")}
+            onclick={clearInput}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        {/if}
+        <button
+          type="submit"
+          class="group-music-popup__search-btn"
+          class:group-music-popup__search-btn--ready={Boolean(trimmedInput)}
+          disabled={!trimmedInput}
+          aria-label={t("music.searchSubmit")}
+          data-tooltip={t("music.searchSubmit")}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        </button>
+      </form>
+
+      {#if banner}
+        <div class="group-music-popup__banner" role="status">
+          <svg
+            class="group-music-popup__banner-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <path d="M12 9v4M12 17h.01" />
+          </svg>
+          <span class="group-music-popup__banner-text">{banner}</span>
+          {#if music.notice && !music.actionError}
             <button
               type="button"
-              class="group-music-popup__clear"
-              aria-label={t("music.clearSearch")}
-              onclick={clearInput}
+              class="group-music-popup__banner-close"
+              aria-label={t("music.dismissNotice")}
+              onclick={() => music.dismissNotice()}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -195,113 +323,45 @@
               </svg>
             </button>
           {/if}
-          <button
-            type="submit"
-            class="group-music-popup__search-btn"
-            class:group-music-popup__search-btn--ready={Boolean(trimmedInput)}
-            disabled={!trimmedInput}
-            aria-label={t("music.searchSubmit")}
-            data-tooltip={t("music.searchSubmit")}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-          </button>
-        </form>
-
-        {#if banner}
-          <div class="group-music-popup__banner" role="status">
-            <svg
-              class="group-music-popup__banner-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-              <path d="M12 9v4M12 17h.01" />
-            </svg>
-            <span class="group-music-popup__banner-text">{banner}</span>
-            {#if music.notice && !music.actionError}
-              <button
-                type="button"
-                class="group-music-popup__banner-close"
-                aria-label={t("music.dismissNotice")}
-                onclick={() => music.dismissNotice()}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </button>
-            {/if}
-          </div>
-        {/if}
-      </div>
-
-      {#if searchingView}
-        <GroupMusicSearch
-          {current}
-          queueLength={queue.length}
-          {isDirectLink}
-          onretry={() => void music.search(input)}
-          onclear={clearInput}
-        />
-      {:else if current}
-        <GroupMusicNow {current} />
-        <GroupMusicQueue {queue} />
-      {:else}
-        <div class="group-music-popup__empty">
-          <span class="group-music-popup__empty-icon">
-            <CallIcon name="music" />
-          </span>
-          <p class="group-music-popup__empty-title">{t("music.emptyTitle")}</p>
-          <p class="group-music-popup__empty-desc">{t("music.emptyBody")}</p>
-          <p class="group-music-popup__privacy">{t("music.privacyHint")}</p>
         </div>
       {/if}
     </div>
+
+    {#if searchingView}
+      <GroupMusicSearch
+        {current}
+        queueLength={queue.length}
+        {isDirectLink}
+        onretry={() => void music.search(input)}
+        onclear={clearInput}
+      />
+    {:else if current}
+      <GroupMusicNow {current} />
+      <GroupMusicQueue {queue} />
+    {:else}
+      <div class="group-music-popup__empty">
+        <span class="group-music-popup__empty-icon">
+          <CallIcon name="music" />
+        </span>
+        <p class="group-music-popup__empty-title">{t("music.emptyTitle")}</p>
+        <p class="group-music-popup__empty-desc">{t("music.emptyBody")}</p>
+        <p class="group-music-popup__privacy">{t("music.privacyHint")}</p>
+      </div>
+    {/if}
   </div>
 </div>
 
 <style>
-  .group-music-popup__backdrop {
-    position: fixed;
-    inset: 32px 0 0;
-    z-index: 20;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    background: rgba(0, 0, 0, 0.55);
-  }
-
   .group-music-popup {
-    width: min(440px, calc(100vw - 32px));
-    max-height: min(520px, calc(100vh - 64px));
+    position: fixed;
+    z-index: 20;
     display: flex;
     flex-direction: column;
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--background-color);
     overflow: hidden;
+    outline: 0;
     will-change: transform, opacity;
   }
 
