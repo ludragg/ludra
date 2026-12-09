@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Logo } from "@/components";
   import { t, type Key } from "@/i18n";
   import { isAround } from "@/helpers/presence";
   import { FriendState, type Friend } from "@/protocol/ludra/v1/models_pb";
@@ -42,6 +43,17 @@
   }
 </script>
 
+{#snippet emptyState(message: string)}
+  {#key tab}
+    <div class="friends__empty">
+      <span class="friends__empty-logo">
+        <Logo size="large" />
+      </span>
+      <p class="friends__empty-text">{message}</p>
+    </div>
+  {/key}
+{/snippet}
+
 {#snippet friendList(title: string, list: Friend[], empty: string)}
   {#if list.length > 0}
     <div class="friends__group">
@@ -72,7 +84,7 @@
       </ul>
     </div>
   {:else}
-    <p class="friends__empty">{empty}</p>
+    {@render emptyState(empty)}
   {/if}
 {/snippet}
 
@@ -129,7 +141,7 @@
     {@render friendList(t("friends.allFriends"), accepted, t("friends.none"))}
   {:else if tab === "pending"}
     {#if incoming.length === 0 && outgoing.length === 0}
-      <p class="friends__empty">{t("friends.noPending")}</p>
+      {@render emptyState(t("friends.noPending"))}
     {/if}
     {#if incoming.length > 0}
       <div class="friends__group">
@@ -193,7 +205,7 @@
         </ul>
       </div>
     {:else}
-      <p class="friends__empty">{t("friends.noBlocked")}</p>
+      {@render emptyState(t("friends.noBlocked"))}
     {/if}
   {:else}
     <FriendsAdd />
@@ -327,8 +339,42 @@
   }
 
   .friends__empty {
+    flex: 1;
+    min-height: 0;
+    padding: 24px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    animation: friends-empty-in 0.18s ease-out;
+  }
+
+  .friends__empty-logo {
+    display: grid;
+    place-items: center;
+    opacity: 0.45;
+  }
+
+  .friends__empty-text {
     margin: 0;
-    padding: 0 8px;
+    max-width: 300px;
+    font-size: var(--body-font-size);
     color: var(--subtle-color);
+    line-height: 1.5;
+  }
+
+  @keyframes friends-empty-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .friends__empty {
+      animation: none;
+    }
   }
 </style>
