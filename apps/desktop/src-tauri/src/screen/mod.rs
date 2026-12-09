@@ -12,6 +12,7 @@ use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, Webview};
 use windows_capture::capture::{CaptureControl, GraphicsCaptureApiHandler};
+use windows_capture::graphics_capture_api::GraphicsCaptureApi;
 use windows_capture::settings::{
     ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
     MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
@@ -42,6 +43,28 @@ pub struct ShareOptions {
     mode: String,
 }
 
+#[derive(Debug, serde::Serialize)]
+#[serde(tag = "code", content = "detail", rename_all = "kebab-case")]
+pub enum ShareError {
+    Unsupported,
+    SourceMissing,
+    Webview(String),
+    Cancelled,
+    Failed(String),
+}
+
+impl ShareError {
+    fn failed(error: impl std::fmt::Display) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct ShareStarted {
+    session: u64,
+    audio: bool,
+}
+
 #[derive(Default)]
 pub struct ScreenState {
     session: Mutex<Option<Session>>,
@@ -63,7 +86,7 @@ pub async fn screen_start(
     state: State<'_, ScreenState>,
     options: ShareOptions,
     audio: Channel<InvokeResponseBody>,
-) -> Result<u64, String> {
+) -> Result<ShareStarted, ShareError> {
     stop(&state);
     let session_id = state.generation.load(Ordering::SeqCst);
     let source = options.source;
@@ -88,8 +111,11 @@ pub async fn screen_start(
         Selection::parse(&options.encoder),
     );
 
-    let session = tauri::async_runtime::spawn_blocking(move || -> Result<Session, String> {
-        let target = sources::resolve(&source).ok_or("source not found")?;
+    let session = tauri::async_runtime::spawn_blocking(move || -> Result<Session, ShareError> {
+        if matches!(GraphicsCaptureApi::is_supported(), Ok(false)) {
+            return Err(ShareError::Unsupported);
+        }
+        let target = sources::resolve(&source).ok_or(ShareError::SourceMissing)?;
         let (buffer_width, buffer_height) = match &target {
             Target::Monitor(monitor) => capture::fit(
                 monitor.width().unwrap_or(width),
@@ -103,7 +129,7 @@ pub async fn screen_start(
         let excluded = bridge::browser_process(&webview).unwrap_or_else(std::process::id);
         let watched = Arc::new(AtomicBool::new(true));
         let flags = Flags {
-            bridge: Arc::new(Bridge::new(webview, size, session_id)?),
+            bridge: Arc::new(Bridge::new(webview, size, session_id).map_err(ShareError::Webview)?),
             watched: watched.clone(),
             publisher,
             handoff,
@@ -120,21 +146,25 @@ pub async fn screen_start(
         })
     })
     .await
-    .map_err(|error| error.to_string())??;
+    .map_err(ShareError::failed)??;
 
+    let audio = session.audio.is_some();
     let previous = {
-        let mut guard = state.session.lock().map_err(|error| error.to_string())?;
+        let mut guard = state.session.lock().map_err(ShareError::failed)?;
         if state.generation.load(Ordering::SeqCst) != session_id {
             drop(guard);
             halt(session);
-            return Err("cancelled".into());
+            return Err(ShareError::Cancelled);
         }
         guard.replace(session)
     };
     if let Some(previous) = previous {
         halt(previous);
     }
-    Ok(session_id)
+    Ok(ShareStarted {
+        session: session_id,
+        audio,
+    })
 }
 
 #[tauri::command]
@@ -172,26 +202,37 @@ fn halt(session: Session) {
     let _ = session.control.stop();
 }
 
-fn begin(target: Target, flags: Flags) -> Result<CaptureControl<Capture, String>, String> {
-    let interval = MinimumUpdateIntervalSettings::Custom(Duration::from_millis(1));
+fn begin(target: Target, flags: Flags) -> Result<CaptureControl<Capture, String>, ShareError> {
     match target {
-        Target::Monitor(monitor) => {
-            Capture::start_free_threaded(settings(monitor, interval, flags))
-        }
-        Target::Window(window) => Capture::start_free_threaded(settings(window, interval, flags)),
+        Target::Monitor(monitor) => Capture::start_free_threaded(settings(monitor, flags)),
+        Target::Window(window) => Capture::start_free_threaded(settings(window, flags)),
     }
-    .map_err(|error| error.to_string())
+    .map_err(ShareError::failed)
 }
 
 fn settings<T: TryInto<windows_capture::settings::GraphicsCaptureItemType>>(
     item: T,
-    interval: MinimumUpdateIntervalSettings,
     flags: Flags,
 ) -> Settings<Flags, T> {
+    let cursor = if GraphicsCaptureApi::is_cursor_settings_supported().unwrap_or(false) {
+        CursorCaptureSettings::WithCursor
+    } else {
+        CursorCaptureSettings::Default
+    };
+    let border = if GraphicsCaptureApi::is_border_settings_supported().unwrap_or(false) {
+        DrawBorderSettings::WithoutBorder
+    } else {
+        DrawBorderSettings::Default
+    };
+    let interval = if GraphicsCaptureApi::is_minimum_update_interval_supported().unwrap_or(false) {
+        MinimumUpdateIntervalSettings::Custom(Duration::from_millis(1))
+    } else {
+        MinimumUpdateIntervalSettings::Default
+    };
     Settings::new(
         item,
-        CursorCaptureSettings::WithCursor,
-        DrawBorderSettings::WithoutBorder,
+        cursor,
+        border,
         SecondaryWindowSettings::Default,
         interval,
         DirtyRegionSettings::Default,

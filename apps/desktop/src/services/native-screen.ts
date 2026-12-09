@@ -16,6 +16,34 @@ export type CaptureOptions = {
   mode: string;
 };
 
+export type ScreenErrorCode = "unsupported" | "source-missing" | "webview" | "cancelled" | "failed";
+
+export class ScreenError extends Error {
+  constructor(
+    readonly code: ScreenErrorCode,
+    readonly detail = "",
+  ) {
+    super(detail ? `${code}: ${detail}` : code);
+  }
+}
+
+function screenError(cause: unknown): ScreenError {
+  if (cause instanceof ScreenError) {
+    return cause;
+  }
+  const value = cause as { code?: unknown; detail?: unknown } | null;
+  const codes: ScreenErrorCode[] = ["unsupported", "source-missing", "webview", "cancelled", "failed"];
+  if (value && typeof value === "object" && codes.includes(value.code as ScreenErrorCode)) {
+    return new ScreenError(value.code as ScreenErrorCode, typeof value.detail === "string" ? value.detail : "");
+  }
+  return new ScreenError("failed", cause instanceof Error ? cause.message : String(cause));
+}
+
+type ShareStarted = {
+  session: number;
+  audio: boolean;
+};
+
 type FrameInfo = {
   kind: "ludra-screen";
   session: number;
@@ -71,6 +99,7 @@ const maxPreviewLength = 14_000;
 export class NativeScreen {
   onEnded: () => void = () => {};
   onPreview: (image: string) => void = () => {};
+  audio = false;
 
   #video: TrackGenerator<VideoFrame>;
   #writer: WritableStreamDefaultWriter<VideoFrame>;
@@ -94,8 +123,8 @@ export class NativeScreen {
 
   static async start(sourceId: string, options: CaptureOptions): Promise<NativeScreen> {
     const webview = host();
-    if (!webview) {
-      throw new Error("native screen capture unavailable");
+    if (!webview || typeof MediaStreamTrackGenerator === "undefined") {
+      throw new ScreenError("webview");
     }
     const screen = new NativeScreen(webview);
     webview.addEventListener("sharedbufferreceived", screen.#listener);
@@ -103,13 +132,16 @@ export class NativeScreen {
     const audio = new Channel<ArrayBuffer>();
     audio.onmessage = (chunk) => screen.#sound(chunk);
     try {
-      screen.#session = await invoke<number>("screen_start", {
+      const started = await invoke<ShareStarted>("screen_start", {
         options: { source: sourceId, ...options },
         audio,
       });
+      screen.#session = started.session;
+      screen.audio = started.audio;
     } catch (cause) {
-      screen.stop();
-      throw cause;
+      const error = screenError(cause);
+      screen.stop(error.code !== "cancelled");
+      throw error;
     }
     return screen;
   }

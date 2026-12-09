@@ -18,6 +18,7 @@ import {
   withinLimits,
   hintScreenTracks,
   qualityLabel,
+  shareError,
   type ScreenQuality,
 } from "@/services/screen";
 import type { NativeScreen } from "@/services/native-screen";
@@ -696,6 +697,9 @@ class GroupCallStore {
       hintScreenTracks(stream, quality);
       if (!this.sharing) {
         playCue("streamStart");
+        if (!capture.audio) {
+          this.#showError(t("screen.noAudio"));
+        }
       }
       this.#capture = capture;
       this.#share = stream;
@@ -717,8 +721,11 @@ class GroupCallStore {
       this.#syncCapture();
       await Promise.all([...this.#viewers].map((viewer) => this.#serve(viewer)));
       this.#shareState();
-    } catch {
-      this.#showError(t("screen.failed"));
+    } catch (cause) {
+      const message = shareError(cause);
+      if (message) {
+        this.#showError(message);
+      }
     } finally {
       this.#shareBusy = false;
       if (!this.#share) {

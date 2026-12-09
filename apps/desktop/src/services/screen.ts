@@ -1,4 +1,5 @@
-import { NativeScreen } from "@/services/native-screen";
+import { t } from "@/i18n";
+import { NativeScreen, ScreenError } from "@/services/native-screen";
 
 export const resolutions = [720, 1080, 1440] as const;
 export const frameRates = [30, 60, 120] as const;
@@ -84,6 +85,24 @@ const fpsFactors: Record<FrameRate, number> = {
 
 export function qualityLabel({ resolution, fps }: ScreenQuality): string {
   return `${resolution}p${fps}`;
+}
+
+export function shareError(cause: unknown): string | null {
+  if (!(cause instanceof ScreenError)) {
+    return t("screen.failed");
+  }
+  switch (cause.code) {
+    case "cancelled":
+      return null;
+    case "unsupported":
+      return t("screen.unsupported");
+    case "source-missing":
+      return t("screen.sourceMissing");
+    case "webview":
+      return t("screen.webview");
+    default:
+      return cause.detail ? t("screen.failedDetail", { detail: cause.detail }) : t("screen.failed");
+  }
 }
 
 export async function captureScreen(sourceId: string, quality: ScreenQuality): Promise<NativeScreen> {
