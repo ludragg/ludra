@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { cubicIn, quartOut } from "svelte/easing";
+  import { cubicIn } from "svelte/easing";
   import type { TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
@@ -101,6 +101,18 @@
     };
   });
 
+  const springEnd = 1 - Math.exp(-7.2) * Math.cos(Math.PI * 1.35);
+
+  function springOut(x: number): number {
+    if (x <= 0) {
+      return 0;
+    }
+    if (x >= 1) {
+      return 1;
+    }
+    return (1 - Math.exp(-7.2 * x) * Math.cos(Math.PI * 1.35 * x)) / springEnd;
+  }
+
   function reducedMotion(): boolean {
     return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -119,16 +131,19 @@
       : placement.side === "below"
         ? -gap
         : node.offsetHeight + gap;
+    const dir = placement.side === "below" ? 1 : -1;
     return {
       duration: params.duration,
       easing: params.easing,
       css: (t) => {
-        const p = Math.max(0, Math.min(1, t));
-        const scaleX = 0.08 + 0.92 * Math.pow(p, 0.78);
-        const scaleY = 0.06 + 0.94 * Math.pow(p, 1.18);
-        const radius = 12 + 20 * (1 - p);
-        const opacity = Math.min(1, p * 5.5);
-        return `transform-origin: ${ox.toFixed(1)}px ${oy.toFixed(1)}px; transform: scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}); border-radius: ${radius.toFixed(1)}px; opacity: ${opacity.toFixed(3)};`;
+        const clamped = Math.max(0, Math.min(1, t));
+        const scale = 0.22 + 0.78 * t;
+        const shiftY = dir * (1 - t) * -10;
+        const tilt = dir * (1 - t) * 5.5;
+        const radius = 12 + 18 * (1 - clamped);
+        const opacity = Math.min(1, clamped * 3.8);
+        const blur = Math.max(0, (1 - clamped * 1.9) * 5);
+        return `transform-origin: ${ox.toFixed(1)}px ${oy.toFixed(1)}px; transform: perspective(900px) translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${tilt.toFixed(2)}deg); border-radius: ${radius.toFixed(1)}px; opacity: ${opacity.toFixed(3)}; filter: blur(${blur.toFixed(2)}px);`;
       },
     };
   }
@@ -194,8 +209,8 @@
   style:top={placement.top !== null ? `${placement.top}px` : undefined}
   style:bottom={placement.bottom !== null ? `${placement.bottom}px` : undefined}
   style:max-height="{placement.maxHeight}px"
-  in:macWindow|global={{ duration: 340, easing: quartOut }}
-  out:macWindow|global={{ duration: 240, easing: cubicIn }}
+  in:macWindow|global={{ duration: 380, easing: springOut }}
+  out:macWindow|global={{ duration: 220, easing: cubicIn }}
   {@attach (card) => card.focus({ preventScroll: true })}
 >
   <header class="group-music-popup__header">
@@ -362,7 +377,7 @@
     background: var(--background-color);
     overflow: hidden;
     outline: 0;
-    will-change: transform, opacity;
+    will-change: transform, opacity, filter;
   }
 
   .group-music-popup__header {
@@ -373,6 +388,7 @@
     gap: 8px;
     flex: none;
     min-width: 0;
+    animation: group-music-header-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
   }
 
   .group-music-popup__title {
@@ -482,6 +498,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    animation: group-music-body-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
   }
 
   .group-music-popup__top {
@@ -643,5 +660,26 @@
     border: 1px solid var(--border-color);
     font-size: var(--tiny-font-size);
     color: var(--subtle-color);
+  }
+
+  @keyframes group-music-header-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes group-music-body-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-music-popup__header,
+    .group-music-popup__scroll {
+      animation: none;
+    }
   }
 </style>

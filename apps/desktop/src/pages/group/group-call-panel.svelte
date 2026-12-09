@@ -530,11 +530,24 @@
   .group-call__button--music-trigger {
     transition:
       background ease 0.1s,
-      transform ease 0.1s;
+      color ease 0.1s,
+      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .group-call__button--music-trigger:active {
-    transform: scale(0.94);
+    transform: scale(0.9);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-call__button--music-trigger {
+      transition:
+        background ease 0.1s,
+        color ease 0.1s;
+    }
+
+    .group-call__button--music-trigger:active {
+      transform: none;
+    }
   }
 
   .group-call__button--music,
