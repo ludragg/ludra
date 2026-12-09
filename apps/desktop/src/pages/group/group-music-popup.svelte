@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { cubicIn, cubicOut } from "svelte/easing";
+  import { cubicOut } from "svelte/easing";
   import { fly, type TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
@@ -105,16 +105,28 @@
     };
   });
 
-  const springEnd = 1 - Math.exp(-7.2) * Math.cos(Math.PI * 1.35);
+  const springZeta = 0.72;
+  const springOmega = 9.2;
+  const springOmegaD = springOmega * Math.sqrt(1 - springZeta * springZeta);
+  const springK = springZeta / Math.sqrt(1 - springZeta * springZeta);
+  const springEnd =
+    1 - Math.exp(-springZeta * springOmega) * (Math.cos(springOmegaD) + springK * Math.sin(springOmegaD));
 
-  function springOut(x: number): number {
+  function macSpring(x: number): number {
     if (x <= 0) {
       return 0;
     }
     if (x >= 1) {
       return 1;
     }
-    return (1 - Math.exp(-7.2 * x) * Math.cos(Math.PI * 1.35 * x)) / springEnd;
+    const raw =
+      1 - Math.exp(-springZeta * springOmega * x) * (Math.cos(springOmegaD * x) + springK * Math.sin(springOmegaD * x));
+    return raw / springEnd;
+  }
+
+  function macClose(x: number): number {
+    const s = 0.55;
+    return x * x * ((s + 1) * x - s);
   }
 
   function reducedMotion(): boolean {
@@ -125,7 +137,7 @@
     if (reducedMotion()) {
       return { duration: 0 };
     }
-    return fly(node, { y: 6, duration: 180, easing: cubicOut });
+    return fly(node, { y: 8, duration: 200, easing: cubicOut });
   }
 
   function macWindow(node: HTMLElement, params: { duration: number; easing: (t: number) => number }): TransitionConfig {
@@ -143,18 +155,17 @@
         ? -gap
         : node.offsetHeight + gap;
     const dir = placement.side === "below" ? 1 : -1;
+    node.style.transformOrigin = `${ox.toFixed(1)}px ${oy.toFixed(1)}px`;
     return {
       duration: params.duration,
       easing: params.easing,
       css: (t) => {
         const clamped = Math.max(0, Math.min(1, t));
-        const scale = 0.22 + 0.78 * t;
-        const shiftY = dir * (1 - t) * -10;
-        const tilt = dir * (1 - t) * 5.5;
-        const radius = 12 + 18 * (1 - clamped);
-        const opacity = Math.min(1, clamped * 3.8);
-        const blur = Math.max(0, (1 - clamped * 1.9) * 5);
-        return `transform-origin: ${ox.toFixed(1)}px ${oy.toFixed(1)}px; transform: perspective(900px) translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${tilt.toFixed(2)}deg); border-radius: ${radius.toFixed(1)}px; opacity: ${opacity.toFixed(3)}; filter: blur(${blur.toFixed(2)}px);`;
+        const scale = 0.14 + 0.86 * t;
+        const shiftY = dir * (1 - t) * -14;
+        const tilt = dir * (1 - t) * 7;
+        const opacity = Math.min(1, clamped * 4);
+        return `transform: perspective(800px) translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${tilt.toFixed(2)}deg); opacity: ${opacity.toFixed(3)};`;
       },
     };
   }
@@ -220,8 +231,8 @@
   style:top={placement.top !== null ? `${placement.top}px` : undefined}
   style:bottom={placement.bottom !== null ? `${placement.bottom}px` : undefined}
   style:max-height="{placement.maxHeight}px"
-  in:macWindow|global={{ duration: 380, easing: springOut }}
-  out:macWindow|global={{ duration: 220, easing: cubicIn }}
+  in:macWindow|global={{ duration: 460, easing: macSpring }}
+  out:macWindow|global={{ duration: 280, easing: macClose }}
   {@attach (card) => card.focus({ preventScroll: true })}
 >
   {#if anchorRect}
@@ -363,33 +374,35 @@
         {/if}
       </div>
 
-      {#if searchingView}
-        <div class="group-music-popup__view" in:viewSwap>
-          <GroupMusicSearch
-            {current}
-            queueLength={queue.length}
-            {isDirectLink}
-            onretry={() => void music.search(input)}
-            onclear={clearInput}
-          />
-        </div>
-      {:else if current}
-        <div class="group-music-popup__view" in:viewSwap>
-          <GroupMusicNow {current} />
-          <GroupMusicQueue {queue} />
-        </div>
-      {:else}
-        <div class="group-music-popup__view group-music-popup__view--fill" in:viewSwap>
-          <div class="group-music-popup__empty">
-            <span class="group-music-popup__empty-icon">
-              <CallIcon name="music" />
-            </span>
-            <p class="group-music-popup__empty-title">{t("music.emptyTitle")}</p>
-            <p class="group-music-popup__empty-desc">{t("music.emptyBody")}</p>
-            <p class="group-music-popup__privacy">{t("music.privacyHint")}</p>
+      <div class="group-music-popup__content">
+        {#if searchingView}
+          <div class="group-music-popup__view" in:viewSwap>
+            <GroupMusicSearch
+              {current}
+              queueLength={queue.length}
+              {isDirectLink}
+              onretry={() => void music.search(input)}
+              onclear={clearInput}
+            />
           </div>
-        </div>
-      {/if}
+        {:else if current}
+          <div class="group-music-popup__view" in:viewSwap>
+            <GroupMusicNow {current} />
+            <GroupMusicQueue {queue} />
+          </div>
+        {:else}
+          <div class="group-music-popup__view group-music-popup__view--fill" in:viewSwap>
+            <div class="group-music-popup__empty">
+              <span class="group-music-popup__empty-icon">
+                <CallIcon name="music" />
+              </span>
+              <p class="group-music-popup__empty-title">{t("music.emptyTitle")}</p>
+              <p class="group-music-popup__empty-desc">{t("music.emptyBody")}</p>
+              <p class="group-music-popup__privacy">{t("music.privacyHint")}</p>
+            </div>
+          </div>
+        {/if}
+      </div>
     </div>
   </div>
 </div>
@@ -403,30 +416,30 @@
     border-radius: 12px;
     overflow: visible;
     outline: 0;
-    will-change: transform, opacity, filter;
+    will-change: transform, opacity;
   }
 
   .group-music-popup__caret {
     position: absolute;
     z-index: 1;
-    width: 10px;
-    height: 10px;
-    margin-left: -5px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
     background: var(--background-color);
     transform: rotate(45deg);
     pointer-events: none;
   }
 
   .group-music-popup__caret--below {
-    top: -5px;
-    border-top: 1px solid var(--border-color);
-    border-left: 1px solid var(--border-color);
+    top: -6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
   }
 
   .group-music-popup__caret--above {
-    bottom: -5px;
-    border-right: 1px solid var(--border-color);
-    border-bottom: 1px solid var(--border-color);
+    bottom: -6px;
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   }
 
   .group-music-popup__surface {
@@ -435,10 +448,18 @@
     max-height: inherit;
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border-color);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: inherit;
     background: var(--background-color);
     overflow: hidden;
+  }
+
+  .group-music-popup__content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    animation: group-music-body-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
   }
 
   .group-music-popup__view {
@@ -460,7 +481,7 @@
     gap: 8px;
     flex: none;
     min-width: 0;
-    animation: group-music-header-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+    animation: group-music-header-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
   }
 
   .group-music-popup__title {
@@ -570,7 +591,6 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    animation: group-music-body-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
   }
 
   .group-music-popup__top {
@@ -578,6 +598,7 @@
     flex-direction: column;
     gap: 8px;
     flex: none;
+    animation: group-music-body-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.11s both;
   }
 
   .group-music-popup__search {
@@ -737,20 +758,21 @@
   @keyframes group-music-header-in {
     from {
       opacity: 0;
-      transform: translateY(-4px);
+      transform: translateY(-6px);
     }
   }
 
   @keyframes group-music-body-in {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(10px);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .group-music-popup__header,
-    .group-music-popup__scroll {
+    .group-music-popup__top,
+    .group-music-popup__content {
       animation: none;
     }
   }
