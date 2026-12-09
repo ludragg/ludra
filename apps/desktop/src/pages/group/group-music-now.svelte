@@ -29,7 +29,14 @@
   <div class="group-music-now__head">
     <span class="group-music-now__label">{t("music.nowPlaying")}</span>
     <span class="group-music-now__badge" class:group-music-now__badge--paused={music.paused}>
-      {statusBadge}
+      {#if music.playing && !music.buffering}
+        <span class="group-music-now__eq" aria-hidden="true">
+          <i class="group-music-now__eq-bar"></i>
+          <i class="group-music-now__eq-bar"></i>
+          <i class="group-music-now__eq-bar"></i>
+        </span>
+      {/if}
+      <span>{statusBadge}</span>
     </span>
   </div>
 
@@ -160,6 +167,9 @@
   }
 
   .group-music-now__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -169,6 +179,51 @@
     padding: 2px 6px;
     flex: none;
     white-space: nowrap;
+  }
+
+  .group-music-now__eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1.5px;
+    height: 9px;
+    flex: none;
+  }
+
+  .group-music-now__eq-bar {
+    display: block;
+    width: 2px;
+    height: 3px;
+    border-radius: 1px;
+    background: var(--brand-color);
+  }
+
+  .group-music-now__eq-bar:nth-child(1) {
+    animation: group-music-now-eq 0.9s ease-in-out infinite;
+  }
+
+  .group-music-now__eq-bar:nth-child(2) {
+    animation: group-music-now-eq 0.72s ease-in-out 0.18s infinite;
+  }
+
+  .group-music-now__eq-bar:nth-child(3) {
+    animation: group-music-now-eq 0.84s ease-in-out 0.34s infinite;
+  }
+
+  @keyframes group-music-now-eq {
+    0%,
+    100% {
+      height: 3px;
+    }
+    50% {
+      height: 9px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-music-now__eq-bar {
+      animation: none;
+      height: 6px;
+    }
   }
 
   .group-music-now__badge--paused {

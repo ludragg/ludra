@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { cubicOut } from "svelte/easing";
+  import { fly, type TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
@@ -34,6 +36,17 @@
     }
     addedTimers.clear();
   });
+
+  function reducedMotion(): boolean {
+    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function resultsIn(node: Element): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
+    }
+    return fly(node, { y: 6, duration: 180, easing: cubicOut });
+  }
 
   async function addTrack(videoId: string) {
     const clearAfter = isDirectLink;
@@ -106,7 +119,7 @@
         </button>
       {/if}
     </div>
-    <div class="group-music-search__list">
+    <div class="group-music-search__list" in:resultsIn>
       {#each music.results as item (item.videoId)}
         {@const thumb = music.thumbs[item.videoId] ?? ""}
         {@const isPlaying = current?.videoId === item.videoId}
