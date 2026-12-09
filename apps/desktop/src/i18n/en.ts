@@ -499,6 +499,12 @@ export const en: Messages = {
     },
     directRequired: "Turn on direct connection to use it",
     failed: "Couldn't share your screen.",
+    failedDetail: "Couldn't share your screen. Details: {detail}",
+    unsupported: "Your Windows can't capture the screen. Update to Windows 10 version 1903 or newer.",
+    sourceMissing: "That screen or window is no longer available. Pick another one.",
+    webview: "Update the Microsoft Edge WebView2 Runtime to share your screen.",
+    noAudio:
+      "The stream has no PC sound because system audio couldn't be captured. On Windows 10 this needs version 2004 or newer.",
   },
   friends: {
     title: "Friends",

@@ -497,6 +497,12 @@ export const pt = {
     },
     directRequired: "Ative a conexão direta para usar",
     failed: "Não foi possível compartilhar a tela.",
+    failedDetail: "Não foi possível compartilhar a tela. Detalhe: {detail}",
+    unsupported: "Seu Windows não permite capturar a tela. Atualize para o Windows 10 versão 1903 ou mais novo.",
+    sourceMissing: "Essa tela ou janela não está mais disponível. Escolha outra.",
+    webview: "Atualize o Microsoft Edge WebView2 Runtime para compartilhar a tela.",
+    noAudio:
+      "A transmissão está sem o som do PC porque não foi possível capturar o áudio do sistema. No Windows 10, isso exige a versão 2004 ou mais nova.",
   },
   friends: {
     title: "Amigos",
