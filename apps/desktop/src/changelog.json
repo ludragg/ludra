@@ -4,12 +4,14 @@
     "notes": {
       "pt": {
         "features": [
-          "A janela de música em chamadas em grupo agora abre e fecha com animação a partir do botão clicado."
+          "A janela de música em chamadas em grupo agora abre logo abaixo do botão de música, sem escurecer o resto da tela, com animação de abertura e fechamento."
         ],
         "fixes": []
       },
       "en": {
-        "features": ["The group call music popup now animates smoothly out from and back into the button you clicked."],
+        "features": [
+          "The group call music popup now opens right below the music button without dimming the rest of the app, with a smooth open and close animation."
+        ],
         "fixes": []
       }
     }
