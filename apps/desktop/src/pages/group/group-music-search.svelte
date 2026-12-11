@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { cubicOut } from "svelte/easing";
+  import { fly, type TransitionConfig } from "svelte/transition";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
@@ -19,34 +21,45 @@
     onclear: () => void;
   } = $props();
 
-  const addedFeedbackMs = 1600;
+  const addedFeedbackMs = 1800;
+  const directClearMs = 700;
   const skeletons = [0, 1, 2, 3];
 
-  let addedIds = $state<Record<string, boolean>>({});
+  let addedIds = $state<Record<string, number>>({});
   let queuePulse = $state(false);
   let queuePulseTimer: number | undefined;
+  let clearTimer: number | undefined;
   const addedTimers = new Map<string, number>();
 
   onDestroy(() => {
     window.clearTimeout(queuePulseTimer);
+    window.clearTimeout(clearTimer);
     for (const timer of addedTimers.values()) {
       window.clearTimeout(timer);
     }
     addedTimers.clear();
   });
 
+  function reducedMotion(): boolean {
+    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function resultsIn(node: Element): TransitionConfig {
+    if (reducedMotion()) {
+      return { duration: 0 };
+    }
+    return fly(node, { y: 6, duration: 180, easing: cubicOut });
+  }
+
   async function addTrack(videoId: string) {
     const clearAfter = isDirectLink;
+    const hadCurrent = Boolean(current);
     const ok = await music.add(videoId);
     if (!ok) {
       return;
     }
-    if (clearAfter) {
-      onclear();
-      return;
-    }
     window.clearTimeout(addedTimers.get(videoId));
-    addedIds = { ...addedIds, [videoId]: true };
+    addedIds = { ...addedIds, [videoId]: (addedIds[videoId] ?? 0) + 1 };
     addedTimers.set(
       videoId,
       window.setTimeout(() => {
@@ -64,6 +77,17 @@
         queuePulse = false;
       }, 450);
     });
+    if (clearAfter) {
+      window.clearTimeout(clearTimer);
+      if (!hadCurrent || reducedMotion()) {
+        onclear();
+        return;
+      }
+      clearTimer = window.setTimeout(() => {
+        clearTimer = undefined;
+        onclear();
+      }, directClearMs);
+    }
   }
 </script>
 
@@ -106,12 +130,13 @@
         </button>
       {/if}
     </div>
-    <div class="group-music-search__list">
+    <div class="group-music-search__list" in:resultsIn>
       {#each music.results as item (item.videoId)}
         {@const thumb = music.thumbs[item.videoId] ?? ""}
         {@const isPlaying = current?.videoId === item.videoId}
         {@const isAdding = music.addingId === item.videoId}
         {@const isAdded = Boolean(addedIds[item.videoId])}
+        {@const addedSeq = addedIds[item.videoId] ?? 0}
         {#if item.unplayable || isPlaying}
           <div class="group-music-search__row" class:group-music-search__row--disabled={item.unplayable}>
             <span class="group-music-search__thumb">
@@ -159,44 +184,48 @@
               <span class="group-music-search__author">{item.author}</span>
             </span>
             {#if isAdded}
-              <span class="group-music-search__added-label">{t("music.added")}</span>
+              {#key addedSeq}
+                <span class="group-music-search__added-label">{t("music.added")}</span>
+              {/key}
             {:else if item.durationSeconds > 0}
               <span class="group-music-search__dur">{formatMusicTime(item.durationSeconds)}</span>
             {/if}
-            <span
-              class="group-music-search__add"
-              class:group-music-search__add--adding={isAdding}
-              class:group-music-search__add--added={isAdded}
-              aria-hidden="true"
-            >
-              {#if isAdding}
-                <svg
-                  class="group-music-search__spinner"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.4"
-                >
-                  <path d="M21 12a9 9 0 1 1-6.2-8.56" stroke-linecap="round" />
-                </svg>
-              {:else if isAdded}
-                <svg
-                  class="group-music-search__check"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M5 13l4 4L19 7" />
-                </svg>
-              {:else}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              {/if}
-            </span>
+            {#key addedSeq}
+              <span
+                class="group-music-search__add"
+                class:group-music-search__add--adding={isAdding}
+                class:group-music-search__add--added={isAdded}
+                aria-hidden="true"
+              >
+                {#if isAdding}
+                  <svg
+                    class="group-music-search__spinner"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                  >
+                    <path d="M21 12a9 9 0 1 1-6.2-8.56" stroke-linecap="round" />
+                  </svg>
+                {:else if isAdded}
+                  <svg
+                    class="group-music-search__check"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M5 13l4 4L19 7" />
+                  </svg>
+                {:else}
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                {/if}
+              </span>
+            {/key}
           </button>
         {/if}
       {/each}
@@ -241,8 +270,8 @@
 
   .group-music-search__back--pulse {
     display: inline-block;
-    color: var(--neon-color);
-    animation: group-music-search-bump 0.28s ease-out;
+    color: var(--brand-color);
+    animation: group-music-search-bump 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .group-music-search__list {
@@ -252,6 +281,7 @@
   }
 
   .group-music-search__row {
+    position: relative;
     width: 100%;
     padding: 6px 8px;
     border-radius: 6px;
@@ -285,9 +315,21 @@
 
   .group-music-search__row--added,
   .group-music-search__row--added:hover:not(.group-music-search__row--disabled) {
-    background: color-mix(in srgb, var(--brand-color) 10%, transparent);
-    border-color: color-mix(in srgb, var(--brand-color) 36%, transparent);
-    animation: group-music-search-row-added 0.3s ease-out;
+    background: color-mix(in srgb, var(--brand-color) 11%, transparent);
+    border-color: color-mix(in srgb, var(--brand-color) 42%, transparent);
+    animation: group-music-search-row-added 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group-music-search__row--added::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 2.5px;
+    border-radius: 0 2px 2px 0;
+    background: var(--brand-color);
+    animation: group-music-search-bar-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .group-music-search__thumb {
@@ -351,12 +393,17 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     color: var(--brand-color);
+    background: color-mix(in srgb, var(--brand-color) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--brand-color) 36%, transparent);
+    border-radius: 999px;
+    padding: 2px 7px;
     white-space: nowrap;
     flex: none;
-    animation: group-music-search-fade-in 0.16s ease-out;
+    animation: group-music-search-fade-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .group-music-search__add {
+    position: relative;
     width: 24px;
     height: 24px;
     padding: 5px;
@@ -389,7 +436,17 @@
     border-color: var(--brand-color);
     background: var(--brand-color);
     color: var(--on-brand-color);
-    animation: group-music-search-check-pop 0.24s ease-out;
+    animation: group-music-search-check-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group-music-search__add--added::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 1.5px solid var(--brand-color);
+    pointer-events: none;
+    animation: group-music-search-ring 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
   .group-music-search__spinner {
@@ -399,7 +456,7 @@
   .group-music-search__check path {
     stroke-dasharray: 24;
     stroke-dashoffset: 24;
-    animation: group-music-search-check-draw 0.2s ease-out 0.04s forwards;
+    animation: group-music-search-check-draw 0.24s ease-out 0.06s forwards;
   }
 
   .group-music-search__pill {
@@ -522,13 +579,36 @@
 
   @keyframes group-music-search-check-pop {
     0% {
-      transform: scale(0.9);
+      transform: scale(0.65);
     }
-    50% {
-      transform: scale(1.04);
+    55% {
+      transform: scale(1.16);
+    }
+    80% {
+      transform: scale(0.96);
     }
     100% {
       transform: scale(1);
+    }
+  }
+
+  @keyframes group-music-search-ring {
+    0% {
+      transform: scale(1);
+      opacity: 0.75;
+    }
+    100% {
+      transform: scale(1.65);
+      opacity: 0;
+    }
+  }
+
+  @keyframes group-music-search-bar-in {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
     }
   }
 
@@ -541,31 +621,37 @@
   @keyframes group-music-search-fade-in {
     from {
       opacity: 0;
-      translate: 3px 0;
+      transform: translateX(8px) scale(0.88);
     }
     to {
       opacity: 1;
-      translate: 0 0;
+      transform: translateX(0) scale(1);
     }
   }
 
   @keyframes group-music-search-row-added {
     0% {
-      background: color-mix(in srgb, var(--brand-color) 20%, transparent);
+      transform: scale(0.985);
+      background: color-mix(in srgb, var(--brand-color) 24%, transparent);
+    }
+    55% {
+      transform: scale(1.006);
     }
     100% {
-      background: color-mix(in srgb, var(--brand-color) 10%, transparent);
+      transform: scale(1);
+      background: color-mix(in srgb, var(--brand-color) 11%, transparent);
     }
   }
 
   @keyframes group-music-search-bump {
     0% {
-      opacity: 0.7;
-      translate: 0 -1px;
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.14) translateY(-1px);
     }
     100% {
-      opacity: 1;
-      translate: 0 0;
+      transform: scale(1) translateY(0);
     }
   }
 
@@ -578,11 +664,17 @@
   @media (prefers-reduced-motion: reduce) {
     .group-music-search__back--pulse,
     .group-music-search__row--added,
+    .group-music-search__row--added::before,
     .group-music-search__added-label,
     .group-music-search__add--added,
+    .group-music-search__add--added::after,
     .group-music-search__spinner,
     .group-music-search__skeleton {
       animation: none;
+    }
+
+    .group-music-search__add--added::after {
+      display: none;
     }
 
     .group-music-search__check path {

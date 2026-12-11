@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.7.3",
+    "notes": {
+      "pt": {
+        "features": [
+          "A janela de música em chamadas em grupo agora abre logo abaixo do botão de música, sem escurecer o resto da tela, com animação em mola e setinha apontando para o botão.",
+          "A fila mostra a duração total, e o status de música tem um micro-equalizador. Clique no volume para silenciar ou restaurar o som, e use o botão direito na busca para colar links do YouTube.",
+          "Músicas adicionadas mostram uma confirmação animada, e as abas vazias de Amigos exibem a logo do Ludra centralizada."
+        ],
+        "fixes": []
+      },
+      "en": {
+        "features": [
+          "The group-call music popup now opens right below the music button without dimming the rest of the app, with a spring animation and pointer caret.",
+          "The queue shows its total duration, and the music status has a subtle equalizer. Click the volume icon to mute or restore audio, and right-click the search field to paste YouTube links.",
+          "Queued tracks show an animated confirmation, and empty Friends tabs display a centered Ludra logo."
+        ],
+        "fixes": []
+      }
+    }
+  },
+  {
     "version": "0.7.2",
     "notes": {
       "pt": {
