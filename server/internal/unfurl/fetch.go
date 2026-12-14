@@ -1,6 +1,7 @@
 package unfurl
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -153,7 +154,10 @@ func (f *Fetcher) get(ctx context.Context, address string, limit int64, accept s
 	default:
 		req.Header.Set("Accept", accept)
 	}
+	return f.read(req, limit, accept)
+}
 
+func (f *Fetcher) read(req *http.Request, limit int64, accept string) ([]byte, *url.URL, error) {
 	res, err := f.client.Do(req)
 	if err != nil {
 		return nil, nil, err
@@ -196,6 +200,22 @@ func (f *Fetcher) Download(ctx context.Context, address string, limit int64, acc
 		return nil, errors.New("invalid url")
 	}
 	body, _, err := f.get(ctx, target.String(), limit, accept)
+	return body, err
+}
+
+func (f *Fetcher) PostJSON(ctx context.Context, address string, payload []byte, limit int64) ([]byte, error) {
+	target, err := url.Parse(address)
+	if err != nil || !allowedScheme(target) {
+		return nil, errors.New("invalid url")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	body, _, err := f.read(req, limit, "application/json")
 	return body, err
 }
 

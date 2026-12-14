@@ -2,7 +2,7 @@
   import { t } from "@/i18n";
   import { preferences } from "@/stores/preferences.svelte";
 
-  type Setting = "watchHeight" | "callHeight";
+  type Setting = "watchHeight" | "dualHeight" | "callHeight";
 
   let { setting, minimum }: { setting: Setting; minimum: number } = $props();
 

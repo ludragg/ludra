@@ -4,6 +4,8 @@ import { describe } from "@/services/peer-link";
 const gatherLimit = 8000;
 const relayGrace = 150;
 const directGrace = 1000;
+const lingerMs = 1200;
+export const swapDelayMs = 600;
 
 type LowLatencyReceiver = RTCRtpReceiver & { jitterBufferTarget?: number | null };
 
@@ -76,7 +78,7 @@ export class StreamReceiver {
 
   close() {
     this.#closed = true;
-    this.#connection.close();
     this.stream = null;
+    window.setTimeout(() => this.#connection.close(), lingerMs);
   }
 }

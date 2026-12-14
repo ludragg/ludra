@@ -105,6 +105,9 @@ message GroupCall {
   repeated string direct_ids = 9;
   repeated string camera_ids = 10;
   repeated StreamViewers stream_viewers = 11;
+  MusicTrack video = 12;
+  repeated string video_viewer_ids = 13;
+  MusicRoomState music = 14;
 }
 
 message StreamViewers {
@@ -220,13 +223,6 @@ message IceServer {
   string credential = 3;
 }
 
-message Call {
-  string id = 1;
-  User peer = 2;
-  repeated IceServer ice_servers = 3;
-  bool direct = 4;
-}
-
 enum SignalKind {
   SIGNAL_KIND_UNSPECIFIED = 0;
   SIGNAL_KIND_OFFER = 1;
@@ -259,6 +255,13 @@ enum MusicAction {
   MUSIC_ACTION_SKIP = 3;
   MUSIC_ACTION_UNPLAYABLE = 4;
   MUSIC_ACTION_ENDED = 5;
+  MUSIC_ACTION_MOVE = 6;
+  MUSIC_ACTION_SEEK = 7;
+}
+
+enum MusicMedia {
+  MUSIC_MEDIA_UNSPECIFIED = 0;
+  MUSIC_MEDIA_VIDEO = 1;
 }
 
 message MusicTrack {
@@ -268,7 +271,8 @@ message MusicTrack {
   string author = 4;
   uint32 duration_seconds = 5;
   string added_by_id = 6;
-  string added_by_name = 7;
+  reserved 7;
+  bool live = 8;
 }
 
 message MusicSearchResult {
@@ -277,6 +281,8 @@ message MusicSearchResult {
   string author = 4;
   uint32 duration_seconds = 3;
   bool unplayable = 5;
+  bool age_restricted = 6;
+  bool live = 7;
 }
 
 message MusicRoomState {
@@ -290,4 +296,7 @@ message MusicRoomState {
   uint32 listener_count = 8;
   uint32 ready_count = 9;
   string notice = 10;
+  string actor_name = 11;
+  MusicAction actor_action = 12;
+  repeated string listener_ids = 13;
 }

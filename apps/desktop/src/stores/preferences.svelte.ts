@@ -1,6 +1,11 @@
 export type Locale = "pt" | "en";
 
+export type ShortcutAction = "mute" | "deafen";
+
+export type Shortcut = { keys: number[]; label: string };
+
 export type Preferences = {
+  shortcuts: Partial<Record<ShortcutAction, Shortcut>>;
   language: Locale;
   autostart: boolean;
   startMinimized: boolean;
@@ -18,6 +23,11 @@ export type Preferences = {
   inputVolume: number;
   outputVolume: number;
   musicVolume: number;
+  musicUnmutedVolume: number;
+  videoVolume: number;
+  videoUnmutedVolume: number;
+  videoQuality: string;
+  lyricsOffsets: Record<string, number>;
   suppression: boolean;
   suppressionLevel: number;
   sensitivity: number;
@@ -25,7 +35,9 @@ export type Preferences = {
   shareFps: number;
   shareEncoder: string;
   shareMode: string;
+  shareObs: boolean;
   watchHeight: number;
+  dualHeight: number;
   callHeight: number;
   directCalls: boolean;
   directDownloads: boolean;
@@ -38,6 +50,7 @@ const storageKey = "ludra.preferences";
 
 const defaults: Preferences = {
   language: "pt",
+  shortcuts: {},
   autostart: false,
   startMinimized: false,
   tray: true,
@@ -54,6 +67,11 @@ const defaults: Preferences = {
   inputVolume: 100,
   outputVolume: 100,
   musicVolume: 50,
+  musicUnmutedVolume: 50,
+  videoVolume: 70,
+  videoUnmutedVolume: 70,
+  videoQuality: "auto",
+  lyricsOffsets: {},
   suppression: true,
   suppressionLevel: 75,
   sensitivity: 16,
@@ -61,7 +79,9 @@ const defaults: Preferences = {
   shareFps: 60,
   shareEncoder: "auto",
   shareMode: "balanced",
+  shareObs: true,
   watchHeight: 420,
+  dualHeight: 360,
   callHeight: 0,
   directCalls: true,
   directDownloads: true,
@@ -94,6 +114,18 @@ function load(): Preferences {
     }
     values.outputVolume = Math.min(values.outputVolume, 100);
     values.musicVolume = Math.min(Math.max(values.musicVolume, 0), 100);
+    values.musicUnmutedVolume = Math.min(Math.max(values.musicUnmutedVolume, 1), 100);
+    values.videoVolume = Math.min(Math.max(values.videoVolume, 0), 100);
+    values.videoUnmutedVolume = Math.min(Math.max(values.videoUnmutedVolume, 1), 100);
+    values.shortcuts = Object.fromEntries(
+      Object.entries(values.shortcuts).filter(
+        ([action, shortcut]) =>
+          (action === "mute" || action === "deafen") &&
+          Array.isArray(shortcut?.keys) &&
+          shortcut.keys.every(Number.isInteger) &&
+          typeof shortcut.label === "string",
+      ),
+    );
     return values;
   } catch {
     return { ...defaults };

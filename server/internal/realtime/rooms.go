@@ -26,6 +26,23 @@ type room struct {
 	direct         map[string]bool
 	previews       map[string]string
 	forwarded      map[string]time.Time
+	pair           []string
+	limit          time.Duration
+	metAt          time.Time
+	declined       bool
+}
+
+func (c *room) result() (string, time.Duration) {
+	switch {
+	case c.pair == nil:
+		return "completed", time.Since(c.startedAt)
+	case !c.metAt.IsZero():
+		return "completed", time.Since(c.metAt)
+	case c.declined:
+		return "declined", 0
+	default:
+		return "missed", 0
+	}
 }
 
 type voiceState struct {
@@ -54,12 +71,14 @@ func (v voiceState) normalized() voiceState {
 }
 
 const (
-	aloneTimeout      = 3 * time.Hour
-	alonePreviewEvery = 55 * time.Second
-	maxViewers        = 16
+	aloneTimeout       = 3 * time.Hour
+	directAloneTimeout = 5 * time.Minute
+	ringTimeout        = 30 * time.Second
+	alonePreviewEvery  = 55 * time.Second
+	maxViewers         = 16
 )
 
-type roomFinisher func(conversationID, messageID string, duration time.Duration)
+type roomFinisher func(conversationID, messageID, outcome string, duration time.Duration)
 type roomLeaveHandler func(conversationID string, s *session, empty bool)
 
 type rooms struct {
@@ -79,12 +98,6 @@ func newRooms(finish roomFinisher, onLeave roomLeaveHandler) *rooms {
 		byConversation: make(map[string]*room),
 		byUser:         make(map[string]*room),
 	}
-}
-
-func (r *rooms) busy(userID string) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.byUser[userID] != nil
 }
 
 func (r *rooms) holder(userID string) (*session, string) {
@@ -161,6 +174,7 @@ func (r *rooms) join(conversationID string, s *session, direct bool) (*room, boo
 			previews:       make(map[string]string),
 			forwarded:      make(map[string]time.Time),
 			startedAt:      time.Now(),
+			limit:          aloneTimeout,
 		}
 		r.byID[current.id] = current
 		r.byConversation[conversationID] = current
@@ -172,8 +186,72 @@ func (r *rooms) join(conversationID string, s *session, direct bool) (*room, boo
 		current.direct[userID] = true
 	}
 	delete(current.ringing, userID)
+	if len(current.sessions) == 2 && current.metAt.IsZero() {
+		current.metAt = time.Now()
+	}
 	r.watchAlone(current)
 	return current, created, true
+}
+
+func (r *rooms) pairUp(roomID string, members []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	current := r.byID[roomID]
+	if current == nil {
+		return
+	}
+	current.pair = slices.Clone(members)
+	current.limit = directAloneTimeout
+	if current.alone != nil {
+		current.alone.Stop()
+		current.alone = nil
+	}
+	r.watchAlone(current)
+}
+
+func (r *rooms) endPair(userID, otherID string) string {
+	r.mu.Lock()
+	var found *room
+	for _, current := range r.byID {
+		if slices.Contains(current.pair, userID) && slices.Contains(current.pair, otherID) {
+			found = current
+			break
+		}
+	}
+	if found == nil {
+		r.mu.Unlock()
+		return ""
+	}
+	clear(found.ringing)
+	members := make([]*session, 0, len(found.sessions))
+	for s := range found.sessions {
+		members = append(members, s)
+	}
+	for _, s := range members {
+		r.leaveLocked(found, s)
+	}
+	r.mu.Unlock()
+
+	if r.onLeave != nil {
+		for index, s := range members {
+			r.onLeave(found.conversationID, s, index == len(members)-1)
+		}
+	}
+	r.finishIfEmpty(found, true)
+	return found.conversationID
+}
+
+func (r *rooms) decline(conversationID, userID string) bool {
+	if !r.unring(conversationID, userID) {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if current := r.byConversation[conversationID]; current != nil {
+		current.declined = true
+	}
+	return true
 }
 
 func (r *rooms) attachMessage(roomID, messageID string) bool {
@@ -253,14 +331,16 @@ func (r *rooms) closeAll() {
 
 	for _, current := range closing {
 		if current.messageID != "" {
-			r.finish(current.conversationID, current.messageID, time.Since(current.startedAt))
+			outcome, duration := current.result()
+			r.finish(current.conversationID, current.messageID, outcome, duration)
 		}
 	}
 }
 
 func (r *rooms) finishIfEmpty(found *room, empty bool) {
 	if empty && found.messageID != "" {
-		r.finish(found.conversationID, found.messageID, time.Since(found.startedAt))
+		outcome, duration := found.result()
+		r.finish(found.conversationID, found.messageID, outcome, duration)
 	}
 }
 
@@ -396,7 +476,7 @@ func (r *rooms) watchAlone(current *room) {
 	}
 	if current.alone == nil {
 		var timer *time.Timer
-		timer = time.AfterFunc(aloneTimeout, func() { r.endAlone(current, timer) })
+		timer = time.AfterFunc(current.limit, func() { r.endAlone(current, timer) })
 		current.alone = timer
 	}
 }
@@ -445,6 +525,22 @@ func (r *rooms) inRoom(s *session) bool {
 		}
 	}
 	return false
+}
+
+func (r *rooms) usersOf(conversationID string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	current := r.byConversation[conversationID]
+	if current == nil {
+		return nil
+	}
+	list := make([]string, 0, len(current.sessions))
+	for _, userID := range current.sessions {
+		list = append(list, userID)
+	}
+	slices.Sort(list)
+	return slices.Compact(list)
 }
 
 func (r *rooms) sessionsOf(conversationID string) []*session {

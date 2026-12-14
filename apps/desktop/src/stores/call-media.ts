@@ -1,0 +1,34 @@
+import type { Client } from "@/services/client";
+import { groupCall } from "@/stores/group-call.svelte";
+import { music } from "@/stores/music.svelte";
+import { video } from "@/stores/video.svelte";
+
+const rooms = [music, video];
+
+function joined(conversationId: string) {
+  for (const room of rooms) {
+    room.joinedCall(conversationId);
+  }
+}
+
+function left() {
+  for (const room of rooms) {
+    room.leaveCall();
+  }
+}
+
+export function attachCallMedia(client: Client) {
+  for (const room of rooms) {
+    room.attach(client);
+  }
+  music.onPopupOpen = () => video.closePopup();
+  video.onPopupOpen = () => music.closePopup();
+  groupCall.onJoin = joined;
+  groupCall.onLeave = left;
+}
+
+export function detachCallMedia() {
+  for (const room of rooms) {
+    room.detach();
+  }
+}

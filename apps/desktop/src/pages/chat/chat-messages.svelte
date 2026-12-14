@@ -13,7 +13,7 @@
   import UserMenu from "@/components/user-menu/user-menu.svelte";
   import { callSummary, isCall } from "@/helpers/call-summary";
   import { Elapsed } from "@/helpers/duration.svelte";
-  import { extensionFor, fileMessages, isMediaFile } from "@/helpers/files";
+  import { extensionFor, fileMessages, isMediaFile, mediaKindOf } from "@/helpers/files";
   import { openExternal } from "@/helpers/external";
   import { eventSummary, groupCallSummary, isEvent } from "@/helpers/group-summary";
   import { cleanMessage, markup } from "@/helpers/text";
@@ -28,7 +28,6 @@
     type Message,
     type ReplyRef,
   } from "@/protocol/ludra/v1/models_pb";
-  import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { files } from "@/stores/files.svelte";
   import { profiles } from "@/stores/profiles.svelte";
@@ -48,6 +47,7 @@
   let list: HTMLElement;
   let pinned = true;
   let lastSeen: string | undefined;
+  let oldest: string | undefined;
   let revealed = $state<Record<string, boolean>>({});
   let menu = $state<{ user: { id: string; username: string }; x: number; y: number } | null>(null);
   let editing = $state<{ id: string; content: string } | null>(null);
@@ -148,16 +148,18 @@
       return t("chat.voiceMessage");
     }
     if (reply.kind === MessageKind.IMAGE) {
-      return t("chat.photo");
+      return t("chat.image");
     }
     if (reply.kind === MessageKind.FILE) {
-      return t("chat.file");
+      const name = live?.file?.name ?? live?.files[0]?.name ?? reply.excerpt;
+      const media = mediaKindOf(name);
+      return t(media ? `chat.${media}` : "chat.file");
     }
     return reply.excerpt;
   }
 
   async function jump(messageId: string) {
-    const target = list.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageId)}"]`);
+    const target = find(messageId);
     if (!target) {
       return;
     }
@@ -187,12 +189,8 @@
     if (message.callOutcome !== CallOutcome.ONGOING) {
       return null;
     }
-    if (isGroup) {
-      const started = chat.active?.call?.startedAt;
-      return started ? toDate(started).getTime() : null;
-    }
-    const current = calls.current;
-    return current?.startedAt && current.peer.id === chat.active?.peer?.id ? current.startedAt : null;
+    const started = chat.active?.call?.startedAt;
+    return started ? toDate(started).getTime() : null;
   }
 
   function view(message: Message, image: ImageRef) {
@@ -233,6 +231,41 @@
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
   }
+
+  function onScreen(): HTMLElement | undefined {
+    const top = list.getBoundingClientRect().top;
+    const messages = list.querySelectorAll<HTMLElement>("[data-message-id]");
+    return Array.from(messages).find((message) => message.getBoundingClientRect().bottom > top);
+  }
+
+  function find(messageId: string): HTMLElement | null {
+    return list.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageId)}"]`);
+  }
+
+  function hold(message: HTMLElement) {
+    const id = message.dataset.messageId ?? "";
+    const top = message.getBoundingClientRect().top;
+    list.style.overflowAnchor = "none";
+    void tick().then(() => {
+      const moved = find(id);
+      if (moved) {
+        list.scrollTop += moved.getBoundingClientRect().top - top;
+      }
+      list.style.overflowAnchor = "";
+    });
+  }
+
+  $effect.pre(() => {
+    const first = thread?.messages[0]?.id;
+    if (first === oldest) {
+      return;
+    }
+    oldest = first;
+    const message = list && onScreen();
+    if (message) {
+      hold(message);
+    }
+  });
 
   $effect(() => {
     const last = thread?.messages.at(-1);
@@ -293,14 +326,11 @@
     return { id, username: person?.username ?? (name || chat.nameOf(id)), avatar: person?.avatar ?? "" };
   }
 
-  async function onscroll() {
+  function onscroll() {
     pinned = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
 
     if (list.scrollTop < 120 && thread?.hasMore && !thread.loading) {
-      const height = list.scrollHeight;
-      await chat.loadOlder();
-      await tick();
-      list.scrollTop += list.scrollHeight - height;
+      void chat.loadOlder();
     }
   }
 
@@ -635,7 +665,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    overflow-y: auto;
+    overflow: hidden auto;
   }
 
   .chat-messages__empty {

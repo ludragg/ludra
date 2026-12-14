@@ -3,8 +3,8 @@
   import DropZone from "@/components/drop-zone/drop-zone.svelte";
   import ChatComposer from "@/pages/chat/chat-composer.svelte";
   import ChatMessages from "@/pages/chat/chat-messages.svelte";
+  import CallPanel from "@/pages/chat/call-panel.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
-  import GroupCallPanel from "./group-call-panel.svelte";
   import GroupDialog from "./group-dialog.svelte";
   import GroupHeader from "./group-header.svelte";
   import GroupMembers from "./group-members.svelte";
@@ -18,7 +18,7 @@
 
 <GroupHeader {group} onadd={() => (adding = true)} />
 {#if joined || group.call}
-  <GroupCallPanel call={joined} {group} />
+  <CallPanel call={joined} conversation={group} />
 {/if}
 <div class="group">
   <div class="group__chat">

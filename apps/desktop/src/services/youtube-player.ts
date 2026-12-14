@@ -1,6 +1,6 @@
 import { MusicPhase } from "@/protocol/ludra/v1/models_pb";
 
-export type PlaybackTarget = {
+type PlaybackTarget = {
   itemId: string;
   videoId: string;
   durationSeconds: number;
@@ -8,6 +8,23 @@ export type PlaybackTarget = {
   startedAtMs: number;
   pausedAtMs: number;
   clockOffsetMs: number;
+  live?: boolean;
+};
+
+export type CaptionTrack = { id: string; name: string };
+
+export type FrameReport = {
+  source: "ludra-frame";
+  videoId: string;
+  captions: CaptionTrack[];
+  storyboard: string;
+  live: boolean;
+  levels: string[];
+};
+
+type PlayerOptions = {
+  host?: () => HTMLElement | null;
+  params?: Record<string, string>;
 };
 
 type YouTubeInfo = {
@@ -40,15 +57,18 @@ const volumeSyncCooldownMs = 600;
 const handshakeIntervalMs = 250;
 const handshakeFallbackMs = 1500;
 const playWatchdogIntervalMs = 1200;
-const maxPlayWatchdogAttempts = 8;
+const reloadEveryTicks = 10;
+const endSlackSeconds = 3;
+const seekJumpMs = 1000;
 const unplayableErrors = new Set([100, 101, 150, 153]);
 
-export class MusicPlayer {
+export class YouTubePlayer {
   onReady: (itemId: string) => void = () => {};
   onUnplayable: (itemId: string) => void = () => {};
   onEnded: (itemId: string) => void = () => {};
   onDuration: (itemId: string, durationSeconds: number) => void = () => {};
   onLive: (itemId: string) => void = () => {};
+  onFrame: (report: FrameReport) => void = () => {};
 
   #frame: HTMLIFrameElement | null = null;
   #target: PlaybackTarget | null = null;
@@ -58,8 +78,8 @@ export class MusicPlayer {
   #liveStream = false;
   #reportedDuration = 0;
   #playerState = -1;
+  #heard: { seconds: number; at: number } | null = null;
   #volume = 50;
-  #deafened = false;
   #playerId = 1;
   #readyReportedItem = "";
   #errorReportedItem = "";
@@ -74,8 +94,14 @@ export class MusicPlayer {
   #handshakeFallbackTimer: number | undefined;
   #startTimer: number | undefined;
   #playWatchdog: number | undefined;
-  #playWatchdogAttempts = 0;
+  #idleTicks = 0;
+  #playingFrom = 0;
+  #options: PlayerOptions;
   #listener = (event: MessageEvent) => this.#onMessage(event);
+
+  constructor(options: PlayerOptions = {}) {
+    this.#options = options;
+  }
 
   sync(target: PlaybackTarget | null) {
     this.#target = target;
@@ -85,6 +111,9 @@ export class MusicPlayer {
     }
 
     if (!this.#frame) {
+      if (this.#options.host && !this.#options.host()) {
+        return;
+      }
       this.#mount(target);
       return;
     }
@@ -96,13 +125,20 @@ export class MusicPlayer {
     this.#applyTarget(target);
   }
 
-  setVolume(volume: number) {
-    this.#volume = Math.min(Math.max(Math.round(volume), 0), 100);
-    this.#applyVolume();
+  positionMs(): number | null {
+    if (!this.#heard || this.#loadedVideoId !== this.#target?.videoId) {
+      return null;
+    }
+    const running = this.#playerState === 1 ? Date.now() - this.#heard.at : 0;
+    return this.#heard.seconds * 1000 + running;
   }
 
-  setDeafened(deafened: boolean) {
-    this.#deafened = deafened;
+  send(message: Record<string, string>) {
+    this.#frame?.contentWindow?.postMessage({ source: "ludra", ...message }, youtubeOrigin);
+  }
+
+  setVolume(volume: number) {
+    this.#volume = Math.min(Math.max(Math.round(volume), 0), 100);
     this.#applyVolume();
   }
 
@@ -138,15 +174,18 @@ export class MusicPlayer {
   }
 
   #isLive(target: PlaybackTarget): boolean {
-    return this.#liveStream || (target.durationSeconds <= 0 && this.#reportedDuration <= 0);
+    return !!target.live || this.#liveStream || (target.durationSeconds <= 0 && this.#reportedDuration <= 0);
   }
 
   #resetSyncTracking() {
+    this.#heard = null;
     this.#lastSeekAt = 0;
     this.#seekSettleUntil = 0;
     this.#stalledSince = 0;
     this.#driftStrikes = 0;
     this.#consecutiveSeeks = 0;
+    this.#idleTicks = 0;
+    this.#playingFrom = 0;
   }
 
   #mount(target: PlaybackTarget) {
@@ -179,6 +218,7 @@ export class MusicPlayer {
       rel: "0",
       origin: window.location.origin,
       widgetid: String(this.#playerId),
+      ...this.#options.params,
     });
     if (startSeconds > 0) {
       params.set("start", String(startSeconds));
@@ -190,14 +230,20 @@ export class MusicPlayer {
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
-    frame.style.position = "fixed";
-    frame.style.right = "0";
-    frame.style.bottom = "0";
-    frame.style.width = "200px";
-    frame.style.height = "200px";
-    frame.style.opacity = "0.001";
+    const host = this.#options.host?.();
+    if (host) {
+      frame.style.width = "100%";
+      frame.style.height = "100%";
+    } else {
+      frame.style.position = "fixed";
+      frame.style.right = "0";
+      frame.style.bottom = "0";
+      frame.style.width = "200px";
+      frame.style.height = "200px";
+      frame.style.opacity = "0.001";
+      frame.style.zIndex = "-1";
+    }
     frame.style.pointerEvents = "none";
-    frame.style.zIndex = "-1";
     frame.style.border = "0";
 
     window.addEventListener("message", this.#listener);
@@ -206,7 +252,7 @@ export class MusicPlayer {
       this.#handshakeFallbackTimer = undefined;
       this.#startHandshake();
     };
-    document.body.appendChild(frame);
+    (host ?? document.body).appendChild(frame);
     this.#frame = frame;
     this.#handshakeFallbackTimer = window.setTimeout(() => {
       this.#handshakeFallbackTimer = undefined;
@@ -247,12 +293,11 @@ export class MusicPlayer {
     if (!this.#ready) {
       return;
     }
-    const effective = this.#deafened ? 0 : this.#volume;
-    if (effective <= 0) {
+    if (this.#volume <= 0) {
       this.#command("mute");
     } else {
       this.#command("unMute");
-      this.#command("setVolume", [effective]);
+      this.#command("setVolume", [this.#volume]);
     }
   }
 
@@ -262,13 +307,18 @@ export class MusicPlayer {
 
     const trackChanged = this.#loadedVideoId !== target.videoId || this.#loadedItemId !== target.itemId;
     if (trackChanged) {
-      this.#liveStream = false;
-      this.#reportedDuration = 0;
+      if (this.#loadedVideoId === target.videoId) {
+        this.#announceKnown(target);
+      } else {
+        this.#liveStream = false;
+        this.#reportedDuration = 0;
+      }
       this.#resetSyncTracking();
     }
     const live = this.#isLive(target);
 
     if (target.phase === MusicPhase.BUFFERING) {
+      this.#playingFrom = 0;
       this.#stopPlaybackWatchdog();
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
@@ -293,6 +343,7 @@ export class MusicPlayer {
     }
 
     if (target.phase === MusicPhase.PAUSED) {
+      this.#playingFrom = 0;
       this.#stopPlaybackWatchdog();
       this.#stalledSince = 0;
       const pauseSeconds = target.pausedAtMs / 1000;
@@ -316,10 +367,12 @@ export class MusicPlayer {
     }
 
     if (target.phase === MusicPhase.PLAYING) {
+      const moved = this.#playingFrom > 0 && Math.abs(target.startedAtMs - this.#playingFrom) > seekJumpMs;
+      this.#playingFrom = target.startedAtMs;
+      this.#ensurePlaybackWatchdog();
       const serverNow = Date.now() + target.clockOffsetMs;
       const delayMs = target.startedAtMs - serverNow;
       if (delayMs > 30) {
-        this.#stopPlaybackWatchdog();
         if (this.#loadedVideoId !== target.videoId) {
           this.#loadedVideoId = target.videoId;
           this.#loadedItemId = target.itemId;
@@ -342,7 +395,6 @@ export class MusicPlayer {
             this.#applyVolume();
             this.#seekSettleUntil = Date.now() + startupSettleMs;
             this.#command("playVideo");
-            this.#ensurePlaybackWatchdog();
           }
         }, delayMs);
         return;
@@ -359,7 +411,6 @@ export class MusicPlayer {
         ]);
         this.#lastSeekAt = Date.now();
         this.#seekSettleUntil = this.#lastSeekAt + startupSettleMs;
-        this.#ensurePlaybackWatchdog();
         return;
       }
       this.#loadedItemId = target.itemId;
@@ -370,8 +421,19 @@ export class MusicPlayer {
         }
         this.#seekSettleUntil = Date.now() + startupSettleMs;
         this.#command("playVideo");
-        this.#ensurePlaybackWatchdog();
+      } else if (moved && !live) {
+        this.#command("seekTo", [expectedSeconds, true]);
+        this.#lastSeekAt = Date.now();
+        this.#seekSettleUntil = this.#lastSeekAt + seekSettleMs;
       }
+    }
+  }
+
+  #announceKnown(target: PlaybackTarget) {
+    if (this.#liveStream) {
+      this.onLive(target.itemId);
+    } else if (this.#reportedDuration > 0 && target.durationSeconds <= 0) {
+      this.onDuration(target.itemId, this.#reportedDuration);
     }
   }
 
@@ -379,53 +441,69 @@ export class MusicPlayer {
     if (this.#playWatchdog !== undefined) {
       return;
     }
-    this.#playWatchdogAttempts = 0;
-    this.#playWatchdog = window.setInterval(() => {
-      const target = this.#target;
-      if (!target || target.phase !== MusicPhase.PLAYING || !this.#ready) {
-        this.#stopPlaybackWatchdog();
-        return;
+    this.#idleTicks = 0;
+    this.#playWatchdog = window.setInterval(() => this.#keepPlaying(), playWatchdogIntervalMs);
+  }
+
+  #keepPlaying() {
+    const target = this.#target;
+    if (!target || target.phase !== MusicPhase.PLAYING || !this.#ready) {
+      return;
+    }
+    const serverNow = Date.now() + target.clockOffsetMs;
+    if (serverNow < target.startedAtMs) {
+      return;
+    }
+    const expectedSeconds = this.#expectedSeconds(target, serverNow);
+    if (this.#playerState === 1 || this.#hasFinished(target, expectedSeconds)) {
+      this.#idleTicks = 0;
+      return;
+    }
+    this.#idleTicks++;
+    const reload = this.#idleTicks % reloadEveryTicks === 0;
+    const nudge = this.#playerState !== 3 && this.#idleTicks > 1 && this.#idleTicks < reloadEveryTicks;
+    if (!reload && !nudge) {
+      return;
+    }
+    const live = this.#isLive(target);
+    this.#applyVolume();
+    if (reload || this.#loadedVideoId !== target.videoId) {
+      this.#loadedVideoId = target.videoId;
+      this.#loadedItemId = target.itemId;
+      this.#command("loadVideoById", [
+        live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: expectedSeconds },
+      ]);
+    } else {
+      if (!live && expectedSeconds > driftToleranceSeconds) {
+        this.#command("seekTo", [expectedSeconds, true]);
+        this.#lastSeekAt = Date.now();
       }
-      if (this.#playerState === 1 || this.#playWatchdogAttempts >= maxPlayWatchdogAttempts) {
-        this.#stopPlaybackWatchdog();
-        return;
-      }
-      if (this.#playerState === 3) {
-        return;
-      }
-      const serverNow = Date.now() + target.clockOffsetMs;
-      if (serverNow < target.startedAtMs) {
-        return;
-      }
-      this.#playWatchdogAttempts++;
-      const live = this.#isLive(target);
-      const expectedSeconds = this.#expectedSeconds(target, serverNow);
-      this.#applyVolume();
-      if (this.#loadedVideoId !== target.videoId) {
-        this.#loadedVideoId = target.videoId;
-        this.#loadedItemId = target.itemId;
-        this.#command("loadVideoById", [
-          live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: expectedSeconds },
-        ]);
-      } else {
-        if (!live && expectedSeconds > driftToleranceSeconds) {
-          this.#command("seekTo", [expectedSeconds, true]);
-          this.#lastSeekAt = Date.now();
-        }
-        this.#command("playVideo");
-      }
-      this.#seekSettleUntil = Date.now() + startupSettleMs;
-    }, playWatchdogIntervalMs);
+      this.#command("playVideo");
+    }
+    this.#seekSettleUntil = Date.now() + startupSettleMs;
+  }
+
+  #hasFinished(target: PlaybackTarget, expectedSeconds: number): boolean {
+    if (this.#playerState !== 0) {
+      return false;
+    }
+    const duration = this.#effectiveDuration(target);
+    return duration <= 0 || expectedSeconds >= duration - endSlackSeconds;
   }
 
   #stopPlaybackWatchdog() {
     window.clearInterval(this.#playWatchdog);
     this.#playWatchdog = undefined;
-    this.#playWatchdogAttempts = 0;
+    this.#idleTicks = 0;
   }
 
   #onMessage(event: MessageEvent) {
     if (!allowedMessageOrigins.has(event.origin) || event.source !== this.#frame?.contentWindow) {
+      return;
+    }
+
+    if (typeof event.data === "object" && (event.data as FrameReport | null)?.source === "ludra-frame") {
+      this.onFrame(event.data as FrameReport);
       return;
     }
 
@@ -514,16 +592,15 @@ export class MusicPlayer {
         this.#markLive();
       }
     }
-    const effectiveVolume = this.#deafened ? 0 : this.#volume;
-    const shouldMute = effectiveVolume <= 0;
+    const shouldMute = this.#volume <= 0;
     const wrongMute = typeof info.muted === "boolean" && info.muted !== shouldMute;
-    const wrongVolume =
-      typeof info.volume === "number" && effectiveVolume > 0 && Math.abs(info.volume - effectiveVolume) > 2;
+    const wrongVolume = typeof info.volume === "number" && !shouldMute && Math.abs(info.volume - this.#volume) > 2;
     if ((wrongMute || wrongVolume) && Date.now() - this.#lastVolumeFixAt >= volumeSyncCooldownMs) {
       this.#lastVolumeFixAt = Date.now();
       this.#applyVolume();
     }
     if (typeof info.currentTime === "number") {
+      this.#heard = { seconds: info.currentTime, at: Date.now() };
       this.#checkDrift(info.currentTime);
     }
   }
@@ -531,6 +608,11 @@ export class MusicPlayer {
   #handleState(state: number) {
     const prevState = this.#playerState;
     this.#playerState = state;
+    if (this.#heard && state !== prevState) {
+      const now = Date.now();
+      const ran = prevState === 1 ? (now - this.#heard.at) / 1000 : 0;
+      this.#heard = { seconds: this.#heard.seconds + ran, at: now };
+    }
     const target = this.#target;
     if (!target) {
       return;
@@ -542,7 +624,7 @@ export class MusicPlayer {
       }
     }
     if (state === 1) {
-      this.#stopPlaybackWatchdog();
+      this.#idleTicks = 0;
       if (prevState !== 1) {
         this.#applyVolume();
       }
@@ -565,14 +647,7 @@ export class MusicPlayer {
     ) {
       const serverNow = now + target.clockOffsetMs;
       if (serverNow >= target.startedAtMs + 2000) {
-        this.#stopPlaybackWatchdog();
         this.#reportEnded(target.itemId);
-      }
-    }
-    if (target.phase === MusicPhase.PLAYING && (state === 5 || state === 2)) {
-      const serverNow = now + target.clockOffsetMs;
-      if (serverNow >= target.startedAtMs) {
-        this.#ensurePlaybackWatchdog();
       }
     }
     if (target.phase === MusicPhase.BUFFERING && this.#loadedVideoId === target.videoId) {

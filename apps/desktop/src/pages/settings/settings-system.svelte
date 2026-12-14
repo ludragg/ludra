@@ -7,6 +7,7 @@
   import { preferences } from "@/stores/preferences.svelte";
   import SettingsDownloadLimit from "./settings-download-limit.svelte";
   import SettingsGroup from "./settings-group.svelte";
+  import SettingsShortcuts from "./settings-shortcuts.svelte";
 
   const languages = locales.map(({ id, label }) => ({ value: id, label }));
 
@@ -55,6 +56,10 @@
         syncTray();
       }}
     />
+  </SettingsGroup>
+
+  <SettingsGroup title={t("settings.shortcuts")}>
+    <SettingsShortcuts />
   </SettingsGroup>
 
   <SettingsGroup title={t("settings.downloads")}>

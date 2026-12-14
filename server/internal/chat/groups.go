@@ -500,10 +500,6 @@ func (s *Service) LeaveGroup(ctx context.Context, userID, groupID string) (Group
 	}, event, nil
 }
 
-func (s *Service) StartGroupCallMessage(ctx context.Context, groupID, starterID string) (database.Message, error) {
-	return s.queries.CreateCallMessage(ctx, database.CreateCallMessageParams{ConversationID: groupID, SenderID: starterID})
-}
-
 func (s *Service) members(ctx context.Context, groupIDs []string) (map[string][]database.User, error) {
 	result := make(map[string][]database.User, len(groupIDs))
 	if len(groupIDs) == 0 {

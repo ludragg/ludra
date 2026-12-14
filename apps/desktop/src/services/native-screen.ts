@@ -6,6 +6,8 @@ export type ScreenSource = {
   kind: "screen" | "window";
   name: string;
   thumbnail: string | null;
+  icon: string | null;
+  minimized: boolean;
 };
 
 export type CaptureOptions = {
@@ -14,6 +16,7 @@ export type CaptureOptions = {
   fps: number;
   encoder: string;
   mode: string;
+  obs: boolean;
 };
 
 export type ScreenErrorCode = "unsupported" | "source-missing" | "webview" | "cancelled" | "failed";
@@ -99,6 +102,7 @@ const maxPreviewLength = 14_000;
 export class NativeScreen {
   onEnded: () => void = () => {};
   onPreview: (image: string) => void = () => {};
+  #onObsFailed: (code: string) => void = () => {};
   audio = false;
 
   #video: TrackGenerator<VideoFrame>;
@@ -109,6 +113,7 @@ export class NativeScreen {
   #host: WebviewHost;
   #stopped = false;
   #unlisten: Promise<UnlistenFn> | null = null;
+  #unlistenObs: Promise<UnlistenFn> | null = null;
   #listener = (event: SharedBufferEvent) => this.#frame(event);
   #previewAt = -Infinity;
   #session = -1;
@@ -121,14 +126,20 @@ export class NativeScreen {
     this.#audioWriter = this.#audio.writable.getWriter();
   }
 
-  static async start(sourceId: string, options: CaptureOptions): Promise<NativeScreen> {
+  static async start(
+    sourceId: string,
+    options: CaptureOptions,
+    onObsFailed: (code: string) => void,
+  ): Promise<NativeScreen> {
     const webview = host();
     if (!webview || typeof MediaStreamTrackGenerator === "undefined") {
       throw new ScreenError("webview");
     }
     const screen = new NativeScreen(webview);
+    screen.#onObsFailed = onObsFailed;
     webview.addEventListener("sharedbufferreceived", screen.#listener);
     screen.#unlisten = listen("screen-ended", () => screen.#ended());
+    screen.#unlistenObs = listen<string>("screen-obs-failed", ({ payload }) => screen.#onObsFailed(payload));
     const audio = new Channel<ArrayBuffer>();
     audio.onmessage = (chunk) => screen.#sound(chunk);
     try {
@@ -163,6 +174,7 @@ export class NativeScreen {
     this.#stopped = true;
     this.#host.removeEventListener("sharedbufferreceived", this.#listener);
     this.#unlisten?.then((unlisten) => unlisten()).catch(() => undefined);
+    this.#unlistenObs?.then((unlisten) => unlisten()).catch(() => undefined);
     if (native) {
       invoke("screen_stop").catch(() => undefined);
     }

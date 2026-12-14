@@ -20,19 +20,11 @@ const patterns: Record<"incoming" | "outgoing", Pattern> = {
 
 type Tone = "incoming" | "outgoing";
 
-const wanted = new Map<"direct" | "group", Tone>();
 let playing: Tone | null = null;
 let context: AudioContext | null = null;
 let timer: number | undefined;
 
-export function setRingtone(source: "direct" | "group", tone: Tone | null) {
-  if (tone) {
-    wanted.set(source, tone);
-  } else {
-    wanted.delete(source);
-  }
-  const tones = [...wanted.values()];
-  const next = tones.includes("incoming") ? "incoming" : tones.length ? "outgoing" : null;
+export function setRingtone(next: Tone | null) {
   if (next === playing) {
     return;
   }

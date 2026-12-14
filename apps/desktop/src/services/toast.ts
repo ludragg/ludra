@@ -13,7 +13,6 @@ export type Toast = {
 };
 
 export const friendsTarget = "friends";
-export const callTarget = "call";
 
 export function showToast(toast: Toast) {
   if (isTauri()) {

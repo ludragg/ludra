@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"ludra/internal/failure"
 	"ludra/internal/unfurl"
 )
@@ -45,6 +47,9 @@ type TrackInfo struct {
 	Author          string
 	DurationSeconds uint32
 	Unplayable      bool
+	AgeRestricted   bool
+	CategoryID      string
+	Live            bool
 }
 
 type cachedSearch struct {
@@ -68,15 +73,24 @@ type Client struct {
 	thumbs     map[string][]byte
 	thumbOrder []string
 	thumbBytes int
+	playlists  map[string]cachedPlaylist
+	kinds      map[string]cachedKind
+	lyrics     map[string]cachedLyrics
+	lives      map[string]cachedLive
+	lyricsWork singleflight.Group
 }
 
 func New(apiKey string, fetcher *unfurl.Fetcher) *Client {
 	return &Client{
-		apiKey:  strings.TrimSpace(apiKey),
-		fetcher: fetcher,
-		queries: make(map[string]cachedSearch),
-		known:   make(map[string]cachedTrack),
-		thumbs:  make(map[string][]byte),
+		apiKey:    strings.TrimSpace(apiKey),
+		fetcher:   fetcher,
+		queries:   make(map[string]cachedSearch),
+		known:     make(map[string]cachedTrack),
+		thumbs:    make(map[string][]byte),
+		playlists: make(map[string]cachedPlaylist),
+		kinds:     make(map[string]cachedKind),
+		lyrics:    make(map[string]cachedLyrics),
+		lives:     make(map[string]cachedLive),
 	}
 }
 
@@ -85,21 +99,27 @@ func ValidVideoID(id string) bool {
 }
 
 func ExtractVideoID(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	target := youtubeURL(raw)
+	if target == nil {
 		return ""
 	}
-	if ValidVideoID(trimmed) {
-		return trimmed
-	}
+	return unfurl.YouTubeVideoID(target)
+}
+
+func youtubeURL(raw string) *url.URL {
+	trimmed := strings.TrimSpace(raw)
 	if !strings.Contains(trimmed, "://") && (strings.HasPrefix(trimmed, "youtube.com/") || strings.HasPrefix(trimmed, "www.youtube.com/") || strings.HasPrefix(trimmed, "m.youtube.com/") || strings.HasPrefix(trimmed, "youtu.be/") || strings.HasPrefix(trimmed, "music.youtube.com/")) {
 		trimmed = "https://" + trimmed
 	}
 	target, err := url.Parse(trimmed)
-	if err != nil || target.Hostname() == "" {
-		return ""
+	if err != nil {
+		return nil
 	}
-	return unfurl.YouTubeVideoID(target)
+	switch strings.ToLower(target.Hostname()) {
+	case "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be":
+		return target
+	}
+	return nil
 }
 
 func trimQuery(raw string) string {
@@ -110,13 +130,20 @@ func trimQuery(raw string) string {
 	return query
 }
 
-func (c *Client) IsCachedSearch(raw string) bool {
+func (c *Client) IsCachedSearch(raw string, musicOnly bool) bool {
 	query := trimQuery(raw)
 	if query == "" {
 		return false
 	}
-	_, ok := c.lookupSearch(normalizeQuery(query))
+	_, ok := c.lookupSearch(searchKey(query, musicOnly))
 	return ok
+}
+
+func searchKey(query string, musicOnly bool) string {
+	if musicOnly {
+		return normalizeQuery(query)
+	}
+	return "video:" + normalizeQuery(query)
 }
 
 func (c *Client) IsCachedTrack(videoID string) bool {
@@ -128,39 +155,71 @@ func (c *Client) IsCachedTrack(videoID string) bool {
 }
 
 func (c *Client) Search(ctx context.Context, raw string) ([]TrackInfo, error) {
+	return c.search(ctx, raw, true)
+}
+
+func (c *Client) SearchVideos(ctx context.Context, raw string) ([]TrackInfo, error) {
+	return c.search(ctx, raw, false)
+}
+
+func (c *Client) search(ctx context.Context, raw string, musicOnly bool) ([]TrackInfo, error) {
 	query := trimQuery(raw)
 	if query == "" {
 		return nil, nil
 	}
 
-	if id := ExtractVideoID(query); id != "" {
+	if id := ExtractVideoID(strings.TrimSpace(raw)); id != "" {
 		info, err := c.Resolve(ctx, id)
 		if err != nil {
 			return nil, err
 		}
-		return []TrackInfo{info}, nil
+		if !musicOnly {
+			return []TrackInfo{info}, nil
+		}
+		return c.OnlyMusic(ctx, []TrackInfo{info}), nil
 	}
 
-	key := normalizeQuery(query)
+	key := searchKey(query, musicOnly)
 	if cached, ok := c.lookupSearch(key); ok {
 		return cached, nil
 	}
 
-	if c.apiKey == "" || c.fetcher == nil {
+	if c.fetcher == nil {
 		return nil, ErrUnavailable
 	}
 
-	results, err := c.searchDataAPI(ctx, query)
+	results, err := c.searchProviders(ctx, query)
 	if err != nil {
-		if isQuotaError(err) {
-			return nil, ErrQuotaExceeded
-		}
-		return nil, ErrUnavailable
+		return nil, err
+	}
+	if musicOnly {
+		results = c.OnlyMusic(ctx, results)
 	}
 
-	c.storeSearch(key, results)
-	c.remember(results)
+	if len(results) > 0 && ctx.Err() == nil {
+		c.storeSearch(key, results)
+		c.remember(results)
+	}
 	return results, nil
+}
+
+func (c *Client) searchProviders(ctx context.Context, query string) ([]TrackInfo, error) {
+	var apiErr error
+	if c.apiKey != "" {
+		results, err := c.searchDataAPI(ctx, query)
+		if err == nil {
+			return results, nil
+		}
+		apiErr = err
+	}
+	results, err := c.searchWeb(ctx, query)
+	if err == nil {
+		return results, nil
+	}
+	if isQuotaError(apiErr) {
+		return nil, ErrQuotaExceeded
+	}
+	return nil, ErrUnavailable
 }
 
 func (c *Client) Resolve(ctx context.Context, videoID string) (TrackInfo, error) {
@@ -298,6 +357,8 @@ func (c *Client) fetchVideoDetails(ctx context.Context, ids []string) (map[strin
 			Snippet struct {
 				Title        string `json:"title"`
 				ChannelTitle string `json:"channelTitle"`
+				CategoryID   string `json:"categoryId"`
+				Broadcast    string `json:"liveBroadcastContent"`
 			} `json:"snippet"`
 			ContentDetails struct {
 				Duration      string `json:"duration"`
@@ -325,7 +386,10 @@ func (c *Client) fetchVideoDetails(ctx context.Context, ids []string) (map[strin
 			Title:           cleanText(item.Snippet.Title, 140),
 			Author:          cleanText(item.Snippet.ChannelTitle, 80),
 			DurationSeconds: parseISODuration(item.ContentDetails.Duration),
-			Unplayable:      !item.Status.Embeddable || ageRestricted,
+			Unplayable:      !item.Status.Embeddable || ageRestricted || item.Snippet.Broadcast == "upcoming",
+			Live:            item.Snippet.Broadcast == "live",
+			AgeRestricted:   ageRestricted,
+			CategoryID:      item.Snippet.CategoryID,
 		}
 	}
 	return result, nil

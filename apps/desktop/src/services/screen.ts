@@ -17,6 +17,7 @@ export type ScreenQuality = {
   fps: FrameRate;
   mode: ShareMode;
   encoder: ShareEncoder;
+  obs: boolean;
 };
 
 const modeFactors: Record<ShareMode, number> = {
@@ -105,16 +106,31 @@ export function shareError(cause: unknown): string | null {
   }
 }
 
-export async function captureScreen(sourceId: string, quality: ScreenQuality): Promise<NativeScreen> {
+export function obsError(code: string): string {
+  switch (code) {
+    case "closed":
+      return t("screen.obsClosed");
+    default:
+      return t("screen.obsFailed");
+  }
+}
+
+export async function captureScreen(
+  sourceId: string,
+  quality: ScreenQuality,
+  onObsFailed: (code: string) => void,
+): Promise<NativeScreen> {
   const height = quality.resolution;
   const width = Math.round((height * 16) / 9);
-  return NativeScreen.start(sourceId, {
+  const options = {
     width,
     height,
     fps: quality.fps,
     encoder: quality.encoder,
+    obs: quality.obs,
     mode: quality.mode,
-  });
+  };
+  return NativeScreen.start(sourceId, options, onObsFailed);
 }
 
 const videoCodecs = ["video/VP9", "video/VP8", "video/H264", "video/AV1"];

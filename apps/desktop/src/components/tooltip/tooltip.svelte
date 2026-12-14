@@ -33,7 +33,7 @@
 
   function onpointerover(event: PointerEvent) {
     const element = owner(event.target);
-    if (element !== target) {
+    if (!event.buttons && element !== target) {
       schedule(element, delay);
     }
   }

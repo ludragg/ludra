@@ -15,7 +15,6 @@
   import WhatsNew from "@/pages/updates/whats-new.svelte";
   import { Visibility } from "@/protocol/ludra/v1/models_pb";
   import { gameActivity } from "@/services/game-activity";
-  import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import { preferences } from "@/stores/preferences.svelte";
@@ -23,9 +22,7 @@
 
   let screen = $state<Screen>({ name: "login" });
 
-  const inCall = $derived(
-    (calls.current !== null && calls.current.status !== "incoming") || groupCall.current !== null || groupCall.joining,
-  );
+  const inCall = $derived(groupCall.current !== null || groupCall.joining);
   const gated = $derived(updates.phase !== "idle" && (!inCall || updates.critical));
 
   $effect(() => {
@@ -35,7 +32,6 @@
   $effect(() => {
     if (updates.critical && inCall) {
       void groupCall.leave();
-      void calls.hangUp();
     }
   });
 

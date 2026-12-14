@@ -109,6 +109,17 @@ type MessageFile struct {
 	Censored  bool
 }
 
+type MusicPlay struct {
+	UserID          string
+	VideoID         string
+	Title           string
+	Author          string
+	DurationSeconds int32
+	Live            bool
+	Plays           int32
+	PlayedAt        time.Time
+}
+
 type Participant struct {
 	ConversationID string
 	UserID         string
@@ -160,4 +171,14 @@ type VerificationCode struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	Target    string
+}
+
+type VideoHistory struct {
+	UserID          string
+	VideoID         string
+	Title           string
+	Author          string
+	DurationSeconds int32
+	Live            bool
+	AddedAt         time.Time
 }

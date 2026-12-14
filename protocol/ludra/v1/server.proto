@@ -26,10 +26,6 @@ message ServerFrame {
     PasswordChanged password_changed = 16;
     TwoFactorChanged two_factor_changed = 17;
     UserUpdated user_updated = 18;
-    CallStarted call_started = 19;
-    CallIncoming call_incoming = 20;
-    CallAccepted call_accepted = 21;
-    CallEnded call_ended = 22;
     CallSignal call_signal = 23;
     Ack ack = 24;
     MessageUpdated message_updated = 25;
@@ -56,7 +52,11 @@ message ServerFrame {
     MusicResults music_results = 47;
     MusicState music_state = 48;
     MusicThumbData music_thumb_data = 49;
+    MusicLyricsData music_lyrics_data = 50;
+    MusicState video_state = 51;
+    MusicHistoryData music_history_data = 52;
   }
+  reserved 19, 20, 21, 22;
 }
 
 enum ErrorCode {
@@ -159,33 +159,6 @@ message TwoFactorChanged {
 
 message UserUpdated {
   User user = 1;
-}
-
-message CallStarted {
-  Call call = 1;
-}
-
-message CallIncoming {
-  Call call = 1;
-}
-
-message CallAccepted {
-  string call_id = 1;
-  bool direct = 2;
-}
-
-enum CallEndReason {
-  CALL_END_REASON_UNSPECIFIED = 0;
-  CALL_END_REASON_HUNG_UP = 1;
-  CALL_END_REASON_DECLINED = 2;
-  CALL_END_REASON_MISSED = 3;
-  CALL_END_REASON_ANSWERED_ELSEWHERE = 4;
-  CALL_END_REASON_DISCONNECTED = 5;
-}
-
-message CallEnded {
-  string call_id = 1;
-  CallEndReason reason = 2;
 }
 
 message Ack {
@@ -299,14 +272,32 @@ message StreamPreview {
 
 message MusicResults {
   repeated MusicSearchResult results = 1;
+  bool playlist = 2;
 }
 
 message MusicState {
   MusicRoomState state = 1;
 }
 
+message MusicHistoryData {
+  reserved 1;
+  repeated MusicSearchResult top = 2;
+  repeated MusicSearchResult mine = 3;
+}
+
 message MusicThumbData {
   string video_id = 1;
   bytes data = 2;
   string mime = 3;
+}
+
+message MusicLyricsData {
+  string item_id = 1;
+  repeated MusicLyricsLine lines = 2;
+  bool synced = 3;
+}
+
+message MusicLyricsLine {
+  uint32 start_ms = 1;
+  string text = 2;
 }

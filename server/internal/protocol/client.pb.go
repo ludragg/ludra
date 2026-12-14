@@ -97,9 +97,6 @@ type ClientFrame struct {
 	//	*ClientFrame_SetTwoFactor
 	//	*ClientFrame_SetAvatar
 	//	*ClientFrame_RemoveAvatar
-	//	*ClientFrame_StartCall
-	//	*ClientFrame_AnswerCall
-	//	*ClientFrame_EndCall
 	//	*ClientFrame_CallSignal
 	//	*ClientFrame_CreateGroup
 	//	*ClientFrame_AddGroupMembers
@@ -148,6 +145,9 @@ type ClientFrame struct {
 	//	*ClientFrame_MusicListen
 	//	*ClientFrame_MusicReady
 	//	*ClientFrame_MusicThumb
+	//	*ClientFrame_MusicLyrics
+	//	*ClientFrame_MusicAddList
+	//	*ClientFrame_MusicHistory
 	Payload       isClientFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -390,33 +390,6 @@ func (x *ClientFrame) GetRemoveAvatar() *RemoveAvatar {
 	if x != nil {
 		if x, ok := x.Payload.(*ClientFrame_RemoveAvatar); ok {
 			return x.RemoveAvatar
-		}
-	}
-	return nil
-}
-
-func (x *ClientFrame) GetStartCall() *StartCall {
-	if x != nil {
-		if x, ok := x.Payload.(*ClientFrame_StartCall); ok {
-			return x.StartCall
-		}
-	}
-	return nil
-}
-
-func (x *ClientFrame) GetAnswerCall() *AnswerCall {
-	if x != nil {
-		if x, ok := x.Payload.(*ClientFrame_AnswerCall); ok {
-			return x.AnswerCall
-		}
-	}
-	return nil
-}
-
-func (x *ClientFrame) GetEndCall() *EndCall {
-	if x != nil {
-		if x, ok := x.Payload.(*ClientFrame_EndCall); ok {
-			return x.EndCall
 		}
 	}
 	return nil
@@ -854,6 +827,33 @@ func (x *ClientFrame) GetMusicThumb() *MusicThumb {
 	return nil
 }
 
+func (x *ClientFrame) GetMusicLyrics() *MusicLyrics {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_MusicLyrics); ok {
+			return x.MusicLyrics
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetMusicAddList() *MusicAddList {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_MusicAddList); ok {
+			return x.MusicAddList
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetMusicHistory() *MusicHistory {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_MusicHistory); ok {
+			return x.MusicHistory
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Payload interface {
 	isClientFrame_Payload()
 }
@@ -944,18 +944,6 @@ type ClientFrame_SetAvatar struct {
 
 type ClientFrame_RemoveAvatar struct {
 	RemoveAvatar *RemoveAvatar `protobuf:"bytes,23,opt,name=remove_avatar,json=removeAvatar,proto3,oneof"`
-}
-
-type ClientFrame_StartCall struct {
-	StartCall *StartCall `protobuf:"bytes,24,opt,name=start_call,json=startCall,proto3,oneof"`
-}
-
-type ClientFrame_AnswerCall struct {
-	AnswerCall *AnswerCall `protobuf:"bytes,25,opt,name=answer_call,json=answerCall,proto3,oneof"`
-}
-
-type ClientFrame_EndCall struct {
-	EndCall *EndCall `protobuf:"bytes,26,opt,name=end_call,json=endCall,proto3,oneof"`
 }
 
 type ClientFrame_CallSignal struct {
@@ -1150,6 +1138,18 @@ type ClientFrame_MusicThumb struct {
 	MusicThumb *MusicThumb `protobuf:"bytes,78,opt,name=music_thumb,json=musicThumb,proto3,oneof"`
 }
 
+type ClientFrame_MusicLyrics struct {
+	MusicLyrics *MusicLyrics `protobuf:"bytes,79,opt,name=music_lyrics,json=musicLyrics,proto3,oneof"`
+}
+
+type ClientFrame_MusicAddList struct {
+	MusicAddList *MusicAddList `protobuf:"bytes,80,opt,name=music_add_list,json=musicAddList,proto3,oneof"`
+}
+
+type ClientFrame_MusicHistory struct {
+	MusicHistory *MusicHistory `protobuf:"bytes,81,opt,name=music_history,json=musicHistory,proto3,oneof"`
+}
+
 func (*ClientFrame_Login) isClientFrame_Payload() {}
 
 func (*ClientFrame_ListConversations) isClientFrame_Payload() {}
@@ -1193,12 +1193,6 @@ func (*ClientFrame_SetTwoFactor) isClientFrame_Payload() {}
 func (*ClientFrame_SetAvatar) isClientFrame_Payload() {}
 
 func (*ClientFrame_RemoveAvatar) isClientFrame_Payload() {}
-
-func (*ClientFrame_StartCall) isClientFrame_Payload() {}
-
-func (*ClientFrame_AnswerCall) isClientFrame_Payload() {}
-
-func (*ClientFrame_EndCall) isClientFrame_Payload() {}
 
 func (*ClientFrame_CallSignal) isClientFrame_Payload() {}
 
@@ -1295,6 +1289,12 @@ func (*ClientFrame_MusicListen) isClientFrame_Payload() {}
 func (*ClientFrame_MusicReady) isClientFrame_Payload() {}
 
 func (*ClientFrame_MusicThumb) isClientFrame_Payload() {}
+
+func (*ClientFrame_MusicLyrics) isClientFrame_Payload() {}
+
+func (*ClientFrame_MusicAddList) isClientFrame_Payload() {}
+
+func (*ClientFrame_MusicHistory) isClientFrame_Payload() {}
 
 type Ping struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3652,154 +3652,6 @@ func (x *SetUsername) GetUsername() string {
 	return ""
 }
 
-type StartCall struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Direct        bool                   `protobuf:"varint,2,opt,name=direct,proto3" json:"direct,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StartCall) Reset() {
-	*x = StartCall{}
-	mi := &file_ludra_v1_client_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StartCall) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StartCall) ProtoMessage() {}
-
-func (x *StartCall) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StartCall.ProtoReflect.Descriptor instead.
-func (*StartCall) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *StartCall) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *StartCall) GetDirect() bool {
-	if x != nil {
-		return x.Direct
-	}
-	return false
-}
-
-type AnswerCall struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
-	Direct        bool                   `protobuf:"varint,2,opt,name=direct,proto3" json:"direct,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AnswerCall) Reset() {
-	*x = AnswerCall{}
-	mi := &file_ludra_v1_client_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AnswerCall) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AnswerCall) ProtoMessage() {}
-
-func (x *AnswerCall) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AnswerCall.ProtoReflect.Descriptor instead.
-func (*AnswerCall) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *AnswerCall) GetCallId() string {
-	if x != nil {
-		return x.CallId
-	}
-	return ""
-}
-
-func (x *AnswerCall) GetDirect() bool {
-	if x != nil {
-		return x.Direct
-	}
-	return false
-}
-
-type EndCall struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndCall) Reset() {
-	*x = EndCall{}
-	mi := &file_ludra_v1_client_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndCall) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndCall) ProtoMessage() {}
-
-func (x *EndCall) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndCall.ProtoReflect.Descriptor instead.
-func (*EndCall) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *EndCall) GetCallId() string {
-	if x != nil {
-		return x.CallId
-	}
-	return ""
-}
-
 type CreateGroup struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -3810,7 +3662,7 @@ type CreateGroup struct {
 
 func (x *CreateGroup) Reset() {
 	*x = CreateGroup{}
-	mi := &file_ludra_v1_client_proto_msgTypes[51]
+	mi := &file_ludra_v1_client_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3822,7 +3674,7 @@ func (x *CreateGroup) String() string {
 func (*CreateGroup) ProtoMessage() {}
 
 func (x *CreateGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[51]
+	mi := &file_ludra_v1_client_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3835,7 +3687,7 @@ func (x *CreateGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroup.ProtoReflect.Descriptor instead.
 func (*CreateGroup) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{51}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CreateGroup) GetName() string {
@@ -3862,7 +3714,7 @@ type AddGroupMembers struct {
 
 func (x *AddGroupMembers) Reset() {
 	*x = AddGroupMembers{}
-	mi := &file_ludra_v1_client_proto_msgTypes[52]
+	mi := &file_ludra_v1_client_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3874,7 +3726,7 @@ func (x *AddGroupMembers) String() string {
 func (*AddGroupMembers) ProtoMessage() {}
 
 func (x *AddGroupMembers) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[52]
+	mi := &file_ludra_v1_client_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3887,7 +3739,7 @@ func (x *AddGroupMembers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGroupMembers.ProtoReflect.Descriptor instead.
 func (*AddGroupMembers) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{52}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *AddGroupMembers) GetConversationId() string {
@@ -3914,7 +3766,7 @@ type RemoveGroupMember struct {
 
 func (x *RemoveGroupMember) Reset() {
 	*x = RemoveGroupMember{}
-	mi := &file_ludra_v1_client_proto_msgTypes[53]
+	mi := &file_ludra_v1_client_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3926,7 +3778,7 @@ func (x *RemoveGroupMember) String() string {
 func (*RemoveGroupMember) ProtoMessage() {}
 
 func (x *RemoveGroupMember) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[53]
+	mi := &file_ludra_v1_client_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3939,7 +3791,7 @@ func (x *RemoveGroupMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveGroupMember.ProtoReflect.Descriptor instead.
 func (*RemoveGroupMember) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{53}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RemoveGroupMember) GetConversationId() string {
@@ -3965,7 +3817,7 @@ type LeaveGroup struct {
 
 func (x *LeaveGroup) Reset() {
 	*x = LeaveGroup{}
-	mi := &file_ludra_v1_client_proto_msgTypes[54]
+	mi := &file_ludra_v1_client_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3977,7 +3829,7 @@ func (x *LeaveGroup) String() string {
 func (*LeaveGroup) ProtoMessage() {}
 
 func (x *LeaveGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[54]
+	mi := &file_ludra_v1_client_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3990,7 +3842,7 @@ func (x *LeaveGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveGroup.ProtoReflect.Descriptor instead.
 func (*LeaveGroup) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{54}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *LeaveGroup) GetConversationId() string {
@@ -4010,7 +3862,7 @@ type JoinGroupCall struct {
 
 func (x *JoinGroupCall) Reset() {
 	*x = JoinGroupCall{}
-	mi := &file_ludra_v1_client_proto_msgTypes[55]
+	mi := &file_ludra_v1_client_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4022,7 +3874,7 @@ func (x *JoinGroupCall) String() string {
 func (*JoinGroupCall) ProtoMessage() {}
 
 func (x *JoinGroupCall) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[55]
+	mi := &file_ludra_v1_client_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4035,7 +3887,7 @@ func (x *JoinGroupCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinGroupCall.ProtoReflect.Descriptor instead.
 func (*JoinGroupCall) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{55}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *JoinGroupCall) GetConversationId() string {
@@ -4061,7 +3913,7 @@ type LeaveGroupCall struct {
 
 func (x *LeaveGroupCall) Reset() {
 	*x = LeaveGroupCall{}
-	mi := &file_ludra_v1_client_proto_msgTypes[56]
+	mi := &file_ludra_v1_client_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4073,7 +3925,7 @@ func (x *LeaveGroupCall) String() string {
 func (*LeaveGroupCall) ProtoMessage() {}
 
 func (x *LeaveGroupCall) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[56]
+	mi := &file_ludra_v1_client_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4086,7 +3938,7 @@ func (x *LeaveGroupCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveGroupCall.ProtoReflect.Descriptor instead.
 func (*LeaveGroupCall) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{56}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LeaveGroupCall) GetCallId() string {
@@ -4105,7 +3957,7 @@ type DeclineGroupCall struct {
 
 func (x *DeclineGroupCall) Reset() {
 	*x = DeclineGroupCall{}
-	mi := &file_ludra_v1_client_proto_msgTypes[57]
+	mi := &file_ludra_v1_client_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4117,7 +3969,7 @@ func (x *DeclineGroupCall) String() string {
 func (*DeclineGroupCall) ProtoMessage() {}
 
 func (x *DeclineGroupCall) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[57]
+	mi := &file_ludra_v1_client_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4130,7 +3982,7 @@ func (x *DeclineGroupCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineGroupCall.ProtoReflect.Descriptor instead.
 func (*DeclineGroupCall) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{57}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DeclineGroupCall) GetConversationId() string {
@@ -4149,7 +4001,7 @@ type DeleteGroup struct {
 
 func (x *DeleteGroup) Reset() {
 	*x = DeleteGroup{}
-	mi := &file_ludra_v1_client_proto_msgTypes[58]
+	mi := &file_ludra_v1_client_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4161,7 +4013,7 @@ func (x *DeleteGroup) String() string {
 func (*DeleteGroup) ProtoMessage() {}
 
 func (x *DeleteGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[58]
+	mi := &file_ludra_v1_client_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4174,7 +4026,7 @@ func (x *DeleteGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGroup.ProtoReflect.Descriptor instead.
 func (*DeleteGroup) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{58}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DeleteGroup) GetConversationId() string {
@@ -4193,7 +4045,7 @@ type BlockUser struct {
 
 func (x *BlockUser) Reset() {
 	*x = BlockUser{}
-	mi := &file_ludra_v1_client_proto_msgTypes[59]
+	mi := &file_ludra_v1_client_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4205,7 +4057,7 @@ func (x *BlockUser) String() string {
 func (*BlockUser) ProtoMessage() {}
 
 func (x *BlockUser) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[59]
+	mi := &file_ludra_v1_client_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4218,7 +4070,7 @@ func (x *BlockUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockUser.ProtoReflect.Descriptor instead.
 func (*BlockUser) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{59}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *BlockUser) GetUserId() string {
@@ -4237,7 +4089,7 @@ type UnblockUser struct {
 
 func (x *UnblockUser) Reset() {
 	*x = UnblockUser{}
-	mi := &file_ludra_v1_client_proto_msgTypes[60]
+	mi := &file_ludra_v1_client_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4249,7 +4101,7 @@ func (x *UnblockUser) String() string {
 func (*UnblockUser) ProtoMessage() {}
 
 func (x *UnblockUser) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[60]
+	mi := &file_ludra_v1_client_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4262,7 +4114,7 @@ func (x *UnblockUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnblockUser.ProtoReflect.Descriptor instead.
 func (*UnblockUser) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{60}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *UnblockUser) GetUserId() string {
@@ -4280,7 +4132,7 @@ type ListBlocked struct {
 
 func (x *ListBlocked) Reset() {
 	*x = ListBlocked{}
-	mi := &file_ludra_v1_client_proto_msgTypes[61]
+	mi := &file_ludra_v1_client_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4292,7 +4144,7 @@ func (x *ListBlocked) String() string {
 func (*ListBlocked) ProtoMessage() {}
 
 func (x *ListBlocked) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[61]
+	mi := &file_ludra_v1_client_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4305,7 +4157,7 @@ func (x *ListBlocked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlocked.ProtoReflect.Descriptor instead.
 func (*ListBlocked) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{61}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{58}
 }
 
 type SetIdentityKey struct {
@@ -4317,7 +4169,7 @@ type SetIdentityKey struct {
 
 func (x *SetIdentityKey) Reset() {
 	*x = SetIdentityKey{}
-	mi := &file_ludra_v1_client_proto_msgTypes[62]
+	mi := &file_ludra_v1_client_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4329,7 +4181,7 @@ func (x *SetIdentityKey) String() string {
 func (*SetIdentityKey) ProtoMessage() {}
 
 func (x *SetIdentityKey) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[62]
+	mi := &file_ludra_v1_client_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4342,7 +4194,7 @@ func (x *SetIdentityKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetIdentityKey.ProtoReflect.Descriptor instead.
 func (*SetIdentityKey) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{62}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SetIdentityKey) GetKey() string {
@@ -4361,7 +4213,7 @@ type ListIdentityKeys struct {
 
 func (x *ListIdentityKeys) Reset() {
 	*x = ListIdentityKeys{}
-	mi := &file_ludra_v1_client_proto_msgTypes[63]
+	mi := &file_ludra_v1_client_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4373,7 +4225,7 @@ func (x *ListIdentityKeys) String() string {
 func (*ListIdentityKeys) ProtoMessage() {}
 
 func (x *ListIdentityKeys) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[63]
+	mi := &file_ludra_v1_client_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4386,7 +4238,7 @@ func (x *ListIdentityKeys) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIdentityKeys.ProtoReflect.Descriptor instead.
 func (*ListIdentityKeys) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{63}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ListIdentityKeys) GetUserIds() []string {
@@ -4406,7 +4258,7 @@ type SetGroupAvatar struct {
 
 func (x *SetGroupAvatar) Reset() {
 	*x = SetGroupAvatar{}
-	mi := &file_ludra_v1_client_proto_msgTypes[64]
+	mi := &file_ludra_v1_client_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4418,7 +4270,7 @@ func (x *SetGroupAvatar) String() string {
 func (*SetGroupAvatar) ProtoMessage() {}
 
 func (x *SetGroupAvatar) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[64]
+	mi := &file_ludra_v1_client_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4431,7 +4283,7 @@ func (x *SetGroupAvatar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGroupAvatar.ProtoReflect.Descriptor instead.
 func (*SetGroupAvatar) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{64}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SetGroupAvatar) GetConversationId() string {
@@ -4458,7 +4310,7 @@ type RenameGroup struct {
 
 func (x *RenameGroup) Reset() {
 	*x = RenameGroup{}
-	mi := &file_ludra_v1_client_proto_msgTypes[65]
+	mi := &file_ludra_v1_client_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4470,7 +4322,7 @@ func (x *RenameGroup) String() string {
 func (*RenameGroup) ProtoMessage() {}
 
 func (x *RenameGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[65]
+	mi := &file_ludra_v1_client_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4483,7 +4335,7 @@ func (x *RenameGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameGroup.ProtoReflect.Descriptor instead.
 func (*RenameGroup) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{65}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *RenameGroup) GetConversationId() string {
@@ -4510,7 +4362,7 @@ type TransferGroup struct {
 
 func (x *TransferGroup) Reset() {
 	*x = TransferGroup{}
-	mi := &file_ludra_v1_client_proto_msgTypes[66]
+	mi := &file_ludra_v1_client_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4522,7 +4374,7 @@ func (x *TransferGroup) String() string {
 func (*TransferGroup) ProtoMessage() {}
 
 func (x *TransferGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[66]
+	mi := &file_ludra_v1_client_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4535,7 +4387,7 @@ func (x *TransferGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferGroup.ProtoReflect.Descriptor instead.
 func (*TransferGroup) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{66}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *TransferGroup) GetConversationId() string {
@@ -4555,13 +4407,14 @@ func (x *TransferGroup) GetUserId() string {
 type MusicSearch struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Media         MusicMedia             `protobuf:"varint,2,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MusicSearch) Reset() {
 	*x = MusicSearch{}
-	mi := &file_ludra_v1_client_proto_msgTypes[67]
+	mi := &file_ludra_v1_client_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4573,7 +4426,7 @@ func (x *MusicSearch) String() string {
 func (*MusicSearch) ProtoMessage() {}
 
 func (x *MusicSearch) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[67]
+	mi := &file_ludra_v1_client_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4586,7 +4439,7 @@ func (x *MusicSearch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicSearch.ProtoReflect.Descriptor instead.
 func (*MusicSearch) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{67}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *MusicSearch) GetQuery() string {
@@ -4596,17 +4449,25 @@ func (x *MusicSearch) GetQuery() string {
 	return ""
 }
 
+func (x *MusicSearch) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
 type MusicAdd struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	VideoId        string                 `protobuf:"bytes,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	Media          MusicMedia             `protobuf:"varint,3,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MusicAdd) Reset() {
 	*x = MusicAdd{}
-	mi := &file_ludra_v1_client_proto_msgTypes[68]
+	mi := &file_ludra_v1_client_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4618,7 +4479,7 @@ func (x *MusicAdd) String() string {
 func (*MusicAdd) ProtoMessage() {}
 
 func (x *MusicAdd) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[68]
+	mi := &file_ludra_v1_client_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4631,7 +4492,7 @@ func (x *MusicAdd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicAdd.ProtoReflect.Descriptor instead.
 func (*MusicAdd) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{68}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *MusicAdd) GetConversationId() string {
@@ -4648,17 +4509,85 @@ func (x *MusicAdd) GetVideoId() string {
 	return ""
 }
 
+func (x *MusicAdd) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
+type MusicAddList struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	Link           string                 `protobuf:"bytes,2,opt,name=link,proto3" json:"link,omitempty"`
+	Media          MusicMedia             `protobuf:"varint,3,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *MusicAddList) Reset() {
+	*x = MusicAddList{}
+	mi := &file_ludra_v1_client_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MusicAddList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MusicAddList) ProtoMessage() {}
+
+func (x *MusicAddList) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_client_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MusicAddList.ProtoReflect.Descriptor instead.
+func (*MusicAddList) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *MusicAddList) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+func (x *MusicAddList) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
+}
+
+func (x *MusicAddList) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
 type MusicRemove struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	ItemId         string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	Media          MusicMedia             `protobuf:"varint,3,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MusicRemove) Reset() {
 	*x = MusicRemove{}
-	mi := &file_ludra_v1_client_proto_msgTypes[69]
+	mi := &file_ludra_v1_client_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4670,7 +4599,7 @@ func (x *MusicRemove) String() string {
 func (*MusicRemove) ProtoMessage() {}
 
 func (x *MusicRemove) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[69]
+	mi := &file_ludra_v1_client_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4683,7 +4612,7 @@ func (x *MusicRemove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicRemove.ProtoReflect.Descriptor instead.
 func (*MusicRemove) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{69}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *MusicRemove) GetConversationId() string {
@@ -4700,18 +4629,27 @@ func (x *MusicRemove) GetItemId() string {
 	return ""
 }
 
+func (x *MusicRemove) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
 type MusicControl struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	Action         MusicAction            `protobuf:"varint,2,opt,name=action,proto3,enum=ludra.v1.MusicAction" json:"action,omitempty"`
 	ItemId         string                 `protobuf:"bytes,3,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	Position       uint32                 `protobuf:"varint,4,opt,name=position,proto3" json:"position,omitempty"`
+	Media          MusicMedia             `protobuf:"varint,5,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MusicControl) Reset() {
 	*x = MusicControl{}
-	mi := &file_ludra_v1_client_proto_msgTypes[70]
+	mi := &file_ludra_v1_client_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4723,7 +4661,7 @@ func (x *MusicControl) String() string {
 func (*MusicControl) ProtoMessage() {}
 
 func (x *MusicControl) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[70]
+	mi := &file_ludra_v1_client_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4736,7 +4674,7 @@ func (x *MusicControl) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicControl.ProtoReflect.Descriptor instead.
 func (*MusicControl) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{70}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *MusicControl) GetConversationId() string {
@@ -4760,17 +4698,32 @@ func (x *MusicControl) GetItemId() string {
 	return ""
 }
 
+func (x *MusicControl) GetPosition() uint32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *MusicControl) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
 type MusicListen struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	Listening      bool                   `protobuf:"varint,2,opt,name=listening,proto3" json:"listening,omitempty"`
+	Media          MusicMedia             `protobuf:"varint,3,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MusicListen) Reset() {
 	*x = MusicListen{}
-	mi := &file_ludra_v1_client_proto_msgTypes[71]
+	mi := &file_ludra_v1_client_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4782,7 +4735,7 @@ func (x *MusicListen) String() string {
 func (*MusicListen) ProtoMessage() {}
 
 func (x *MusicListen) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[71]
+	mi := &file_ludra_v1_client_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4795,7 +4748,7 @@ func (x *MusicListen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicListen.ProtoReflect.Descriptor instead.
 func (*MusicListen) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{71}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *MusicListen) GetConversationId() string {
@@ -4812,17 +4765,25 @@ func (x *MusicListen) GetListening() bool {
 	return false
 }
 
+func (x *MusicListen) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
 type MusicReady struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	ItemId         string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	Media          MusicMedia             `protobuf:"varint,3,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MusicReady) Reset() {
 	*x = MusicReady{}
-	mi := &file_ludra_v1_client_proto_msgTypes[72]
+	mi := &file_ludra_v1_client_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4834,7 +4795,7 @@ func (x *MusicReady) String() string {
 func (*MusicReady) ProtoMessage() {}
 
 func (x *MusicReady) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[72]
+	mi := &file_ludra_v1_client_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4847,7 +4808,7 @@ func (x *MusicReady) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicReady.ProtoReflect.Descriptor instead.
 func (*MusicReady) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{72}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *MusicReady) GetConversationId() string {
@@ -4864,6 +4825,13 @@ func (x *MusicReady) GetItemId() string {
 	return ""
 }
 
+func (x *MusicReady) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
 type MusicThumb struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	VideoId       string                 `protobuf:"bytes,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
@@ -4873,7 +4841,7 @@ type MusicThumb struct {
 
 func (x *MusicThumb) Reset() {
 	*x = MusicThumb{}
-	mi := &file_ludra_v1_client_proto_msgTypes[73]
+	mi := &file_ludra_v1_client_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4885,7 +4853,7 @@ func (x *MusicThumb) String() string {
 func (*MusicThumb) ProtoMessage() {}
 
 func (x *MusicThumb) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_client_proto_msgTypes[73]
+	mi := &file_ludra_v1_client_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4898,7 +4866,7 @@ func (x *MusicThumb) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicThumb.ProtoReflect.Descriptor instead.
 func (*MusicThumb) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_client_proto_rawDescGZIP(), []int{73}
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *MusicThumb) GetVideoId() string {
@@ -4908,11 +4876,107 @@ func (x *MusicThumb) GetVideoId() string {
 	return ""
 }
 
+type MusicHistory struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Media         MusicMedia             `protobuf:"varint,1,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MusicHistory) Reset() {
+	*x = MusicHistory{}
+	mi := &file_ludra_v1_client_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MusicHistory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MusicHistory) ProtoMessage() {}
+
+func (x *MusicHistory) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_client_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MusicHistory.ProtoReflect.Descriptor instead.
+func (*MusicHistory) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *MusicHistory) GetMedia() MusicMedia {
+	if x != nil {
+		return x.Media
+	}
+	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
+type MusicLyrics struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	ItemId         string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *MusicLyrics) Reset() {
+	*x = MusicLyrics{}
+	mi := &file_ludra_v1_client_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MusicLyrics) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MusicLyrics) ProtoMessage() {}
+
+func (x *MusicLyrics) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_client_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MusicLyrics.ProtoReflect.Descriptor instead.
+func (*MusicLyrics) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *MusicLyrics) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+func (x *MusicLyrics) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
 var File_ludra_v1_client_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_client_proto_rawDesc = "" +
 	"\n" +
-	"\x15ludra/v1/client.proto\x12\bludra.v1\x1a\x15ludra/v1/models.proto\"\x97$\n" +
+	"\x15ludra/v1/client.proto\x12\bludra.v1\x1a\x15ludra/v1/models.proto\"\xc5$\n" +
 	"\vClientFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\rR\trequestId\x12'\n" +
@@ -4940,12 +5004,7 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\x0eset_two_factor\x18\x15 \x01(\v2\x16.ludra.v1.SetTwoFactorH\x00R\fsetTwoFactor\x124\n" +
 	"\n" +
 	"set_avatar\x18\x16 \x01(\v2\x13.ludra.v1.SetAvatarH\x00R\tsetAvatar\x12=\n" +
-	"\rremove_avatar\x18\x17 \x01(\v2\x16.ludra.v1.RemoveAvatarH\x00R\fremoveAvatar\x124\n" +
-	"\n" +
-	"start_call\x18\x18 \x01(\v2\x13.ludra.v1.StartCallH\x00R\tstartCall\x127\n" +
-	"\vanswer_call\x18\x19 \x01(\v2\x14.ludra.v1.AnswerCallH\x00R\n" +
-	"answerCall\x12.\n" +
-	"\bend_call\x18\x1a \x01(\v2\x11.ludra.v1.EndCallH\x00R\aendCall\x127\n" +
+	"\rremove_avatar\x18\x17 \x01(\v2\x16.ludra.v1.RemoveAvatarH\x00R\fremoveAvatar\x127\n" +
 	"\vcall_signal\x18\x1b \x01(\v2\x14.ludra.v1.CallSignalH\x00R\n" +
 	"callSignal\x12:\n" +
 	"\fcreate_group\x18\x1c \x01(\v2\x15.ludra.v1.CreateGroupH\x00R\vcreateGroup\x12G\n" +
@@ -5001,8 +5060,11 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\vmusic_ready\x18M \x01(\v2\x14.ludra.v1.MusicReadyH\x00R\n" +
 	"musicReady\x127\n" +
 	"\vmusic_thumb\x18N \x01(\v2\x14.ludra.v1.MusicThumbH\x00R\n" +
-	"musicThumbB\t\n" +
-	"\apayloadJ\x04\b:\x10;\",\n" +
+	"musicThumb\x12:\n" +
+	"\fmusic_lyrics\x18O \x01(\v2\x15.ludra.v1.MusicLyricsH\x00R\vmusicLyrics\x12>\n" +
+	"\x0emusic_add_list\x18P \x01(\v2\x16.ludra.v1.MusicAddListH\x00R\fmusicAddList\x12=\n" +
+	"\rmusic_history\x18Q \x01(\v2\x16.ludra.v1.MusicHistoryH\x00R\fmusicHistoryB\t\n" +
+	"\apayloadJ\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b:\x10;\",\n" +
 	"\x04Ping\x12$\n" +
 	"\x0eclient_time_ms\x18\x01 \x01(\x03R\fclientTimeMs\"p\n" +
 	"\bRegister\x12\x14\n" +
@@ -5141,16 +5203,7 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\")\n" +
 	"\vSetUsername\x12\x1a\n" +
-	"\busername\x18\x01 \x01(\tR\busername\"<\n" +
-	"\tStartCall\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
-	"\x06direct\x18\x02 \x01(\bR\x06direct\"=\n" +
-	"\n" +
-	"AnswerCall\x12\x17\n" +
-	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x16\n" +
-	"\x06direct\x18\x02 \x01(\bR\x06direct\"\"\n" +
-	"\aEndCall\x12\x17\n" +
-	"\acall_id\x18\x01 \x01(\tR\x06callId\"@\n" +
+	"\busername\x18\x01 \x01(\tR\busername\"@\n" +
 	"\vCreateGroup\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
@@ -5190,29 +5243,45 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"Q\n" +
 	"\rTransferGroup\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\tR\x06userId\"#\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\"O\n" +
 	"\vMusicSearch\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\"N\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12*\n" +
+	"\x05media\x18\x02 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"z\n" +
 	"\bMusicAdd\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x19\n" +
-	"\bvideo_id\x18\x02 \x01(\tR\avideoId\"O\n" +
+	"\bvideo_id\x18\x02 \x01(\tR\avideoId\x12*\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"w\n" +
+	"\fMusicAddList\x12'\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x12\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\x12*\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"{\n" +
 	"\vMusicRemove\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId\"\x7f\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12*\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"\xc7\x01\n" +
 	"\fMusicControl\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12-\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x15.ludra.v1.MusicActionR\x06action\x12\x17\n" +
-	"\aitem_id\x18\x03 \x01(\tR\x06itemId\"T\n" +
+	"\aitem_id\x18\x03 \x01(\tR\x06itemId\x12\x1a\n" +
+	"\bposition\x18\x04 \x01(\rR\bposition\x12*\n" +
+	"\x05media\x18\x05 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"\x80\x01\n" +
 	"\vMusicListen\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x1c\n" +
-	"\tlistening\x18\x02 \x01(\bR\tlistening\"N\n" +
+	"\tlistening\x18\x02 \x01(\bR\tlistening\x12*\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"z\n" +
 	"\n" +
 	"MusicReady\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId\"'\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12*\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"'\n" +
 	"\n" +
 	"MusicThumb\x12\x19\n" +
-	"\bvideo_id\x18\x01 \x01(\tR\avideoId*k\n" +
+	"\bvideo_id\x18\x01 \x01(\tR\avideoId\":\n" +
+	"\fMusicHistory\x12*\n" +
+	"\x05media\x18\x01 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"O\n" +
+	"\vMusicLyrics\x12'\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId*k\n" +
 	"\vCodePurpose\x12\x1c\n" +
 	"\x18CODE_PURPOSE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CODE_PURPOSE_VERIFY_EMAIL\x10\x01\x12\x1f\n" +
@@ -5283,38 +5352,39 @@ var file_ludra_v1_client_proto_goTypes = []any{
 	(*EditMessage)(nil),              // 46: ludra.v1.EditMessage
 	(*DeleteMessage)(nil),            // 47: ludra.v1.DeleteMessage
 	(*SetUsername)(nil),              // 48: ludra.v1.SetUsername
-	(*StartCall)(nil),                // 49: ludra.v1.StartCall
-	(*AnswerCall)(nil),               // 50: ludra.v1.AnswerCall
-	(*EndCall)(nil),                  // 51: ludra.v1.EndCall
-	(*CreateGroup)(nil),              // 52: ludra.v1.CreateGroup
-	(*AddGroupMembers)(nil),          // 53: ludra.v1.AddGroupMembers
-	(*RemoveGroupMember)(nil),        // 54: ludra.v1.RemoveGroupMember
-	(*LeaveGroup)(nil),               // 55: ludra.v1.LeaveGroup
-	(*JoinGroupCall)(nil),            // 56: ludra.v1.JoinGroupCall
-	(*LeaveGroupCall)(nil),           // 57: ludra.v1.LeaveGroupCall
-	(*DeclineGroupCall)(nil),         // 58: ludra.v1.DeclineGroupCall
-	(*DeleteGroup)(nil),              // 59: ludra.v1.DeleteGroup
-	(*BlockUser)(nil),                // 60: ludra.v1.BlockUser
-	(*UnblockUser)(nil),              // 61: ludra.v1.UnblockUser
-	(*ListBlocked)(nil),              // 62: ludra.v1.ListBlocked
-	(*SetIdentityKey)(nil),           // 63: ludra.v1.SetIdentityKey
-	(*ListIdentityKeys)(nil),         // 64: ludra.v1.ListIdentityKeys
-	(*SetGroupAvatar)(nil),           // 65: ludra.v1.SetGroupAvatar
-	(*RenameGroup)(nil),              // 66: ludra.v1.RenameGroup
-	(*TransferGroup)(nil),            // 67: ludra.v1.TransferGroup
-	(*MusicSearch)(nil),              // 68: ludra.v1.MusicSearch
-	(*MusicAdd)(nil),                 // 69: ludra.v1.MusicAdd
-	(*MusicRemove)(nil),              // 70: ludra.v1.MusicRemove
-	(*MusicControl)(nil),             // 71: ludra.v1.MusicControl
-	(*MusicListen)(nil),              // 72: ludra.v1.MusicListen
-	(*MusicReady)(nil),               // 73: ludra.v1.MusicReady
-	(*MusicThumb)(nil),               // 74: ludra.v1.MusicThumb
+	(*CreateGroup)(nil),              // 49: ludra.v1.CreateGroup
+	(*AddGroupMembers)(nil),          // 50: ludra.v1.AddGroupMembers
+	(*RemoveGroupMember)(nil),        // 51: ludra.v1.RemoveGroupMember
+	(*LeaveGroup)(nil),               // 52: ludra.v1.LeaveGroup
+	(*JoinGroupCall)(nil),            // 53: ludra.v1.JoinGroupCall
+	(*LeaveGroupCall)(nil),           // 54: ludra.v1.LeaveGroupCall
+	(*DeclineGroupCall)(nil),         // 55: ludra.v1.DeclineGroupCall
+	(*DeleteGroup)(nil),              // 56: ludra.v1.DeleteGroup
+	(*BlockUser)(nil),                // 57: ludra.v1.BlockUser
+	(*UnblockUser)(nil),              // 58: ludra.v1.UnblockUser
+	(*ListBlocked)(nil),              // 59: ludra.v1.ListBlocked
+	(*SetIdentityKey)(nil),           // 60: ludra.v1.SetIdentityKey
+	(*ListIdentityKeys)(nil),         // 61: ludra.v1.ListIdentityKeys
+	(*SetGroupAvatar)(nil),           // 62: ludra.v1.SetGroupAvatar
+	(*RenameGroup)(nil),              // 63: ludra.v1.RenameGroup
+	(*TransferGroup)(nil),            // 64: ludra.v1.TransferGroup
+	(*MusicSearch)(nil),              // 65: ludra.v1.MusicSearch
+	(*MusicAdd)(nil),                 // 66: ludra.v1.MusicAdd
+	(*MusicAddList)(nil),             // 67: ludra.v1.MusicAddList
+	(*MusicRemove)(nil),              // 68: ludra.v1.MusicRemove
+	(*MusicControl)(nil),             // 69: ludra.v1.MusicControl
+	(*MusicListen)(nil),              // 70: ludra.v1.MusicListen
+	(*MusicReady)(nil),               // 71: ludra.v1.MusicReady
+	(*MusicThumb)(nil),               // 72: ludra.v1.MusicThumb
+	(*MusicHistory)(nil),             // 73: ludra.v1.MusicHistory
+	(*MusicLyrics)(nil),              // 74: ludra.v1.MusicLyrics
 	(*CallSignal)(nil),               // 75: ludra.v1.CallSignal
 	(*FileSignal)(nil),               // 76: ludra.v1.FileSignal
 	(ProfileImageKind)(0),            // 77: ludra.v1.ProfileImageKind
 	(Visibility)(0),                  // 78: ludra.v1.Visibility
 	(Presence)(0),                    // 79: ludra.v1.Presence
-	(MusicAction)(0),                 // 80: ludra.v1.MusicAction
+	(MusicMedia)(0),                  // 80: ludra.v1.MusicMedia
+	(MusicAction)(0),                 // 81: ludra.v1.MusicAction
 }
 var file_ludra_v1_client_proto_depIdxs = []int32{
 	4,  // 0: ludra.v1.ClientFrame.login:type_name -> ludra.v1.Login
@@ -5339,57 +5409,57 @@ var file_ludra_v1_client_proto_depIdxs = []int32{
 	11, // 19: ludra.v1.ClientFrame.set_two_factor:type_name -> ludra.v1.SetTwoFactor
 	12, // 20: ludra.v1.ClientFrame.set_avatar:type_name -> ludra.v1.SetAvatar
 	13, // 21: ludra.v1.ClientFrame.remove_avatar:type_name -> ludra.v1.RemoveAvatar
-	49, // 22: ludra.v1.ClientFrame.start_call:type_name -> ludra.v1.StartCall
-	50, // 23: ludra.v1.ClientFrame.answer_call:type_name -> ludra.v1.AnswerCall
-	51, // 24: ludra.v1.ClientFrame.end_call:type_name -> ludra.v1.EndCall
-	75, // 25: ludra.v1.ClientFrame.call_signal:type_name -> ludra.v1.CallSignal
-	52, // 26: ludra.v1.ClientFrame.create_group:type_name -> ludra.v1.CreateGroup
-	53, // 27: ludra.v1.ClientFrame.add_group_members:type_name -> ludra.v1.AddGroupMembers
-	54, // 28: ludra.v1.ClientFrame.remove_group_member:type_name -> ludra.v1.RemoveGroupMember
-	55, // 29: ludra.v1.ClientFrame.leave_group:type_name -> ludra.v1.LeaveGroup
-	56, // 30: ludra.v1.ClientFrame.join_group_call:type_name -> ludra.v1.JoinGroupCall
-	57, // 31: ludra.v1.ClientFrame.leave_group_call:type_name -> ludra.v1.LeaveGroupCall
-	58, // 32: ludra.v1.ClientFrame.decline_group_call:type_name -> ludra.v1.DeclineGroupCall
-	59, // 33: ludra.v1.ClientFrame.delete_group:type_name -> ludra.v1.DeleteGroup
-	67, // 34: ludra.v1.ClientFrame.transfer_group:type_name -> ludra.v1.TransferGroup
-	60, // 35: ludra.v1.ClientFrame.block_user:type_name -> ludra.v1.BlockUser
-	61, // 36: ludra.v1.ClientFrame.unblock_user:type_name -> ludra.v1.UnblockUser
-	62, // 37: ludra.v1.ClientFrame.list_blocked:type_name -> ludra.v1.ListBlocked
-	65, // 38: ludra.v1.ClientFrame.set_group_avatar:type_name -> ludra.v1.SetGroupAvatar
-	63, // 39: ludra.v1.ClientFrame.set_identity_key:type_name -> ludra.v1.SetIdentityKey
-	64, // 40: ludra.v1.ClientFrame.list_identity_keys:type_name -> ludra.v1.ListIdentityKeys
-	2,  // 41: ludra.v1.ClientFrame.ping:type_name -> ludra.v1.Ping
-	46, // 42: ludra.v1.ClientFrame.edit_message:type_name -> ludra.v1.EditMessage
-	47, // 43: ludra.v1.ClientFrame.delete_message:type_name -> ludra.v1.DeleteMessage
-	48, // 44: ludra.v1.ClientFrame.set_username:type_name -> ludra.v1.SetUsername
-	66, // 45: ludra.v1.ClientFrame.rename_group:type_name -> ludra.v1.RenameGroup
-	39, // 46: ludra.v1.ClientFrame.get_image:type_name -> ludra.v1.GetImage
-	45, // 47: ludra.v1.ClientFrame.remove_preview:type_name -> ludra.v1.RemovePreview
-	42, // 48: ludra.v1.ClientFrame.search_gifs:type_name -> ludra.v1.SearchGifs
-	43, // 49: ludra.v1.ClientFrame.get_gif_preview:type_name -> ludra.v1.GetGifPreview
-	44, // 50: ludra.v1.ClientFrame.send_gif:type_name -> ludra.v1.SendGif
-	40, // 51: ludra.v1.ClientFrame.send_direct_file:type_name -> ludra.v1.SendDirectFile
-	76, // 52: ludra.v1.ClientFrame.file_signal:type_name -> ludra.v1.FileSignal
-	14, // 53: ludra.v1.ClientFrame.get_profile:type_name -> ludra.v1.GetProfile
-	15, // 54: ludra.v1.ClientFrame.set_bio:type_name -> ludra.v1.SetBio
-	16, // 55: ludra.v1.ClientFrame.set_profile_image:type_name -> ludra.v1.SetProfileImage
-	18, // 56: ludra.v1.ClientFrame.remove_banner:type_name -> ludra.v1.RemoveBanner
-	19, // 57: ludra.v1.ClientFrame.get_connections:type_name -> ludra.v1.GetConnections
-	20, // 58: ludra.v1.ClientFrame.connect_github:type_name -> ludra.v1.ConnectGitHub
-	21, // 59: ludra.v1.ClientFrame.cancel_github:type_name -> ludra.v1.CancelGitHub
-	22, // 60: ludra.v1.ClientFrame.disconnect_github:type_name -> ludra.v1.DisconnectGitHub
-	23, // 61: ludra.v1.ClientFrame.start_email_change:type_name -> ludra.v1.StartEmailChange
-	24, // 62: ludra.v1.ClientFrame.confirm_email_change:type_name -> ludra.v1.ConfirmEmailChange
-	25, // 63: ludra.v1.ClientFrame.set_connections_visibility:type_name -> ludra.v1.SetConnectionsVisibility
-	34, // 64: ludra.v1.ClientFrame.set_activity:type_name -> ludra.v1.SetActivity
-	26, // 65: ludra.v1.ClientFrame.set_activity_visibility:type_name -> ludra.v1.SetActivityVisibility
-	68, // 66: ludra.v1.ClientFrame.music_search:type_name -> ludra.v1.MusicSearch
-	69, // 67: ludra.v1.ClientFrame.music_add:type_name -> ludra.v1.MusicAdd
-	70, // 68: ludra.v1.ClientFrame.music_remove:type_name -> ludra.v1.MusicRemove
-	71, // 69: ludra.v1.ClientFrame.music_control:type_name -> ludra.v1.MusicControl
-	72, // 70: ludra.v1.ClientFrame.music_listen:type_name -> ludra.v1.MusicListen
-	73, // 71: ludra.v1.ClientFrame.music_ready:type_name -> ludra.v1.MusicReady
-	74, // 72: ludra.v1.ClientFrame.music_thumb:type_name -> ludra.v1.MusicThumb
+	75, // 22: ludra.v1.ClientFrame.call_signal:type_name -> ludra.v1.CallSignal
+	49, // 23: ludra.v1.ClientFrame.create_group:type_name -> ludra.v1.CreateGroup
+	50, // 24: ludra.v1.ClientFrame.add_group_members:type_name -> ludra.v1.AddGroupMembers
+	51, // 25: ludra.v1.ClientFrame.remove_group_member:type_name -> ludra.v1.RemoveGroupMember
+	52, // 26: ludra.v1.ClientFrame.leave_group:type_name -> ludra.v1.LeaveGroup
+	53, // 27: ludra.v1.ClientFrame.join_group_call:type_name -> ludra.v1.JoinGroupCall
+	54, // 28: ludra.v1.ClientFrame.leave_group_call:type_name -> ludra.v1.LeaveGroupCall
+	55, // 29: ludra.v1.ClientFrame.decline_group_call:type_name -> ludra.v1.DeclineGroupCall
+	56, // 30: ludra.v1.ClientFrame.delete_group:type_name -> ludra.v1.DeleteGroup
+	64, // 31: ludra.v1.ClientFrame.transfer_group:type_name -> ludra.v1.TransferGroup
+	57, // 32: ludra.v1.ClientFrame.block_user:type_name -> ludra.v1.BlockUser
+	58, // 33: ludra.v1.ClientFrame.unblock_user:type_name -> ludra.v1.UnblockUser
+	59, // 34: ludra.v1.ClientFrame.list_blocked:type_name -> ludra.v1.ListBlocked
+	62, // 35: ludra.v1.ClientFrame.set_group_avatar:type_name -> ludra.v1.SetGroupAvatar
+	60, // 36: ludra.v1.ClientFrame.set_identity_key:type_name -> ludra.v1.SetIdentityKey
+	61, // 37: ludra.v1.ClientFrame.list_identity_keys:type_name -> ludra.v1.ListIdentityKeys
+	2,  // 38: ludra.v1.ClientFrame.ping:type_name -> ludra.v1.Ping
+	46, // 39: ludra.v1.ClientFrame.edit_message:type_name -> ludra.v1.EditMessage
+	47, // 40: ludra.v1.ClientFrame.delete_message:type_name -> ludra.v1.DeleteMessage
+	48, // 41: ludra.v1.ClientFrame.set_username:type_name -> ludra.v1.SetUsername
+	63, // 42: ludra.v1.ClientFrame.rename_group:type_name -> ludra.v1.RenameGroup
+	39, // 43: ludra.v1.ClientFrame.get_image:type_name -> ludra.v1.GetImage
+	45, // 44: ludra.v1.ClientFrame.remove_preview:type_name -> ludra.v1.RemovePreview
+	42, // 45: ludra.v1.ClientFrame.search_gifs:type_name -> ludra.v1.SearchGifs
+	43, // 46: ludra.v1.ClientFrame.get_gif_preview:type_name -> ludra.v1.GetGifPreview
+	44, // 47: ludra.v1.ClientFrame.send_gif:type_name -> ludra.v1.SendGif
+	40, // 48: ludra.v1.ClientFrame.send_direct_file:type_name -> ludra.v1.SendDirectFile
+	76, // 49: ludra.v1.ClientFrame.file_signal:type_name -> ludra.v1.FileSignal
+	14, // 50: ludra.v1.ClientFrame.get_profile:type_name -> ludra.v1.GetProfile
+	15, // 51: ludra.v1.ClientFrame.set_bio:type_name -> ludra.v1.SetBio
+	16, // 52: ludra.v1.ClientFrame.set_profile_image:type_name -> ludra.v1.SetProfileImage
+	18, // 53: ludra.v1.ClientFrame.remove_banner:type_name -> ludra.v1.RemoveBanner
+	19, // 54: ludra.v1.ClientFrame.get_connections:type_name -> ludra.v1.GetConnections
+	20, // 55: ludra.v1.ClientFrame.connect_github:type_name -> ludra.v1.ConnectGitHub
+	21, // 56: ludra.v1.ClientFrame.cancel_github:type_name -> ludra.v1.CancelGitHub
+	22, // 57: ludra.v1.ClientFrame.disconnect_github:type_name -> ludra.v1.DisconnectGitHub
+	23, // 58: ludra.v1.ClientFrame.start_email_change:type_name -> ludra.v1.StartEmailChange
+	24, // 59: ludra.v1.ClientFrame.confirm_email_change:type_name -> ludra.v1.ConfirmEmailChange
+	25, // 60: ludra.v1.ClientFrame.set_connections_visibility:type_name -> ludra.v1.SetConnectionsVisibility
+	34, // 61: ludra.v1.ClientFrame.set_activity:type_name -> ludra.v1.SetActivity
+	26, // 62: ludra.v1.ClientFrame.set_activity_visibility:type_name -> ludra.v1.SetActivityVisibility
+	65, // 63: ludra.v1.ClientFrame.music_search:type_name -> ludra.v1.MusicSearch
+	66, // 64: ludra.v1.ClientFrame.music_add:type_name -> ludra.v1.MusicAdd
+	68, // 65: ludra.v1.ClientFrame.music_remove:type_name -> ludra.v1.MusicRemove
+	69, // 66: ludra.v1.ClientFrame.music_control:type_name -> ludra.v1.MusicControl
+	70, // 67: ludra.v1.ClientFrame.music_listen:type_name -> ludra.v1.MusicListen
+	71, // 68: ludra.v1.ClientFrame.music_ready:type_name -> ludra.v1.MusicReady
+	72, // 69: ludra.v1.ClientFrame.music_thumb:type_name -> ludra.v1.MusicThumb
+	74, // 70: ludra.v1.ClientFrame.music_lyrics:type_name -> ludra.v1.MusicLyrics
+	67, // 71: ludra.v1.ClientFrame.music_add_list:type_name -> ludra.v1.MusicAddList
+	73, // 72: ludra.v1.ClientFrame.music_history:type_name -> ludra.v1.MusicHistory
 	0,  // 73: ludra.v1.SendCode.purpose:type_name -> ludra.v1.CodePurpose
 	77, // 74: ludra.v1.SetProfileImage.kind:type_name -> ludra.v1.ProfileImageKind
 	17, // 75: ludra.v1.SetProfileImage.crop:type_name -> ludra.v1.ImageCrop
@@ -5397,12 +5467,20 @@ var file_ludra_v1_client_proto_depIdxs = []int32{
 	78, // 77: ludra.v1.SetActivityVisibility.visibility:type_name -> ludra.v1.Visibility
 	79, // 78: ludra.v1.SetPresence.presence:type_name -> ludra.v1.Presence
 	41, // 79: ludra.v1.SendDirectFile.extra:type_name -> ludra.v1.FileSpec
-	80, // 80: ludra.v1.MusicControl.action:type_name -> ludra.v1.MusicAction
-	81, // [81:81] is the sub-list for method output_type
-	81, // [81:81] is the sub-list for method input_type
-	81, // [81:81] is the sub-list for extension type_name
-	81, // [81:81] is the sub-list for extension extendee
-	0,  // [0:81] is the sub-list for field type_name
+	80, // 80: ludra.v1.MusicSearch.media:type_name -> ludra.v1.MusicMedia
+	80, // 81: ludra.v1.MusicAdd.media:type_name -> ludra.v1.MusicMedia
+	80, // 82: ludra.v1.MusicAddList.media:type_name -> ludra.v1.MusicMedia
+	80, // 83: ludra.v1.MusicRemove.media:type_name -> ludra.v1.MusicMedia
+	81, // 84: ludra.v1.MusicControl.action:type_name -> ludra.v1.MusicAction
+	80, // 85: ludra.v1.MusicControl.media:type_name -> ludra.v1.MusicMedia
+	80, // 86: ludra.v1.MusicListen.media:type_name -> ludra.v1.MusicMedia
+	80, // 87: ludra.v1.MusicReady.media:type_name -> ludra.v1.MusicMedia
+	80, // 88: ludra.v1.MusicHistory.media:type_name -> ludra.v1.MusicMedia
+	89, // [89:89] is the sub-list for method output_type
+	89, // [89:89] is the sub-list for method input_type
+	89, // [89:89] is the sub-list for extension type_name
+	89, // [89:89] is the sub-list for extension extendee
+	0,  // [0:89] is the sub-list for field type_name
 }
 
 func init() { file_ludra_v1_client_proto_init() }
@@ -5434,9 +5512,6 @@ func file_ludra_v1_client_proto_init() {
 		(*ClientFrame_SetTwoFactor)(nil),
 		(*ClientFrame_SetAvatar)(nil),
 		(*ClientFrame_RemoveAvatar)(nil),
-		(*ClientFrame_StartCall)(nil),
-		(*ClientFrame_AnswerCall)(nil),
-		(*ClientFrame_EndCall)(nil),
 		(*ClientFrame_CallSignal)(nil),
 		(*ClientFrame_CreateGroup)(nil),
 		(*ClientFrame_AddGroupMembers)(nil),
@@ -5485,6 +5560,9 @@ func file_ludra_v1_client_proto_init() {
 		(*ClientFrame_MusicListen)(nil),
 		(*ClientFrame_MusicReady)(nil),
 		(*ClientFrame_MusicThumb)(nil),
+		(*ClientFrame_MusicLyrics)(nil),
+		(*ClientFrame_MusicAddList)(nil),
+		(*ClientFrame_MusicHistory)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

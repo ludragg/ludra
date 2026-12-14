@@ -697,6 +697,8 @@ const (
 	MusicAction_MUSIC_ACTION_SKIP        MusicAction = 3
 	MusicAction_MUSIC_ACTION_UNPLAYABLE  MusicAction = 4
 	MusicAction_MUSIC_ACTION_ENDED       MusicAction = 5
+	MusicAction_MUSIC_ACTION_MOVE        MusicAction = 6
+	MusicAction_MUSIC_ACTION_SEEK        MusicAction = 7
 )
 
 // Enum value maps for MusicAction.
@@ -708,6 +710,8 @@ var (
 		3: "MUSIC_ACTION_SKIP",
 		4: "MUSIC_ACTION_UNPLAYABLE",
 		5: "MUSIC_ACTION_ENDED",
+		6: "MUSIC_ACTION_MOVE",
+		7: "MUSIC_ACTION_SEEK",
 	}
 	MusicAction_value = map[string]int32{
 		"MUSIC_ACTION_UNSPECIFIED": 0,
@@ -716,6 +720,8 @@ var (
 		"MUSIC_ACTION_SKIP":        3,
 		"MUSIC_ACTION_UNPLAYABLE":  4,
 		"MUSIC_ACTION_ENDED":       5,
+		"MUSIC_ACTION_MOVE":        6,
+		"MUSIC_ACTION_SEEK":        7,
 	}
 )
 
@@ -744,6 +750,52 @@ func (x MusicAction) Number() protoreflect.EnumNumber {
 // Deprecated: Use MusicAction.Descriptor instead.
 func (MusicAction) EnumDescriptor() ([]byte, []int) {
 	return file_ludra_v1_models_proto_rawDescGZIP(), []int{12}
+}
+
+type MusicMedia int32
+
+const (
+	MusicMedia_MUSIC_MEDIA_UNSPECIFIED MusicMedia = 0
+	MusicMedia_MUSIC_MEDIA_VIDEO       MusicMedia = 1
+)
+
+// Enum value maps for MusicMedia.
+var (
+	MusicMedia_name = map[int32]string{
+		0: "MUSIC_MEDIA_UNSPECIFIED",
+		1: "MUSIC_MEDIA_VIDEO",
+	}
+	MusicMedia_value = map[string]int32{
+		"MUSIC_MEDIA_UNSPECIFIED": 0,
+		"MUSIC_MEDIA_VIDEO":       1,
+	}
+)
+
+func (x MusicMedia) Enum() *MusicMedia {
+	p := new(MusicMedia)
+	*p = x
+	return p
+}
+
+func (x MusicMedia) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MusicMedia) Descriptor() protoreflect.EnumDescriptor {
+	return file_ludra_v1_models_proto_enumTypes[13].Descriptor()
+}
+
+func (MusicMedia) Type() protoreflect.EnumType {
+	return &file_ludra_v1_models_proto_enumTypes[13]
+}
+
+func (x MusicMedia) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MusicMedia.Descriptor instead.
+func (MusicMedia) EnumDescriptor() ([]byte, []int) {
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{13}
 }
 
 type User struct {
@@ -1002,6 +1054,9 @@ type GroupCall struct {
 	DirectIds      []string               `protobuf:"bytes,9,rep,name=direct_ids,json=directIds,proto3" json:"direct_ids,omitempty"`
 	CameraIds      []string               `protobuf:"bytes,10,rep,name=camera_ids,json=cameraIds,proto3" json:"camera_ids,omitempty"`
 	StreamViewers  []*StreamViewers       `protobuf:"bytes,11,rep,name=stream_viewers,json=streamViewers,proto3" json:"stream_viewers,omitempty"`
+	Video          *MusicTrack            `protobuf:"bytes,12,opt,name=video,proto3" json:"video,omitempty"`
+	VideoViewerIds []string               `protobuf:"bytes,13,rep,name=video_viewer_ids,json=videoViewerIds,proto3" json:"video_viewer_ids,omitempty"`
+	Music          *MusicRoomState        `protobuf:"bytes,14,opt,name=music,proto3" json:"music,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1102,6 +1157,27 @@ func (x *GroupCall) GetCameraIds() []string {
 func (x *GroupCall) GetStreamViewers() []*StreamViewers {
 	if x != nil {
 		return x.StreamViewers
+	}
+	return nil
+}
+
+func (x *GroupCall) GetVideo() *MusicTrack {
+	if x != nil {
+		return x.Video
+	}
+	return nil
+}
+
+func (x *GroupCall) GetVideoViewerIds() []string {
+	if x != nil {
+		return x.VideoViewerIds
+	}
+	return nil
+}
+
+func (x *GroupCall) GetMusic() *MusicRoomState {
+	if x != nil {
+		return x.Music
 	}
 	return nil
 }
@@ -1994,74 +2070,6 @@ func (x *IceServer) GetCredential() string {
 	return ""
 }
 
-type Call struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Peer          *User                  `protobuf:"bytes,2,opt,name=peer,proto3" json:"peer,omitempty"`
-	IceServers    []*IceServer           `protobuf:"bytes,3,rep,name=ice_servers,json=iceServers,proto3" json:"ice_servers,omitempty"`
-	Direct        bool                   `protobuf:"varint,4,opt,name=direct,proto3" json:"direct,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Call) Reset() {
-	*x = Call{}
-	mi := &file_ludra_v1_models_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Call) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Call) ProtoMessage() {}
-
-func (x *Call) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_models_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Call.ProtoReflect.Descriptor instead.
-func (*Call) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_models_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *Call) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *Call) GetPeer() *User {
-	if x != nil {
-		return x.Peer
-	}
-	return nil
-}
-
-func (x *Call) GetIceServers() []*IceServer {
-	if x != nil {
-		return x.IceServers
-	}
-	return nil
-}
-
-func (x *Call) GetDirect() bool {
-	if x != nil {
-		return x.Direct
-	}
-	return false
-}
-
 type CallSignal struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
@@ -2074,7 +2082,7 @@ type CallSignal struct {
 
 func (x *CallSignal) Reset() {
 	*x = CallSignal{}
-	mi := &file_ludra_v1_models_proto_msgTypes[15]
+	mi := &file_ludra_v1_models_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2086,7 +2094,7 @@ func (x *CallSignal) String() string {
 func (*CallSignal) ProtoMessage() {}
 
 func (x *CallSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_models_proto_msgTypes[15]
+	mi := &file_ludra_v1_models_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2099,7 +2107,7 @@ func (x *CallSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallSignal.ProtoReflect.Descriptor instead.
 func (*CallSignal) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_models_proto_rawDescGZIP(), []int{15}
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CallSignal) GetCallId() string {
@@ -2138,14 +2146,14 @@ type MusicTrack struct {
 	Author          string                 `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
 	DurationSeconds uint32                 `protobuf:"varint,5,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
 	AddedById       string                 `protobuf:"bytes,6,opt,name=added_by_id,json=addedById,proto3" json:"added_by_id,omitempty"`
-	AddedByName     string                 `protobuf:"bytes,7,opt,name=added_by_name,json=addedByName,proto3" json:"added_by_name,omitempty"`
+	Live            bool                   `protobuf:"varint,8,opt,name=live,proto3" json:"live,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *MusicTrack) Reset() {
 	*x = MusicTrack{}
-	mi := &file_ludra_v1_models_proto_msgTypes[16]
+	mi := &file_ludra_v1_models_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2157,7 +2165,7 @@ func (x *MusicTrack) String() string {
 func (*MusicTrack) ProtoMessage() {}
 
 func (x *MusicTrack) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_models_proto_msgTypes[16]
+	mi := &file_ludra_v1_models_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2170,7 +2178,7 @@ func (x *MusicTrack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicTrack.ProtoReflect.Descriptor instead.
 func (*MusicTrack) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_models_proto_rawDescGZIP(), []int{16}
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MusicTrack) GetItemId() string {
@@ -2215,11 +2223,11 @@ func (x *MusicTrack) GetAddedById() string {
 	return ""
 }
 
-func (x *MusicTrack) GetAddedByName() string {
+func (x *MusicTrack) GetLive() bool {
 	if x != nil {
-		return x.AddedByName
+		return x.Live
 	}
-	return ""
+	return false
 }
 
 type MusicSearchResult struct {
@@ -2229,13 +2237,15 @@ type MusicSearchResult struct {
 	Author          string                 `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
 	DurationSeconds uint32                 `protobuf:"varint,3,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
 	Unplayable      bool                   `protobuf:"varint,5,opt,name=unplayable,proto3" json:"unplayable,omitempty"`
+	AgeRestricted   bool                   `protobuf:"varint,6,opt,name=age_restricted,json=ageRestricted,proto3" json:"age_restricted,omitempty"`
+	Live            bool                   `protobuf:"varint,7,opt,name=live,proto3" json:"live,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *MusicSearchResult) Reset() {
 	*x = MusicSearchResult{}
-	mi := &file_ludra_v1_models_proto_msgTypes[17]
+	mi := &file_ludra_v1_models_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2247,7 +2257,7 @@ func (x *MusicSearchResult) String() string {
 func (*MusicSearchResult) ProtoMessage() {}
 
 func (x *MusicSearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_models_proto_msgTypes[17]
+	mi := &file_ludra_v1_models_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2260,7 +2270,7 @@ func (x *MusicSearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicSearchResult.ProtoReflect.Descriptor instead.
 func (*MusicSearchResult) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_models_proto_rawDescGZIP(), []int{17}
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MusicSearchResult) GetVideoId() string {
@@ -2298,6 +2308,20 @@ func (x *MusicSearchResult) GetUnplayable() bool {
 	return false
 }
 
+func (x *MusicSearchResult) GetAgeRestricted() bool {
+	if x != nil {
+		return x.AgeRestricted
+	}
+	return false
+}
+
+func (x *MusicSearchResult) GetLive() bool {
+	if x != nil {
+		return x.Live
+	}
+	return false
+}
+
 type MusicRoomState struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
@@ -2310,13 +2334,16 @@ type MusicRoomState struct {
 	ListenerCount  uint32                 `protobuf:"varint,8,opt,name=listener_count,json=listenerCount,proto3" json:"listener_count,omitempty"`
 	ReadyCount     uint32                 `protobuf:"varint,9,opt,name=ready_count,json=readyCount,proto3" json:"ready_count,omitempty"`
 	Notice         string                 `protobuf:"bytes,10,opt,name=notice,proto3" json:"notice,omitempty"`
+	ActorName      string                 `protobuf:"bytes,11,opt,name=actor_name,json=actorName,proto3" json:"actor_name,omitempty"`
+	ActorAction    MusicAction            `protobuf:"varint,12,opt,name=actor_action,json=actorAction,proto3,enum=ludra.v1.MusicAction" json:"actor_action,omitempty"`
+	ListenerIds    []string               `protobuf:"bytes,13,rep,name=listener_ids,json=listenerIds,proto3" json:"listener_ids,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MusicRoomState) Reset() {
 	*x = MusicRoomState{}
-	mi := &file_ludra_v1_models_proto_msgTypes[18]
+	mi := &file_ludra_v1_models_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2328,7 +2355,7 @@ func (x *MusicRoomState) String() string {
 func (*MusicRoomState) ProtoMessage() {}
 
 func (x *MusicRoomState) ProtoReflect() protoreflect.Message {
-	mi := &file_ludra_v1_models_proto_msgTypes[18]
+	mi := &file_ludra_v1_models_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2341,7 +2368,7 @@ func (x *MusicRoomState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MusicRoomState.ProtoReflect.Descriptor instead.
 func (*MusicRoomState) Descriptor() ([]byte, []int) {
-	return file_ludra_v1_models_proto_rawDescGZIP(), []int{18}
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MusicRoomState) GetConversationId() string {
@@ -2414,6 +2441,27 @@ func (x *MusicRoomState) GetNotice() string {
 	return ""
 }
 
+func (x *MusicRoomState) GetActorName() string {
+	if x != nil {
+		return x.ActorName
+	}
+	return ""
+}
+
+func (x *MusicRoomState) GetActorAction() MusicAction {
+	if x != nil {
+		return x.ActorAction
+	}
+	return MusicAction_MUSIC_ACTION_UNSPECIFIED
+}
+
+func (x *MusicRoomState) GetListenerIds() []string {
+	if x != nil {
+		return x.ListenerIds
+	}
+	return nil
+}
+
 var File_ludra_v1_models_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_models_proto_rawDesc = "" +
@@ -2439,7 +2487,7 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\tdeveloper\x18\x02 \x01(\bR\tdeveloper\x12\x1d\n" +
 	"\n" +
 	"bug_hunter\x18\x03 \x01(\bR\tbugHunter\x12\x18\n" +
-	"\apioneer\x18\x04 \x01(\bR\apioneer\"\x85\x03\n" +
+	"\apioneer\x18\x04 \x01(\bR\apioneer\"\x8b\x04\n" +
 	"\tGroupCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fparticipant_ids\x18\x02 \x03(\tR\x0eparticipantIds\x129\n" +
@@ -2456,7 +2504,10 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\n" +
 	"camera_ids\x18\n" +
 	" \x03(\tR\tcameraIds\x12>\n" +
-	"\x0estream_viewers\x18\v \x03(\v2\x17.ludra.v1.StreamViewersR\rstreamViewersJ\x04\b\x04\x10\x05\"K\n" +
+	"\x0estream_viewers\x18\v \x03(\v2\x17.ludra.v1.StreamViewersR\rstreamViewers\x12*\n" +
+	"\x05video\x18\f \x01(\v2\x14.ludra.v1.MusicTrackR\x05video\x12(\n" +
+	"\x10video_viewer_ids\x18\r \x03(\tR\x0evideoViewerIds\x12.\n" +
+	"\x05music\x18\x0e \x01(\v2\x18.ludra.v1.MusicRoomStateR\x05musicJ\x04\b\x04\x10\x05\"K\n" +
 	"\rStreamViewers\x12\x1b\n" +
 	"\tsharer_id\x18\x01 \x01(\tR\bsharerId\x12\x1d\n" +
 	"\n" +
@@ -2545,19 +2596,13 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1e\n" +
 	"\n" +
 	"credential\x18\x03 \x01(\tR\n" +
-	"credential\"\x88\x01\n" +
-	"\x04Call\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
-	"\x04peer\x18\x02 \x01(\v2\x0e.ludra.v1.UserR\x04peer\x124\n" +
-	"\vice_servers\x18\x03 \x03(\v2\x13.ludra.v1.IceServerR\n" +
-	"iceServers\x12\x16\n" +
-	"\x06direct\x18\x04 \x01(\bR\x06direct\"\x82\x01\n" +
+	"credential\"\x82\x01\n" +
 	"\n" +
 	"CallSignal\x12\x17\n" +
 	"\acall_id\x18\x01 \x01(\tR\x06callId\x12(\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x14.ludra.v1.SignalKindR\x04kind\x12\x18\n" +
 	"\apayload\x18\x03 \x01(\tR\apayload\x12\x17\n" +
-	"\apeer_id\x18\x04 \x01(\tR\x06peerId\"\xdd\x01\n" +
+	"\apeer_id\x18\x04 \x01(\tR\x06peerId\"\xd3\x01\n" +
 	"\n" +
 	"MusicTrack\x12\x17\n" +
 	"\aitem_id\x18\x01 \x01(\tR\x06itemId\x12\x19\n" +
@@ -2565,8 +2610,8 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x16\n" +
 	"\x06author\x18\x04 \x01(\tR\x06author\x12)\n" +
 	"\x10duration_seconds\x18\x05 \x01(\rR\x0fdurationSeconds\x12\x1e\n" +
-	"\vadded_by_id\x18\x06 \x01(\tR\taddedById\x12\"\n" +
-	"\radded_by_name\x18\a \x01(\tR\vaddedByName\"\xa7\x01\n" +
+	"\vadded_by_id\x18\x06 \x01(\tR\taddedById\x12\x12\n" +
+	"\x04live\x18\b \x01(\bR\x04liveJ\x04\b\a\x10\b\"\xe2\x01\n" +
 	"\x11MusicSearchResult\x12\x19\n" +
 	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
@@ -2574,7 +2619,9 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\x10duration_seconds\x18\x03 \x01(\rR\x0fdurationSeconds\x12\x1e\n" +
 	"\n" +
 	"unplayable\x18\x05 \x01(\bR\n" +
-	"unplayable\"\x8b\x03\n" +
+	"unplayable\x12%\n" +
+	"\x0eage_restricted\x18\x06 \x01(\bR\rageRestricted\x12\x12\n" +
+	"\x04live\x18\a \x01(\bR\x04live\"\x87\x04\n" +
 	"\x0eMusicRoomState\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12*\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x14.ludra.v1.MusicPhaseR\x05phase\x12.\n" +
@@ -2588,7 +2635,11 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\vready_count\x18\t \x01(\rR\n" +
 	"readyCount\x12\x16\n" +
 	"\x06notice\x18\n" +
-	" \x01(\tR\x06notice*\x8d\x01\n" +
+	" \x01(\tR\x06notice\x12\x1d\n" +
+	"\n" +
+	"actor_name\x18\v \x01(\tR\tactorName\x128\n" +
+	"\factor_action\x18\f \x01(\x0e2\x15.ludra.v1.MusicActionR\vactorAction\x12!\n" +
+	"\flistener_ids\x18\r \x03(\tR\vlistenerIds*\x8d\x01\n" +
 	"\bPresence\x12\x18\n" +
 	"\x14PRESENCE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fPRESENCE_ONLINE\x10\x01\x12\x14\n" +
@@ -2665,14 +2716,20 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\x10MUSIC_PHASE_IDLE\x10\x01\x12\x19\n" +
 	"\x15MUSIC_PHASE_BUFFERING\x10\x02\x12\x17\n" +
 	"\x13MUSIC_PHASE_PLAYING\x10\x03\x12\x16\n" +
-	"\x12MUSIC_PHASE_PAUSED\x10\x04*\xa6\x01\n" +
+	"\x12MUSIC_PHASE_PAUSED\x10\x04*\xd4\x01\n" +
 	"\vMusicAction\x12\x1c\n" +
 	"\x18MUSIC_ACTION_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11MUSIC_ACTION_PLAY\x10\x01\x12\x16\n" +
 	"\x12MUSIC_ACTION_PAUSE\x10\x02\x12\x15\n" +
 	"\x11MUSIC_ACTION_SKIP\x10\x03\x12\x1b\n" +
 	"\x17MUSIC_ACTION_UNPLAYABLE\x10\x04\x12\x16\n" +
-	"\x12MUSIC_ACTION_ENDED\x10\x05Bu\n" +
+	"\x12MUSIC_ACTION_ENDED\x10\x05\x12\x15\n" +
+	"\x11MUSIC_ACTION_MOVE\x10\x06\x12\x15\n" +
+	"\x11MUSIC_ACTION_SEEK\x10\a*@\n" +
+	"\n" +
+	"MusicMedia\x12\x1b\n" +
+	"\x17MUSIC_MEDIA_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11MUSIC_MEDIA_VIDEO\x10\x01Bu\n" +
 	"\fcom.ludra.v1B\vModelsProtoP\x01Z\x17ludra/internal/protocol\xa2\x02\x03LXX\xaa\x02\bLudra.V1\xca\x02\bLudra\\V1\xe2\x02\x14Ludra\\V1\\GPBMetadata\xea\x02\tLudra::V1b\x06proto3"
 
 var (
@@ -2687,8 +2744,8 @@ func file_ludra_v1_models_proto_rawDescGZIP() []byte {
 	return file_ludra_v1_models_proto_rawDescData
 }
 
-var file_ludra_v1_models_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
-var file_ludra_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_ludra_v1_models_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
+var file_ludra_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_ludra_v1_models_proto_goTypes = []any{
 	(Presence)(0),                 // 0: ludra.v1.Presence
 	(FriendState)(0),              // 1: ludra.v1.FriendState
@@ -2703,21 +2760,21 @@ var file_ludra_v1_models_proto_goTypes = []any{
 	(SignalKind)(0),               // 10: ludra.v1.SignalKind
 	(MusicPhase)(0),               // 11: ludra.v1.MusicPhase
 	(MusicAction)(0),              // 12: ludra.v1.MusicAction
-	(*User)(nil),                  // 13: ludra.v1.User
-	(*Profile)(nil),               // 14: ludra.v1.Profile
-	(*GitHubConnection)(nil),      // 15: ludra.v1.GitHubConnection
-	(*GroupCall)(nil),             // 16: ludra.v1.GroupCall
-	(*StreamViewers)(nil),         // 17: ludra.v1.StreamViewers
-	(*Message)(nil),               // 18: ludra.v1.Message
-	(*ReplyRef)(nil),              // 19: ludra.v1.ReplyRef
-	(*FileRef)(nil),               // 20: ludra.v1.FileRef
-	(*FileSignal)(nil),            // 21: ludra.v1.FileSignal
-	(*ImageRef)(nil),              // 22: ludra.v1.ImageRef
-	(*LinkPreview)(nil),           // 23: ludra.v1.LinkPreview
-	(*Friend)(nil),                // 24: ludra.v1.Friend
-	(*Conversation)(nil),          // 25: ludra.v1.Conversation
-	(*IceServer)(nil),             // 26: ludra.v1.IceServer
-	(*Call)(nil),                  // 27: ludra.v1.Call
+	(MusicMedia)(0),               // 13: ludra.v1.MusicMedia
+	(*User)(nil),                  // 14: ludra.v1.User
+	(*Profile)(nil),               // 15: ludra.v1.Profile
+	(*GitHubConnection)(nil),      // 16: ludra.v1.GitHubConnection
+	(*GroupCall)(nil),             // 17: ludra.v1.GroupCall
+	(*StreamViewers)(nil),         // 18: ludra.v1.StreamViewers
+	(*Message)(nil),               // 19: ludra.v1.Message
+	(*ReplyRef)(nil),              // 20: ludra.v1.ReplyRef
+	(*FileRef)(nil),               // 21: ludra.v1.FileRef
+	(*FileSignal)(nil),            // 22: ludra.v1.FileSignal
+	(*ImageRef)(nil),              // 23: ludra.v1.ImageRef
+	(*LinkPreview)(nil),           // 24: ludra.v1.LinkPreview
+	(*Friend)(nil),                // 25: ludra.v1.Friend
+	(*Conversation)(nil),          // 26: ludra.v1.Conversation
+	(*IceServer)(nil),             // 27: ludra.v1.IceServer
 	(*CallSignal)(nil),            // 28: ludra.v1.CallSignal
 	(*MusicTrack)(nil),            // 29: ludra.v1.MusicTrack
 	(*MusicSearchResult)(nil),     // 30: ludra.v1.MusicSearchResult
@@ -2726,42 +2783,43 @@ var file_ludra_v1_models_proto_goTypes = []any{
 }
 var file_ludra_v1_models_proto_depIdxs = []int32{
 	0,  // 0: ludra.v1.User.presence:type_name -> ludra.v1.Presence
-	13, // 1: ludra.v1.Profile.user:type_name -> ludra.v1.User
+	14, // 1: ludra.v1.Profile.user:type_name -> ludra.v1.User
 	2,  // 2: ludra.v1.Profile.badges:type_name -> ludra.v1.Badge
 	32, // 3: ludra.v1.GroupCall.started_at:type_name -> google.protobuf.Timestamp
-	17, // 4: ludra.v1.GroupCall.stream_viewers:type_name -> ludra.v1.StreamViewers
-	32, // 5: ludra.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
-	5,  // 6: ludra.v1.Message.kind:type_name -> ludra.v1.MessageKind
-	8,  // 7: ludra.v1.Message.call_outcome:type_name -> ludra.v1.CallOutcome
-	6,  // 8: ludra.v1.Message.event:type_name -> ludra.v1.MessageEvent
-	32, // 9: ludra.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
-	22, // 10: ludra.v1.Message.image:type_name -> ludra.v1.ImageRef
-	23, // 11: ludra.v1.Message.preview:type_name -> ludra.v1.LinkPreview
-	20, // 12: ludra.v1.Message.file:type_name -> ludra.v1.FileRef
-	19, // 13: ludra.v1.Message.reply:type_name -> ludra.v1.ReplyRef
-	20, // 14: ludra.v1.Message.files:type_name -> ludra.v1.FileRef
-	5,  // 15: ludra.v1.ReplyRef.kind:type_name -> ludra.v1.MessageKind
-	9,  // 16: ludra.v1.FileSignal.kind:type_name -> ludra.v1.FileSignalKind
-	26, // 17: ludra.v1.FileSignal.ice_servers:type_name -> ludra.v1.IceServer
-	22, // 18: ludra.v1.LinkPreview.image:type_name -> ludra.v1.ImageRef
-	13, // 19: ludra.v1.Friend.user:type_name -> ludra.v1.User
-	1,  // 20: ludra.v1.Friend.state:type_name -> ludra.v1.FriendState
-	13, // 21: ludra.v1.Conversation.peer:type_name -> ludra.v1.User
-	18, // 22: ludra.v1.Conversation.last_message:type_name -> ludra.v1.Message
-	7,  // 23: ludra.v1.Conversation.kind:type_name -> ludra.v1.ConversationKind
-	13, // 24: ludra.v1.Conversation.members:type_name -> ludra.v1.User
-	16, // 25: ludra.v1.Conversation.call:type_name -> ludra.v1.GroupCall
-	13, // 26: ludra.v1.Call.peer:type_name -> ludra.v1.User
-	26, // 27: ludra.v1.Call.ice_servers:type_name -> ludra.v1.IceServer
+	18, // 4: ludra.v1.GroupCall.stream_viewers:type_name -> ludra.v1.StreamViewers
+	29, // 5: ludra.v1.GroupCall.video:type_name -> ludra.v1.MusicTrack
+	31, // 6: ludra.v1.GroupCall.music:type_name -> ludra.v1.MusicRoomState
+	32, // 7: ludra.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
+	5,  // 8: ludra.v1.Message.kind:type_name -> ludra.v1.MessageKind
+	8,  // 9: ludra.v1.Message.call_outcome:type_name -> ludra.v1.CallOutcome
+	6,  // 10: ludra.v1.Message.event:type_name -> ludra.v1.MessageEvent
+	32, // 11: ludra.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
+	23, // 12: ludra.v1.Message.image:type_name -> ludra.v1.ImageRef
+	24, // 13: ludra.v1.Message.preview:type_name -> ludra.v1.LinkPreview
+	21, // 14: ludra.v1.Message.file:type_name -> ludra.v1.FileRef
+	20, // 15: ludra.v1.Message.reply:type_name -> ludra.v1.ReplyRef
+	21, // 16: ludra.v1.Message.files:type_name -> ludra.v1.FileRef
+	5,  // 17: ludra.v1.ReplyRef.kind:type_name -> ludra.v1.MessageKind
+	9,  // 18: ludra.v1.FileSignal.kind:type_name -> ludra.v1.FileSignalKind
+	27, // 19: ludra.v1.FileSignal.ice_servers:type_name -> ludra.v1.IceServer
+	23, // 20: ludra.v1.LinkPreview.image:type_name -> ludra.v1.ImageRef
+	14, // 21: ludra.v1.Friend.user:type_name -> ludra.v1.User
+	1,  // 22: ludra.v1.Friend.state:type_name -> ludra.v1.FriendState
+	14, // 23: ludra.v1.Conversation.peer:type_name -> ludra.v1.User
+	19, // 24: ludra.v1.Conversation.last_message:type_name -> ludra.v1.Message
+	7,  // 25: ludra.v1.Conversation.kind:type_name -> ludra.v1.ConversationKind
+	14, // 26: ludra.v1.Conversation.members:type_name -> ludra.v1.User
+	17, // 27: ludra.v1.Conversation.call:type_name -> ludra.v1.GroupCall
 	10, // 28: ludra.v1.CallSignal.kind:type_name -> ludra.v1.SignalKind
 	11, // 29: ludra.v1.MusicRoomState.phase:type_name -> ludra.v1.MusicPhase
 	29, // 30: ludra.v1.MusicRoomState.current:type_name -> ludra.v1.MusicTrack
 	29, // 31: ludra.v1.MusicRoomState.queue:type_name -> ludra.v1.MusicTrack
-	32, // [32:32] is the sub-list for method output_type
-	32, // [32:32] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	12, // 32: ludra.v1.MusicRoomState.actor_action:type_name -> ludra.v1.MusicAction
+	33, // [33:33] is the sub-list for method output_type
+	33, // [33:33] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_ludra_v1_models_proto_init() }
@@ -2774,8 +2832,8 @@ func file_ludra_v1_models_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ludra_v1_models_proto_rawDesc), len(file_ludra_v1_models_proto_rawDesc)),
-			NumEnums:      13,
-			NumMessages:   19,
+			NumEnums:      14,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

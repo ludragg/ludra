@@ -137,7 +137,7 @@
       type="range"
       min="0"
       max={duration || 0}
-      step="0.1"
+      step="any"
       value={position}
       disabled={!source || !duration}
       style:--fill="{duration ? (position / duration) * 100 : 0}%"

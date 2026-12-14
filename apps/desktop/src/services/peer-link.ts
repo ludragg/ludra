@@ -10,6 +10,7 @@ import {
   verifyScreenEncoder,
   type ScreenQuality,
 } from "@/services/screen";
+import { createLimiter, volumeGain } from "@/services/volume-boost";
 
 const encoderCheckEvery = 5000;
 const restartDelay = 1500;
@@ -74,6 +75,7 @@ export class PeerLink {
   #context = new AudioContext();
   #analyser = this.#context.createAnalyser();
   #boost = this.#context.createGain();
+  #limiter = createLimiter(this.#context);
   #remote = new Audio();
   #buffer = new Float32Array(this.#analyser.fftSize);
   #pending: RTCIceCandidateInit[] = [];
@@ -283,6 +285,11 @@ export class PeerLink {
       return;
     }
 
+    const expected = kind === SignalKind.OFFER ? "offer" : kind === SignalKind.ANSWER ? "answer" : null;
+    if (!expected || data.type !== expected) {
+      return;
+    }
+
     if (kind === SignalKind.OFFER) {
       const collision = this.#makingOffer || this.#connection.signalingState !== "stable";
       this.#ignoreOffer = !this.#polite && collision;
@@ -429,7 +436,7 @@ export class PeerLink {
   }
 
   setPeerVolume(percent: number) {
-    this.#peerVolume = percent / 100;
+    this.#peerVolume = volumeGain(percent);
     this.#applyVolume();
   }
 
@@ -524,7 +531,7 @@ export class PeerLink {
     this.#remote.play().catch(() => undefined);
     const source = this.#context.createMediaStreamSource(stream);
     source.connect(this.#analyser);
-    source.connect(this.#boost).connect(this.#context.destination);
+    source.connect(this.#boost).connect(this.#limiter);
     this.#applyVolume();
   }
 

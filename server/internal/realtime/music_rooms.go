@@ -3,6 +3,7 @@ package realtime
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"slices"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ const (
 	musicStartLead        = 250 * time.Millisecond
 	musicEndGrace         = 1500 * time.Millisecond
 	musicEndedEarlyWindow = 3 * time.Second
+	musicCountAfter       = 30 * time.Second
 )
 
 type musicRoom struct {
@@ -29,14 +31,19 @@ type musicRoom struct {
 	ready          map[*session]struct{}
 	readyTimer     *time.Timer
 	endTimer       *time.Timer
+	countTimer     *time.Timer
+	counted        bool
 	skipped        map[string]bool
 	notice         string
 }
 
 type musicRooms struct {
 	mu       sync.Mutex
+	video    bool
 	rooms    map[string]*musicRoom
 	onChange func(conversationID string, state *protocol.MusicRoomState)
+	onTrack  func(conversationID string)
+	onPlayed func(conversationID string, track *protocol.MusicTrack)
 	now      func() time.Time
 }
 
@@ -46,6 +53,12 @@ func newMusicRooms(onChange func(conversationID string, state *protocol.MusicRoo
 		onChange: onChange,
 		now:      time.Now,
 	}
+}
+
+func newVideoRooms(onChange func(conversationID string, state *protocol.MusicRoomState)) *musicRooms {
+	rooms := newMusicRooms(onChange)
+	rooms.video = true
+	return rooms
 }
 
 func (m *musicRooms) state(conversationID string) *protocol.MusicRoomState {
@@ -59,29 +72,144 @@ func (m *musicRooms) state(conversationID string) *protocol.MusicRoomState {
 	return m.snapshotLocked(room)
 }
 
-func (m *musicRooms) add(conversationID string, info music.TrackInfo, addedByID, addedByName string) (*protocol.MusicRoomState, bool) {
+func (m *musicRooms) playing(conversationID string) *protocol.MusicTrack {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil {
+		return nil
+	}
+	return cloneTrack(room.current)
+}
+
+func (m *musicRooms) viewers(conversationID string) []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil {
+		return nil
+	}
+	return listenerIDs(room)
+}
+
+func listenerIDs(room *musicRoom) []string {
+	ids := make([]string, 0, len(room.listeners))
+	for listener := range room.listeners {
+		ids = append(ids, listener.user.GetId())
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+func (m *musicRooms) showingIn(videoID string) []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var conversations []string
+	for conversationID, room := range m.rooms {
+		if room.current != nil && room.current.VideoId == videoID {
+			conversations = append(conversations, conversationID)
+		}
+	}
+	return conversations
+}
+
+type trackMark struct {
+	itemID      string
+	phase       protocol.MusicPhase
+	startedAtMs int64
+	pausedAtMs  uint32
+}
+
+func (m *musicRooms) summary(conversationID string) *protocol.MusicRoomState {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil || room.current == nil {
+		return nil
+	}
+	return &protocol.MusicRoomState{
+		Phase:       room.phase,
+		Current:     cloneTrack(room.current),
+		StartedAtMs: room.startedAtMs,
+		PausedAtMs:  room.pausedAtMs,
+	}
+}
+
+func (m *musicRooms) mark(conversationID string) trackMark {
+	summary := m.summary(conversationID)
+	if m.video {
+		return trackMark{itemID: summary.GetCurrent().GetItemId()}
+	}
+	return trackMark{
+		itemID:      summary.GetCurrent().GetItemId(),
+		phase:       summary.GetPhase(),
+		startedAtMs: summary.GetStartedAtMs(),
+		pausedAtMs:  summary.GetPausedAtMs(),
+	}
+}
+
+func (m *musicRooms) watchTrack(conversationID string) func() {
+	before := m.mark(conversationID)
+	return func() {
+		if m.onTrack != nil && m.mark(conversationID) != before {
+			m.onTrack(conversationID)
+		}
+	}
+}
+
+func (m *musicRooms) currentTrack(conversationID, itemID string) (music.TrackInfo, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil || room.current == nil || room.current.ItemId != itemID {
+		return music.TrackInfo{}, false
+	}
+	return music.TrackInfo{
+		VideoID:         room.current.VideoId,
+		Title:           room.current.Title,
+		Author:          room.current.Author,
+		DurationSeconds: room.current.DurationSeconds,
+	}, true
+}
+
+func (m *musicRooms) add(conversationID string, info music.TrackInfo, addedByID string) (*protocol.MusicRoomState, bool) {
+	return m.addAll(conversationID, []music.TrackInfo{info}, addedByID)
+}
+
+func (m *musicRooms) addAll(conversationID string, tracks []music.TrackInfo, addedByID string) (*protocol.MusicRoomState, bool) {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	room := m.ensureLocked(conversationID)
-	if len(room.queue) >= maxMusicQueue {
+	if len(room.queue) >= maxMusicQueue || len(tracks) == 0 {
 		return nil, false
 	}
 
-	track := &protocol.MusicTrack{
-		ItemId:          newMusicItemID(),
-		VideoId:         info.VideoID,
-		Title:           info.Title,
-		Author:          info.Author,
-		DurationSeconds: info.DurationSeconds,
-		AddedById:       addedByID,
-		AddedByName:     addedByName,
-	}
 	room.notice = ""
-	if room.current == nil {
-		m.startTrackLocked(room, track)
-	} else {
-		room.queue = append(room.queue, track)
+	for _, info := range tracks {
+		if len(room.queue) >= maxMusicQueue {
+			break
+		}
+		track := &protocol.MusicTrack{
+			ItemId:          newMusicItemID(),
+			VideoId:         info.VideoID,
+			Title:           info.Title,
+			Author:          info.Author,
+			DurationSeconds: info.DurationSeconds,
+			AddedById:       addedByID,
+			Live:            info.Live,
+		}
+		if room.current == nil {
+			m.startTrackLocked(room, track)
+		} else {
+			room.queue = append(room.queue, track)
+		}
 	}
 	return m.snapshotLocked(room), true
 }
@@ -103,7 +231,57 @@ func (m *musicRooms) remove(conversationID, itemID string) (*protocol.MusicRoomS
 	return m.snapshotLocked(room), false
 }
 
+func (m *musicRooms) move(conversationID, itemID string, position int) (*protocol.MusicRoomState, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil {
+		return emptyMusicState(conversationID, m.nowMs()), false
+	}
+	from := slices.IndexFunc(room.queue, func(item *protocol.MusicTrack) bool { return item.ItemId == itemID })
+	if from < 0 {
+		return m.snapshotLocked(room), false
+	}
+	to := min(max(position, 0), len(room.queue)-1)
+	if from == to {
+		return m.snapshotLocked(room), false
+	}
+	item := room.queue[from]
+	room.queue = slices.Insert(slices.Delete(room.queue, from, from+1), to, item)
+	return m.snapshotLocked(room), true
+}
+
+func (m *musicRooms) seek(conversationID, itemID string, positionMs uint32) (*protocol.MusicRoomState, bool) {
+	defer m.watchTrack(conversationID)()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil || room.current == nil {
+		return emptyMusicState(conversationID, m.nowMs()), false
+	}
+	if room.current.ItemId != itemID || room.current.Live {
+		return m.snapshotLocked(room), false
+	}
+	if duration := room.current.DurationSeconds; duration > 0 {
+		positionMs = uint32(min(uint64(positionMs), uint64(duration)*1000))
+	}
+
+	switch room.phase {
+	case protocol.MusicPhase_MUSIC_PHASE_PLAYING:
+		room.startedAtMs = m.nowMs() - int64(positionMs)
+		m.scheduleEndLocked(room)
+	case protocol.MusicPhase_MUSIC_PHASE_PAUSED:
+		room.pausedAtMs = positionMs
+	default:
+		return m.snapshotLocked(room), false
+	}
+	return m.snapshotLocked(room), true
+}
+
 func (m *musicRooms) control(conversationID string, action protocol.MusicAction, itemID string) (*protocol.MusicRoomState, bool) {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -115,7 +293,7 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 	now := m.nowMs()
 	switch action {
 	case protocol.MusicAction_MUSIC_ACTION_PAUSE:
-		if room.phase != protocol.MusicPhase_MUSIC_PHASE_PLAYING {
+		if room.phase != protocol.MusicPhase_MUSIC_PHASE_PLAYING || (m.video && room.current.Live) {
 			return m.snapshotLocked(room), false
 		}
 		elapsed := now - room.startedAtMs
@@ -183,23 +361,26 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 }
 
 func (m *musicRooms) setListening(conversationID string, s *session, listening bool) *protocol.MusicRoomState {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	room := m.ensureLocked(conversationID)
 	if listening {
 		room.listeners[s] = struct{}{}
+		if room.phase == protocol.MusicPhase_MUSIC_PHASE_BUFFERING && room.readyTimer == nil {
+			m.awaitReadyLocked(room)
+		}
 	} else {
 		delete(room.listeners, s)
 		delete(room.ready, s)
-		if room.phase == protocol.MusicPhase_MUSIC_PHASE_BUFFERING && m.allReadyLocked(room) {
-			m.beginPlayingLocked(room)
-		}
+		m.settleLocked(room)
 	}
 	return m.snapshotLocked(room)
 }
 
 func (m *musicRooms) markReady(conversationID string, s *session, itemID string) (*protocol.MusicRoomState, bool) {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -221,6 +402,7 @@ func (m *musicRooms) markReady(conversationID string, s *session, itemID string)
 }
 
 func (m *musicRooms) leave(conversationID string, s *session, roomEmpty bool) (*protocol.MusicRoomState, bool) {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -240,9 +422,7 @@ func (m *musicRooms) leave(conversationID string, s *session, roomEmpty bool) (*
 	if !wasListener {
 		return nil, false
 	}
-	if room.phase == protocol.MusicPhase_MUSIC_PHASE_BUFFERING && m.allReadyLocked(room) {
-		m.beginPlayingLocked(room)
-	}
+	m.settleLocked(room)
 	return m.snapshotLocked(room), true
 }
 
@@ -274,10 +454,11 @@ func (m *musicRooms) ensureLocked(conversationID string) *musicRoom {
 func (m *musicRooms) startTrackLocked(room *musicRoom, track *protocol.MusicTrack) {
 	m.stopTimersLocked(room)
 	room.current = track
+	room.counted = false
 	room.pausedAtMs = 0
 	clear(room.ready)
 
-	if len(room.listeners) == 0 {
+	if len(room.listeners) == 0 && !m.video {
 		room.phase = protocol.MusicPhase_MUSIC_PHASE_PLAYING
 		room.startedAtMs = m.nowMs()
 		m.scheduleEndLocked(room)
@@ -286,12 +467,32 @@ func (m *musicRooms) startTrackLocked(room *musicRoom, track *protocol.MusicTrac
 
 	room.phase = protocol.MusicPhase_MUSIC_PHASE_BUFFERING
 	room.startedAtMs = 0
-	itemID := track.ItemId
+	if len(room.listeners) > 0 {
+		m.awaitReadyLocked(room)
+	}
+}
+
+func (m *musicRooms) awaitReadyLocked(room *musicRoom) {
+	if room.current == nil {
+		return
+	}
+	itemID := room.current.ItemId
 	var timer *time.Timer
 	timer = time.AfterFunc(musicReadyWindow, func() {
 		m.readyExpired(room.conversationID, room, itemID, timer)
 	})
 	room.readyTimer = timer
+}
+
+func (m *musicRooms) settleLocked(room *musicRoom) {
+	if room.phase != protocol.MusicPhase_MUSIC_PHASE_BUFFERING || !m.allReadyLocked(room) {
+		return
+	}
+	if m.video && len(room.listeners) == 0 {
+		m.stopReadyTimerLocked(room)
+		return
+	}
+	m.beginPlayingLocked(room)
 }
 
 func (m *musicRooms) beginPlayingLocked(room *musicRoom) {
@@ -317,8 +518,40 @@ func (m *musicRooms) advanceLocked(room *musicRoom) {
 	m.startTrackLocked(room, next)
 }
 
+func (m *musicRooms) scheduleCountLocked(room *musicRoom) {
+	if m.onPlayed == nil || room.counted || room.current == nil {
+		return
+	}
+	after := musicCountAfter
+	if duration := time.Duration(room.current.DurationSeconds) * time.Second; duration > 0 {
+		after = min(after, duration)
+	}
+	wait := after - time.Duration(m.nowMs()-room.startedAtMs)*time.Millisecond
+	itemID := room.current.ItemId
+	var timer *time.Timer
+	timer = time.AfterFunc(max(wait, 50*time.Millisecond), func() {
+		m.countReached(room.conversationID, room, itemID, timer)
+	})
+	room.countTimer = timer
+}
+
+func (m *musicRooms) countReached(conversationID string, target *musicRoom, itemID string, timer *time.Timer) {
+	m.mu.Lock()
+	if m.rooms[conversationID] != target || target.countTimer != timer || target.current == nil || target.current.ItemId != itemID || target.phase != protocol.MusicPhase_MUSIC_PHASE_PLAYING {
+		m.mu.Unlock()
+		return
+	}
+	target.countTimer = nil
+	target.counted = true
+	track := cloneTrack(target.current)
+	m.mu.Unlock()
+
+	m.onPlayed(conversationID, track)
+}
+
 func (m *musicRooms) scheduleEndLocked(room *musicRoom) {
 	m.stopEndTimerLocked(room)
+	m.scheduleCountLocked(room)
 	if room.current == nil || room.current.DurationSeconds == 0 {
 		return
 	}
@@ -336,6 +569,7 @@ func (m *musicRooms) scheduleEndLocked(room *musicRoom) {
 }
 
 func (m *musicRooms) readyExpired(conversationID string, target *musicRoom, itemID string, timer *time.Timer) {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	if m.rooms[conversationID] != target || target.readyTimer != timer || target.current == nil || target.current.ItemId != itemID || target.phase != protocol.MusicPhase_MUSIC_PHASE_BUFFERING {
 		m.mu.Unlock()
@@ -352,6 +586,7 @@ func (m *musicRooms) readyExpired(conversationID string, target *musicRoom, item
 }
 
 func (m *musicRooms) trackEnded(conversationID string, target *musicRoom, itemID string, timer *time.Timer) {
+	defer m.watchTrack(conversationID)()
 	m.mu.Lock()
 	if m.rooms[conversationID] != target || target.endTimer != timer || target.current == nil || target.current.ItemId != itemID || target.phase != protocol.MusicPhase_MUSIC_PHASE_PLAYING {
 		m.mu.Unlock()
@@ -385,6 +620,10 @@ func (m *musicRooms) stopReadyTimerLocked(room *musicRoom) {
 }
 
 func (m *musicRooms) stopEndTimerLocked(room *musicRoom) {
+	if room.countTimer != nil {
+		room.countTimer.Stop()
+		room.countTimer = nil
+	}
 	if room.endTimer != nil {
 		room.endTimer.Stop()
 		room.endTimer = nil
@@ -401,7 +640,12 @@ func (m *musicRooms) snapshotLocked(room *musicRoom) *protocol.MusicRoomState {
 	for i, track := range room.queue {
 		queue[i] = cloneTrack(track)
 	}
+	var watching []string
+	if m.video {
+		watching = listenerIDs(room)
+	}
 	return &protocol.MusicRoomState{
+		ListenerIds:    watching,
 		ConversationId: room.conversationID,
 		Phase:          room.phase,
 		Current:        cloneTrack(room.current),
@@ -430,7 +674,7 @@ func cloneTrack(track *protocol.MusicTrack) *protocol.MusicTrack {
 		Author:          track.Author,
 		DurationSeconds: track.DurationSeconds,
 		AddedById:       track.AddedById,
-		AddedByName:     track.AddedByName,
+		Live:            track.Live,
 	}
 }
 

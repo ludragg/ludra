@@ -1,6 +1,5 @@
 <script lang="ts">
   import { t } from "@/i18n";
-  import { calls } from "@/stores/call.svelte";
   import { chat, type SidebarTab } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import GroupDialog from "@/pages/group/group-dialog.svelte";
@@ -21,8 +20,10 @@
     return list.reduce((total, { id }) => total + (chat.unread[id] ?? 0), 0);
   }
 
-  function openGroup(conversationId: string) {
-    chat.sidebarTab = "group";
+  const joined = $derived(chat.conversations.find(({ id }) => id === groupCall.current?.conversationId));
+
+  function openCall(conversationId: string) {
+    chat.sidebarTab = joined?.peer ? "direct" : "group";
     chat.select(conversationId).catch(() => undefined);
   }
 </script>
@@ -120,33 +121,17 @@
   </section>
 
   <div class="sidebar__footer">
-    {#if calls.current && calls.current.status !== "incoming"}
-      {@const call = calls.current}
-      {@const connecting = call.status === "connecting" || calls.connecting}
-      <SidebarCall
-        label={call.status === "outgoing" ? t("call.calling") : connecting ? t("call.connecting") : t("call.inCall")}
-        detail={call.peer.username}
-        ringing={call.status === "outgoing"}
-        {connecting}
-        latency={calls.latency}
-        muted={calls.muted}
-        deafened={calls.deafened}
-        onvoice={() => calls.cycleVoice()}
-        onopen={() => chat.start(call.peer.username).catch(() => undefined)}
-        onhangup={() => calls.hangUp()}
-      />
-    {:else if groupCall.current}
+    {#if groupCall.current}
       {@const call = groupCall.current}
       <SidebarCall
         label={groupCall.connecting ? t("call.connecting") : t("call.inCall")}
-        detail={chat.conversations.find(({ id }) => id === call.conversationId)?.name ?? ""}
-        ringing={false}
+        detail={joined?.peer?.username ?? joined?.name ?? ""}
         connecting={groupCall.connecting}
         latency={groupCall.latency}
         muted={groupCall.muted}
         deafened={groupCall.deafened}
         onvoice={() => groupCall.cycleVoice()}
-        onopen={() => openGroup(call.conversationId)}
+        onopen={() => openCall(call.conversationId)}
         onhangup={() => groupCall.leave()}
       />
     {/if}

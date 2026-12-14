@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import Select from "@/components/select/select.svelte";
   import { encoderOptions } from "@/helpers/encoder-options";
+  import { pop } from "@/helpers/pop";
   import { t } from "@/i18n";
   import { listScreenSources, type ScreenSource } from "@/services/native-screen";
   import {
@@ -54,6 +55,7 @@
     initial?.quality.encoder ?? pick(shareEncoders, preferences.values.shareEncoder, "auto"),
   );
   let detected = $state<DetectedEncoder[] | null>(null);
+  let obs = $state(initial?.quality.obs ?? preferences.values.shareObs);
   let modeChosen = false;
 
   const encoders = $derived(encoderOptions(detected ?? []));
@@ -72,7 +74,9 @@
 
   hardwareEncoders().then((list) => (detected = list));
 
-  const visible = $derived((sources ?? []).filter(({ kind }) => kind === tab));
+  const available = $derived((sources ?? []).filter(({ minimized }) => obs || !minimized));
+  const visible = $derived(available.filter(({ kind }) => kind === tab));
+  const picked = $derived(available.find(({ id }) => id === selected)?.id ?? null);
 
   const refreshEvery = 3000;
   let loading = false;
@@ -127,7 +131,7 @@
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!selected) {
+    if (!picked) {
       return;
     }
     if (direct) {
@@ -139,14 +143,22 @@
     }
     const chosen = detected ? shownEncoder : encoder;
     preferences.set("shareEncoder", chosen);
+    preferences.set("shareObs", obs);
     const unchanged =
-      initial?.sourceId === selected &&
+      initial?.sourceId === picked &&
       initial.quality.resolution === shownResolution &&
       initial.quality.fps === shownFps &&
       initial.quality.mode === shownMode &&
-      initial.quality.encoder === chosen;
+      initial.quality.encoder === chosen &&
+      initial.quality.obs === obs;
     if (!unchanged) {
-      onshare(selected, { resolution: shownResolution, fps: shownFps, mode: shownMode, encoder: chosen });
+      onshare(picked, {
+        resolution: shownResolution,
+        fps: shownFps,
+        mode: shownMode,
+        encoder: chosen,
+        obs,
+      });
     }
     onclose();
   }
@@ -182,8 +194,14 @@
   </svg>
 {/snippet}
 
-<div class="screen-picker" role="presentation" {onpointerdown}>
-  <div class="screen-picker__card" role="dialog" aria-modal="true" aria-labelledby="screen-picker-title">
+<div class="screen-picker" role="presentation" transition:pop {onpointerdown}>
+  <div
+    class="screen-picker__card"
+    transition:pop={{ card: true }}
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="screen-picker-title"
+  >
     <form class="screen-picker__form" onsubmit={submit}>
       <div class="screen-picker__header">
         <h2 id="screen-picker-title" class="screen-picker__title">
@@ -221,15 +239,19 @@
             <button
               type="button"
               class="screen-picker__source"
-              class:screen-picker__source--active={selected === source.id}
+              class:screen-picker__source--active={picked === source.id}
               role="radio"
-              aria-checked={selected === source.id}
+              aria-checked={picked === source.id}
               data-tooltip={source.name}
               onclick={() => (selected = source.id)}
             >
-              <span class="screen-picker__preview">
+              <span class="screen-picker__preview" class:screen-picker__preview--blank={!source.thumbnail}>
                 {#if source.thumbnail}
                   <img class="screen-picker__thumbnail" src={source.thumbnail} alt="" />
+                {:else if source.icon}
+                  <img class="screen-picker__icon" src={source.icon} alt="" />
+                {:else if source.minimized}
+                  <span class="screen-picker__minimized">{t("screen.minimized")}</span>
                 {/if}
                 {#if source.id === initial?.sourceId}
                   <span class="screen-picker__live">{t("screen.live")}</span>
@@ -300,7 +322,7 @@
         </div>
       </div>
 
-      <div class="screen-picker__quality">
+      <div class="screen-picker__quality screen-picker__quality--three">
         <Select
           id="screen-encoder"
           label={t("screen.encoder")}
@@ -320,6 +342,18 @@
             modeChosen = true;
           }}
         />
+        <Select
+          id="screen-obs"
+          label={t("screen.obs")}
+          options={[
+            { value: "yes", label: t("screen.obsYes") },
+            { value: "no", label: t("screen.obsNo") },
+          ]}
+          value={obs ? "yes" : "no"}
+          hint={t("screen.obsHint")}
+          compact
+          onchange={(value) => (obs = value === "yes")}
+        />
       </div>
 
       <div class="screen-picker__actions">
@@ -336,7 +370,7 @@
           </button>
         {/if}
         <button type="button" class="screen-picker__button" onclick={onclose}>{t("screen.cancel")}</button>
-        <button type="submit" class="screen-picker__button screen-picker__button--primary" disabled={!selected}>
+        <button type="submit" class="screen-picker__button screen-picker__button--primary" disabled={!picked}>
           {initial ? t("screen.update") : t("screen.start")}
         </button>
       </div>
@@ -467,10 +501,24 @@
     background: #000000;
   }
 
+  .screen-picker__preview--blank {
+    background: var(--active-color);
+  }
+
+  .screen-picker__icon {
+    width: 32px;
+    height: 32px;
+  }
+
   .screen-picker__thumbnail {
     width: 100%;
     height: 100%;
     object-fit: contain;
+  }
+
+  .screen-picker__minimized {
+    font-size: var(--small-font-size);
+    color: var(--subtle-color);
   }
 
   .screen-picker__live {
@@ -499,6 +547,10 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
+  }
+
+  .screen-picker__quality--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .screen-picker__group {

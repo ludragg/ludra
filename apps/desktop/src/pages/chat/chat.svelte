@@ -4,21 +4,21 @@
   import ProfilePopup from "@/components/profile-popup/profile-popup.svelte";
   import ServerBar from "@/components/server-bar/server-bar.svelte";
   import StreamAudio from "@/components/stream-audio/stream-audio.svelte";
+  import WatchPlayer from "@/components/watch-player/watch-player.svelte";
   import { t } from "@/i18n";
   import { ConversationKind } from "@/protocol/ludra/v1/models_pb";
   import Friends from "@/pages/friends/friends.svelte";
   import Group from "@/pages/group/group.svelte";
-  import GroupRinging from "@/pages/group/group-ringing.svelte";
   import Settings from "@/pages/settings/settings.svelte";
-  import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import { preferences } from "@/stores/preferences.svelte";
+  import { video } from "@/stores/video.svelte";
   import CallPanel from "./call-panel.svelte";
+  import CallRinging from "./call-ringing.svelte";
   import ChatComposer from "./chat-composer.svelte";
   import ChatHeader from "./chat-header.svelte";
   import ChatMessages from "./chat-messages.svelte";
-  import IncomingCall from "./incoming-call.svelte";
 </script>
 
 <div class="chat">
@@ -30,11 +30,11 @@
       <Group group={chat.active} />
     {:else if chat.active?.peer}
       <ChatHeader peer={chat.active.peer} />
-      {@const peerId = chat.active.peer.id}
-      {@const call =
-        calls.current?.peer.id === peerId ? calls.current : calls.waiting?.peer.id === peerId ? calls.waiting : null}
-      {#if call}
-        <CallPanel {call} />
+      {@const joined = groupCall.current?.conversationId === chat.active.id ? groupCall.current : null}
+      {#if joined || chat.active.call}
+        {#key chat.active.id}
+          <CallPanel call={joined} conversation={chat.active} />
+        {/key}
       {/if}
       {#key chat.activeId}
         {#if chat.isFriend(chat.active.peer.id)}
@@ -60,22 +60,18 @@
   </main>
 </div>
 
+{#if video.watching}
+  <WatchPlayer />
+{/if}
+
 <ProfilePopup />
 
-{#if calls.current && calls.watching}
-  <StreamAudio stream={calls.screen} userId={calls.current.peer.id} />
-{:else if groupCall.watchingId}
+{#if groupCall.watchingId}
   <StreamAudio stream={groupCall.screen} userId={groupCall.watchingId} />
 {/if}
 
-{#if preferences.values.callPopup}
-  {#if calls.current?.status === "incoming" && !calls.current.quiet && !calls.current.hidden}
-    <IncomingCall call={calls.current} />
-  {:else if calls.waiting && !calls.waiting.quiet && !calls.waiting.hidden}
-    <IncomingCall call={calls.waiting} />
-  {:else if groupCall.ringing && !groupCall.ringing.hidden}
-    <GroupRinging ringing={groupCall.ringing} />
-  {/if}
+{#if preferences.values.callPopup && groupCall.ringing && !groupCall.ringing.hidden}
+  <CallRinging ringing={groupCall.ringing} />
 {/if}
 
 <style>

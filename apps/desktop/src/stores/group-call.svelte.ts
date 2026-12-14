@@ -8,7 +8,7 @@ import { showToast } from "@/services/toast";
 import { playCue, setRingtone } from "@/services/ringtone";
 import { VoiceRoom } from "@/services/voice-room";
 import { composeScreen } from "@/helpers/screen-stream";
-import { StreamReceiver } from "@/services/stream-receiver";
+import { StreamReceiver, swapDelayMs } from "@/services/stream-receiver";
 import { StreamSender } from "@/services/stream-sender";
 import { closesStream } from "@/services/stream-signal";
 import {
@@ -19,6 +19,7 @@ import {
   hintScreenTracks,
   qualityLabel,
   shareError,
+  obsError,
   type ScreenQuality,
 } from "@/services/screen";
 import type { NativeScreen } from "@/services/native-screen";
@@ -30,7 +31,6 @@ import {
   watchMessage,
   type VoiceState,
 } from "@/helpers/voice-state";
-import { calls } from "@/stores/call.svelte";
 import { focus } from "@/stores/focus";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
@@ -46,6 +46,7 @@ export type GroupCurrent = {
 export type Ringing = {
   conversationId: string;
   starter: User;
+  direct: boolean;
   hidden?: boolean;
 };
 
@@ -82,10 +83,10 @@ class GroupCallStore {
   latencies = $state.raw<Record<string, number>>({});
   error = $state("");
   friendly: (userId: string) => boolean = () => false;
+  selfId = "";
   nameOf: (userId: string) => string = () => "";
   onJoin: (conversationId: string) => void = () => {};
   onLeave: () => void = () => {};
-  onDeafen: (deafened: boolean) => void = () => {};
 
   #client: Client | null = null;
   #room: VoiceRoom | null = null;
@@ -120,13 +121,9 @@ class GroupCallStore {
 
   attach(client: Client) {
     this.#client = client;
-    calls.onBeforeAnswer = () => this.leave();
-    const direct = client.onCallSignal;
     client.onCallSignal = (signal) => {
       if (this.current && signal.callId === this.current.id) {
         this.#signal(signal);
-      } else {
-        direct(signal);
       }
     };
     client.onStreamPreview = (conversationId, userId, image) => this.#outsidePreview(conversationId, userId, image);
@@ -178,17 +175,13 @@ class GroupCallStore {
     if (!this.#client || this.joining || this.current?.conversationId === conversationId) {
       return;
     }
-    if (this.current) {
-      await this.leave();
-    }
-    if (calls.current) {
-      await calls.hangUp();
-    }
-
-    this.#dismiss();
     this.joining = true;
     let room: VoiceRoom | null = null;
     try {
+      if (this.current) {
+        await this.leave();
+      }
+      this.#dismiss();
       this.#direct = preferences.values.directCalls;
       const joined = await this.#client.joinGroupCall(conversationId, this.#direct);
       await trust.prepare(joined.participantIds);
@@ -212,7 +205,6 @@ class GroupCallStore {
       await this.#started;
       room.setMuted(this.muted);
       room.setDeafened(this.deafened);
-      this.onDeafen(this.deafened);
       if (camera) {
         await this.toggleCamera();
       }
@@ -249,23 +241,18 @@ class GroupCallStore {
     }
   }
 
-  ring(conversationId: string, starter: User) {
-    if (
-      focus.busy ||
-      this.current?.conversationId === conversationId ||
-      this.joining ||
-      calls.current?.status === "incoming"
-    ) {
+  ring(conversationId: string, starter: User, direct: boolean) {
+    if (this.current?.conversationId === conversationId || this.joining) {
       return;
     }
-    this.ringing = { conversationId, starter };
+    this.ringing = { conversationId, starter, direct, hidden: focus.busy };
     this.#syncRing();
     window.clearTimeout(this.#ringTimer);
     this.#ringTimer = window.setTimeout(() => this.#dismiss(), ringTimeout);
-    if (!windowFocused()) {
+    if (!focus.busy && !windowFocused()) {
       showToast({
         title: starter.username,
-        body: t("group.ringNotification", { name: starter.username }),
+        body: t(direct ? "call.notification" : "group.ringNotification", { name: starter.username }),
         kind: "user",
         id: starter.id,
         name: starter.username,
@@ -297,7 +284,7 @@ class GroupCallStore {
       this.#latest.delete(conversationId);
     }
     this.#pruneOutside(conversationId, call?.sharingIds ?? []);
-    if (this.ringing?.conversationId === conversationId && !call) {
+    if (this.ringing?.conversationId === conversationId && !call?.ringingIds.includes(this.selfId)) {
       this.#dismiss();
     }
 
@@ -365,7 +352,6 @@ class GroupCallStore {
     }
     this.#room?.setMuted(this.muted);
     this.#room?.setDeafened(this.deafened);
-    this.onDeafen(this.deafened);
     this.#shareState();
   }
 
@@ -471,7 +457,12 @@ class GroupCallStore {
     this.#room?.microphone?.setSuppression(percent).catch(() => undefined);
   }
 
+  peerVolume(userId: string): number {
+    return preferences.values.userVolumes[userId] ?? 100;
+  }
+
   setPeerVolume(userId: string, percent: number) {
+    preferences.set("userVolumes", { ...preferences.values.userVolumes, [userId]: percent });
     this.#room?.setPeerVolume(userId, percent);
   }
 
@@ -687,7 +678,7 @@ class GroupCallStore {
       this.#sender ??= this.#createSender();
       this.#wantedEncoder = quality.encoder;
       await this.#sender.prepare();
-      const capture = await captureScreen(sourceId, quality);
+      const capture = await captureScreen(sourceId, quality, (code) => this.#showError(obsError(code)));
       if (this.#room !== room) {
         capture.stop();
         return;
@@ -900,7 +891,7 @@ class GroupCallStore {
     if (!room || this.watchingId !== peerId || closesStream(payload)) {
       if (this.#receiverPeer === peerId) {
         this.#closeReceiver();
-        this.#refreshScreen(peerId);
+        window.setTimeout(() => this.#refreshScreen(peerId), swapDelayMs);
       }
       return;
     }
@@ -1004,9 +995,9 @@ class GroupCallStore {
 
   #syncRing() {
     if (this.ringing && !this.ringing.hidden) {
-      setRingtone("group", "incoming");
+      setRingtone("incoming");
     } else {
-      setRingtone("group", this.#calling ? "outgoing" : null);
+      setRingtone(this.#calling ? "outgoing" : null);
     }
   }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "@/i18n";
 
-  let { names }: { names: string[] } = $props();
+  let { names, counted = true }: { names: string[]; counted?: boolean } = $props();
 </script>
 
 <span class="viewer-badge">
@@ -18,7 +18,9 @@
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
       <circle cx="12" cy="12" r="3" />
     </svg>
-    {names.length}
+    {#if counted}
+      <span class="viewer-badge__number">{names.length}</span>
+    {/if}
   </button>
   {#if names.length}
     <span class="viewer-badge__list" role="tooltip">
@@ -38,7 +40,7 @@
   }
 
   .viewer-badge__count {
-    padding: 2px 7px;
+    padding: 2px 7px 3px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -54,6 +56,13 @@
   .viewer-badge__count svg {
     width: 14px;
     height: 14px;
+  }
+
+  .viewer-badge__number {
+    position: relative;
+    top: 1px;
+    font-size: 13px;
+    line-height: 17px;
   }
 
   .viewer-badge__list {

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"ludra/internal/friends"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
+	"ludra/internal/history"
 	"ludra/internal/music"
 	"ludra/internal/protocol"
 	"ludra/internal/unfurl"
@@ -41,14 +41,14 @@ type session struct {
 	friends    *friends.Service
 	account    *account.Service
 	relay      *voice.Relay
-	calls      *calls
 	rooms      *rooms
 	musicRooms *musicRooms
-	voice      *sync.Mutex
+	videoRooms *musicRooms
 	ip         string
 	previews   *unfurl.Fetcher
 	gifs       *gifs.Client
 	music      *music.Client
+	history    *history.Service
 	github     *github.Service
 	user       *protocol.User
 	sessionID  string
@@ -93,8 +93,10 @@ func (s *session) readLoop(ctx context.Context) {
 		s.handling.Store(true)
 		reply := s.handle(ctx, frame)
 		s.handling.Store(false)
-		reply.RequestId = frame.RequestId
-		s.reply(reply)
+		if reply != nil {
+			reply.RequestId = frame.RequestId
+			s.reply(reply)
+		}
 		for _, pending := range s.later {
 			s.reply(pending)
 		}
@@ -426,12 +428,6 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 			return tooManyRequests()
 		}
 		return s.connections(ctx, s.github.Disconnect)
-	case *protocol.ClientFrame_StartCall:
-		return s.startCall(ctx, payload.StartCall)
-	case *protocol.ClientFrame_AnswerCall:
-		return s.answerCall(payload.AnswerCall)
-	case *protocol.ClientFrame_EndCall:
-		return s.endCall(payload.EndCall)
 	case *protocol.ClientFrame_CallSignal:
 		return s.relaySignal(payload.CallSignal)
 	case *protocol.ClientFrame_CreateGroup:
@@ -467,6 +463,11 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 			return tooManyRequests()
 		}
 		return s.musicAdd(ctx, payload.MusicAdd)
+	case *protocol.ClientFrame_MusicAddList:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicAddList(ctx, payload.MusicAddList)
 	case *protocol.ClientFrame_MusicRemove:
 		if !s.guard.musicControls.Allow(s.user.Id) {
 			return tooManyRequests()
@@ -487,6 +488,16 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 			return tooManyRequests()
 		}
 		return s.musicReady(payload.MusicReady)
+	case *protocol.ClientFrame_MusicLyrics:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicLyrics(ctx, frame.RequestId, payload.MusicLyrics)
+	case *protocol.ClientFrame_MusicHistory:
+		if !s.guard.musicControls.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.musicHistory(ctx, frame.RequestId, payload.MusicHistory)
 	default:
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "unsupported request")
 	}
@@ -520,6 +531,7 @@ func (s *session) conversation(conversation chat.Conversation) *protocol.Convers
 	result := toConversation(conversation)
 	show(result.Peer, s.hub.presence(result.Peer.Id))
 	applyActivity(result.Peer, s.hub.publicActivityOf(result.Peer.Id))
+	result.Call = callState(s.rooms, s.musicRooms, s.videoRooms, conversation.ID)
 	return result
 }
 
@@ -536,14 +548,19 @@ func (s *session) listConversations(ctx context.Context) *protocol.ServerFrame {
 	list := make([]*protocol.Conversation, 0, len(conversations)+len(groups))
 	for _, conversation := range conversations {
 		list = append(list, s.conversation(conversation))
+		s.offerPreviews(conversation.ID)
 	}
 	for _, group := range groups {
 		list = append(list, s.groupConversation(group))
-		for userID, image := range s.rooms.previewsOf(group.ID) {
-			s.offer(streamPreviewFrame(group.ID, userID, image))
-		}
+		s.offerPreviews(group.ID)
 	}
 	return conversationListFrame(list)
+}
+
+func (s *session) offerPreviews(conversationID string) {
+	for userID, image := range s.rooms.previewsOf(conversationID) {
+		s.offer(streamPreviewFrame(conversationID, userID, image))
+	}
 }
 
 func (s *session) loadMessages(ctx context.Context, req *protocol.LoadMessages) *protocol.ServerFrame {

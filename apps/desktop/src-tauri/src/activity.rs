@@ -7,6 +7,9 @@ pub struct DetectedActivity {
 }
 
 #[cfg(windows)]
+pub use win_impl::process_icon;
+
+#[cfg(windows)]
 mod win_impl {
     use super::DetectedActivity;
     use base64::Engine;
@@ -575,6 +578,10 @@ mod win_impl {
             .trim()
             .to_string();
         if stem.is_empty() { None } else { Some(stem) }
+    }
+
+    pub fn process_icon(pid: u32) -> Option<String> {
+        cached_exe_icon(&process_path(pid)?)
     }
 
     pub fn detect() -> Option<DetectedActivity> {

@@ -27,7 +27,7 @@ func TestMusicRoomsSyncAndBarriers(t *testing.T) {
 		Title:           "Instant Crush",
 		Author:          "Daft Punk",
 		DurationSeconds: 337,
-	}, "u1", "Felipe")
+	}, "u1")
 	if !ok {
 		t.Fatalf("expected add to succeed")
 	}
@@ -68,8 +68,8 @@ func TestMusicRoomsUnplayableDedupeAndCleanup(t *testing.T) {
 	conv := "group-2"
 	mgr.setListening(conv, a, true)
 
-	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "Blocked", DurationSeconds: 180}, "u1", "A")
-	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Next Track", DurationSeconds: 200}, "u2", "B")
+	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "Blocked", DurationSeconds: 180}, "u1")
+	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Next Track", DurationSeconds: 200}, "u2")
 
 	afterSkip, changed := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_UNPLAYABLE, first.Current.ItemId)
 	if !changed || afterSkip.Current == nil || afterSkip.Current.VideoId != "bbbbbbbbbbb" || afterSkip.Notice != "unplayable" {
@@ -109,8 +109,8 @@ func TestMusicRoomsReadyBarrierTimeoutAndRemove(t *testing.T) {
 	mgr.setListening(conv, a, true)
 	mgr.setListening(conv, b, true)
 
-	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "First", DurationSeconds: 120}, "u1", "A")
-	second, _ := mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Second", DurationSeconds: 180}, "u2", "B")
+	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "First", DurationSeconds: 120}, "u1")
+	second, _ := mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Second", DurationSeconds: 180}, "u2")
 	if len(second.Queue) != 1 {
 		t.Fatalf("expected 1 queued item, got %d", len(second.Queue))
 	}
@@ -138,10 +138,11 @@ func TestMusicRoomsReadyBarrierTimeoutAndRemove(t *testing.T) {
 func TestMusicSearchRequiresActiveCallAndRateLimit(t *testing.T) {
 	roomMgr := newRooms(nil, nil)
 	s := &session{
-		rooms: roomMgr,
-		music: music.New("", nil),
-		guard: newGuard(),
-		user:  &protocol.User{Id: "u1", Username: "Felipe"},
+		rooms:      roomMgr,
+		music:      music.New("", nil),
+		videoRooms: newVideoRooms(nil),
+		guard:      newGuard(),
+		user:       &protocol.User{Id: "u1", Username: "Felipe"},
 	}
 
 	reply := s.musicSearch(context.Background(), &protocol.MusicSearch{Query: "daft punk"})
@@ -203,9 +204,9 @@ func TestMusicRoomsEndedActionDedupeAndDurationGuard(t *testing.T) {
 	defer mgr.clearAll()
 
 	conv := "group-end"
-	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "OEmbed Track", DurationSeconds: 0}, "u1", "A")
-	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Known Duration", DurationSeconds: 180}, "u2", "B")
-	mgr.add(conv, music.TrackInfo{VideoID: "ccccccccccc", Title: "Third Track", DurationSeconds: 120}, "u3", "C")
+	first, _ := mgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "OEmbed Track", DurationSeconds: 0}, "u1")
+	mgr.add(conv, music.TrackInfo{VideoID: "bbbbbbbbbbb", Title: "Known Duration", DurationSeconds: 180}, "u2")
+	mgr.add(conv, music.TrackInfo{VideoID: "ccccccccccc", Title: "Third Track", DurationSeconds: 120}, "u3")
 
 	afterEnd, changed := mgr.control(conv, protocol.MusicAction_MUSIC_ACTION_ENDED, first.Current.ItemId)
 	if !changed || afterEnd.Current == nil || afterEnd.Current.VideoId != "bbbbbbbbbbb" || afterEnd.Notice != "" {
@@ -256,7 +257,7 @@ func TestMusicRoomsReclaimRemovesGhostListener(t *testing.T) {
 	musicMgr.setListening(conv, oldA, true)
 	musicMgr.setListening(conv, b, true)
 
-	first, _ := musicMgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "Track 1", DurationSeconds: 180}, "u1", "A")
+	first, _ := musicMgr.add(conv, music.TrackInfo{VideoID: "aaaaaaaaaaa", Title: "Track 1", DurationSeconds: 180}, "u1")
 	if first.Phase != protocol.MusicPhase_MUSIC_PHASE_BUFFERING || first.ListenerCount != 2 {
 		t.Fatalf("expected buffering with 2 listeners, got %+v", first)
 	}
@@ -279,5 +280,82 @@ func TestMusicRoomsReclaimRemovesGhostListener(t *testing.T) {
 	afterRelisten := musicMgr.setListening(conv, newA, true)
 	if afterRelisten.ListenerCount != 2 {
 		t.Fatalf("expected reconnected session to re-enter listeners with count=2, got %+v", afterRelisten)
+	}
+}
+
+func TestMusicRoomsMoveReordersQueue(t *testing.T) {
+	mgr := newMusicRooms(nil)
+	defer mgr.clearAll()
+	for _, id := range []string{"aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"} {
+		mgr.add("conv", music.TrackInfo{VideoID: id}, "user")
+	}
+	order := func(state *protocol.MusicRoomState) string {
+		ids := ""
+		for _, track := range state.Queue {
+			ids += track.VideoId[:1]
+		}
+		return ids
+	}
+	queue := mgr.state("conv").Queue
+
+	state, changed := mgr.move("conv", queue[2].ItemId, 0)
+	if !changed || order(state) != "dbc" {
+		t.Fatalf("move to the top: changed=%v order=%q", changed, order(state))
+	}
+	state, changed = mgr.move("conv", queue[2].ItemId, 99)
+	if !changed || order(state) != "bcd" {
+		t.Fatalf("move past the end: changed=%v order=%q", changed, order(state))
+	}
+	if _, changed = mgr.move("conv", queue[0].ItemId, 0); changed {
+		t.Fatalf("moving to the same position should change nothing")
+	}
+	if _, changed = mgr.move("conv", "missing", 1); changed {
+		t.Fatalf("moving an unknown item should change nothing")
+	}
+	if state = mgr.state("conv"); state.Current.VideoId != "aaaaaaaaaaa" {
+		t.Fatalf("the playing track must stay, got %q", state.Current.VideoId)
+	}
+}
+
+func TestMusicAddAllStopsAtQueueLimit(t *testing.T) {
+	mgr := newMusicRooms(func(string, *protocol.MusicRoomState) {})
+	tracks := make([]music.TrackInfo, maxMusicQueue+10)
+	for i := range tracks {
+		tracks[i] = music.TrackInfo{VideoID: "aaaaaaaaaaa", DurationSeconds: 100}
+	}
+
+	state, ok := mgr.addAll("conv", tracks, "u1")
+	if !ok || state.Current == nil || len(state.Queue) != maxMusicQueue {
+		t.Fatalf("added: ok=%v queue=%d", ok, len(state.GetQueue()))
+	}
+	if _, ok := mgr.addAll("conv", tracks, "u1"); ok {
+		t.Fatal("full queue accepted more tracks")
+	}
+}
+
+func TestMusicRoomsCountsAPlayOnlyAfterItPlayed(t *testing.T) {
+	counted := make(chan string, 4)
+	mgr := newMusicRooms(nil)
+	mgr.onPlayed = func(_ string, track *protocol.MusicTrack) { counted <- track.VideoId }
+	defer mgr.clearAll()
+
+	mgr.add("skipped", music.TrackInfo{VideoID: "aaaaaaaaaaa", DurationSeconds: 1}, "u1")
+	mgr.control("skipped", protocol.MusicAction_MUSIC_ACTION_SKIP, "")
+	mgr.add("paused", music.TrackInfo{VideoID: "bbbbbbbbbbb", DurationSeconds: 1}, "u1")
+	mgr.control("paused", protocol.MusicAction_MUSIC_ACTION_PAUSE, "")
+	mgr.add("played", music.TrackInfo{VideoID: "ccccccccccc", DurationSeconds: 1}, "u1")
+
+	select {
+	case videoID := <-counted:
+		if videoID != "ccccccccccc" {
+			t.Fatalf("counted %s", videoID)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the played track was not counted")
+	}
+	select {
+	case videoID := <-counted:
+		t.Fatalf("counted %s too", videoID)
+	case <-time.After(300 * time.Millisecond):
 	}
 }

@@ -1,26 +1,24 @@
 mod audio;
 mod bridge;
 mod capture;
+mod desktop;
 mod handoff;
+mod minimized;
+mod obs;
 mod scaler;
 mod sources;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
 
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, Webview};
-use windows_capture::capture::{CaptureControl, GraphicsCaptureApiHandler};
 use windows_capture::graphics_capture_api::GraphicsCaptureApi;
-use windows_capture::settings::{
-    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
-    MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
-};
 
 use audio::SystemAudio;
 use bridge::Bridge;
-use capture::{Capture, Flags};
+use capture::Flags;
+use desktop::Desktop;
 use handoff::Handoff;
 use sources::{Source, Target};
 
@@ -28,9 +26,10 @@ use crate::encoder::Mode;
 use crate::stream::{self, Quality, Selection, StreamState};
 
 struct Session {
-    control: CaptureControl<Capture, String>,
+    desktop: Arc<Desktop>,
     watched: Arc<AtomicBool>,
     audio: Option<SystemAudio>,
+    obs: Option<obs::Feed>,
 }
 
 #[derive(serde::Deserialize)]
@@ -41,6 +40,7 @@ pub struct ShareOptions {
     fps: u32,
     encoder: String,
     mode: String,
+    obs: bool,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -70,6 +70,7 @@ pub struct ScreenState {
     session: Mutex<Option<Session>>,
     generation: AtomicU64,
     handoff: OnceLock<Option<Arc<Mutex<Handoff>>>>,
+    obs: obs::Slot,
 }
 
 #[tauri::command]
@@ -110,6 +111,11 @@ pub async fn screen_start(
         },
         Selection::parse(&options.encoder),
     );
+    let slot = state.obs.clone();
+    if !options.obs {
+        slot.clear();
+    }
+    let with_obs = options.obs;
 
     let session = tauri::async_runtime::spawn_blocking(move || -> Result<Session, ShareError> {
         if matches!(GraphicsCaptureApi::is_supported(), Ok(false)) {
@@ -126,6 +132,10 @@ pub async fn screen_start(
             Target::Window(_) => (width, height),
         };
         let size = (buffer_width * buffer_height * 4) as usize;
+        let watching = match &target {
+            Target::Monitor(monitor) => obs::Target::screen(monitor.as_raw_hmonitor() as isize),
+            Target::Window(window) => obs::Target::Window(window.as_raw_hwnd() as isize),
+        };
         let excluded = bridge::browser_process(&webview).unwrap_or_else(std::process::id);
         let watched = Arc::new(AtomicBool::new(true));
         let flags = Flags {
@@ -138,11 +148,18 @@ pub async fn screen_start(
             height: buffer_height,
             fps,
         };
-        let control = begin(target, flags)?;
+        let feeding = with_obs.then(|| flags.clone());
+        let desktop = Desktop::new(target, flags);
+        let obs =
+            feeding.and_then(|flags| obs::Feed::start(slot, watching, desktop.clone(), flags, fps));
+        if obs.is_none() {
+            desktop.resume().map_err(ShareError::failed)?;
+        }
         Ok(Session {
-            control,
+            desktop,
             watched,
             audio: SystemAudio::start(audio, excluded).ok(),
+            obs,
         })
     })
     .await
@@ -170,6 +187,7 @@ pub async fn screen_start(
 #[tauri::command]
 pub fn screen_stop(app: AppHandle, state: State<'_, ScreenState>) {
     stop(&state);
+    state.obs.clear();
     stream::reset(&app);
 }
 
@@ -185,6 +203,7 @@ pub fn screen_watched(state: State<'_, ScreenState>, watched: bool) {
 pub fn reset(app: &AppHandle) {
     if let Some(state) = app.try_state::<ScreenState>() {
         stop(&state);
+        state.obs.clear();
     }
     stream::reset(app);
 }
@@ -199,44 +218,6 @@ fn stop(state: &State<'_, ScreenState>) {
 
 fn halt(session: Session) {
     drop(session.audio);
-    let _ = session.control.stop();
-}
-
-fn begin(target: Target, flags: Flags) -> Result<CaptureControl<Capture, String>, ShareError> {
-    match target {
-        Target::Monitor(monitor) => Capture::start_free_threaded(settings(monitor, flags)),
-        Target::Window(window) => Capture::start_free_threaded(settings(window, flags)),
-    }
-    .map_err(ShareError::failed)
-}
-
-fn settings<T: TryInto<windows_capture::settings::GraphicsCaptureItemType>>(
-    item: T,
-    flags: Flags,
-) -> Settings<Flags, T> {
-    let cursor = if GraphicsCaptureApi::is_cursor_settings_supported().unwrap_or(false) {
-        CursorCaptureSettings::WithCursor
-    } else {
-        CursorCaptureSettings::Default
-    };
-    let border = if GraphicsCaptureApi::is_border_settings_supported().unwrap_or(false) {
-        DrawBorderSettings::WithoutBorder
-    } else {
-        DrawBorderSettings::Default
-    };
-    let interval = if GraphicsCaptureApi::is_minimum_update_interval_supported().unwrap_or(false) {
-        MinimumUpdateIntervalSettings::Custom(Duration::from_millis(1))
-    } else {
-        MinimumUpdateIntervalSettings::Default
-    };
-    Settings::new(
-        item,
-        cursor,
-        border,
-        SecondaryWindowSettings::Default,
-        interval,
-        DirtyRegionSettings::Default,
-        ColorFormat::Bgra8,
-        flags,
-    )
+    drop(session.obs);
+    session.desktop.pause();
 }

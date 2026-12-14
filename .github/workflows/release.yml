@@ -56,6 +56,10 @@ jobs:
         working-directory: apps/desktop
         run: npm ci --ignore-scripts
 
+      - name: OBS runtime
+        working-directory: apps/desktop
+        run: node scripts/obs-runtime.mjs
+
       - name: Release config
         working-directory: apps/desktop
         run: node scripts/release-config.mjs

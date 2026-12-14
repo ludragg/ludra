@@ -31,6 +31,7 @@
   --success-color: #1c9749;
   --away-color: #ffc107;
   --warning-color: #ffc107;
+  --notice-color: #c9918e;
   --danger-color: #801d1e;
   --error-color: #e11d48;
 
@@ -122,6 +123,10 @@ input::-ms-clear {
   background: rgba(0, 0, 0, 0.2);
 }
 
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.15);
   border-radius: 999px;
@@ -138,4 +143,100 @@ input::-ms-clear {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+:root.stage-transition .call-panel {
+  view-transition-name: call-panel;
+}
+
+:root.stage-transition :is(.group__chat, .chat__thread) {
+  view-transition-name: call-thread;
+}
+
+:root.stage-transition .watch-player--staged {
+  view-transition-name: call-video;
+}
+
+:root.stage-transition .screen-view {
+  view-transition-name: call-screen;
+}
+
+:root.stage-transition .watch-stage {
+  background: transparent;
+}
+
+:root.stage-transition .call-panel__controls {
+  view-transition-name: call-controls;
+}
+
+:root.stage-transition .call-panel__status {
+  view-transition-name: call-status;
+}
+
+:root.stage-transition .call-panel__previews {
+  view-transition-name: call-previews;
+}
+
+:root.stage-transition .group-music-bar {
+  view-transition-name: call-music;
+}
+
+:root.stage-transition .call-panel > .resize-handle {
+  view-transition-name: call-handle;
+}
+
+:root.stage-transition .call-panel__person {
+  view-transition-name: match-element;
+}
+
+:root.stage-transition::view-transition-group(*),
+:root.stage-transition::view-transition-old(*),
+:root.stage-transition::view-transition-new(*) {
+  animation-duration: 0.4s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+:root.stage-transition::view-transition-old(call-panel),
+:root.stage-transition::view-transition-new(call-panel) {
+  height: 100%;
+}
+
+:root.stage-transition::view-transition-group(call-thread) {
+  overflow: clip;
+}
+
+:root.stage-transition::view-transition-group(call-controls),
+:root.stage-transition::view-transition-group(call-status),
+:root.stage-transition::view-transition-group(call-music) {
+  z-index: 1;
+}
+
+:root.stage-transition::view-transition-old(call-thread),
+:root.stage-transition::view-transition-new(call-thread) {
+  top: auto;
+  bottom: 0;
+}
+
+:root.stage-transition::view-transition-old(call-video):only-child,
+:root.stage-transition::view-transition-old(call-screen):only-child {
+  animation: call-video-out 0.25s ease-out both;
+}
+
+:root.stage-transition::view-transition-new(call-video):only-child,
+:root.stage-transition::view-transition-new(call-screen):only-child {
+  animation: call-video-in 0.3s 0.1s ease-out both;
+}
+
+@keyframes call-video-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@keyframes call-video-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
 }

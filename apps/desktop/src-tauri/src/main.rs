@@ -19,6 +19,7 @@ mod rendition;
 #[cfg(windows)]
 mod screen;
 mod session;
+mod shortcuts;
 mod storage;
 #[cfg(windows)]
 mod stream;
@@ -67,7 +68,9 @@ fn main() {
             #[cfg(windows)]
             rendition::prune();
             if let Some(config) = app.config().app.windows.first() {
-                storage::webview(WebviewWindowBuilder::from_config(app, config)?).build()?;
+                storage::webview(WebviewWindowBuilder::from_config(app, config)?)
+                    .initialization_script_for_all_frames(include_str!("watch_frame.js"))
+                    .build()?;
             }
             if launched_by_autostart()
                 && let Some(window) = app.get_webview_window("main")
@@ -142,6 +145,7 @@ fn main() {
             session::session_token_read,
             session::session_token_save,
             session::session_token_clear,
+            shortcuts::set_shortcuts,
             stream::stream_encoders,
             stream::stream_offer,
             stream::stream_answer,
