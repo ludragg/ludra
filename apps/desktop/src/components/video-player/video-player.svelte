@@ -25,6 +25,9 @@
   } = $props();
 
   const hideAfter = 2500;
+  const previewWidth = 112;
+  const previewWidthFullscreen = 160;
+  const thumbInset = 6;
 
   let box = $state<HTMLElement>();
   let video = $state<HTMLVideoElement>();
@@ -45,6 +48,12 @@
   let fullscreen = $state(false);
   let ratio = $state("16 / 9");
   let timer = 0;
+  let wanted = -1;
+  let previewTimer = 0;
+  let seekBox = $state<HTMLElement>();
+  let preview = $state<HTMLVideoElement>();
+  let previewing = $state(false);
+  let scrub = $state<{ left: number; width: number; time: number } | null>(null);
 
   const revealed = $derived(pinned || (hovered && !idle));
 
@@ -76,6 +85,38 @@
   function seek(event: Event) {
     if (video) {
       video.currentTime = Number((event.currentTarget as HTMLInputElement).value);
+    }
+  }
+
+  $effect(() => () => window.clearTimeout(previewTimer));
+
+  function endScrub() {
+    scrub = null;
+    previewTimer = window.setTimeout(() => (previewing = false), 3000);
+  }
+
+  function scrubAt(event: PointerEvent) {
+    if (!seekBox || !box || duration <= 0) {
+      return;
+    }
+    const bar = seekBox.getBoundingClientRect();
+    const edge = box.getBoundingClientRect();
+    const width = Math.min(fullscreen ? previewWidthFullscreen : previewWidth, edge.width - 12);
+    const x = event.clientX - bar.left;
+    const fraction = Math.min(1, Math.max(0, (x - thumbInset) / (bar.width - 2 * thumbInset)));
+    const left = Math.min(Math.max(x - width / 2, edge.left - bar.left + 6), edge.right - bar.left - width - 6);
+    scrub = { left, width, time: fraction * duration };
+    window.clearTimeout(previewTimer);
+    previewing = true;
+    wanted = scrub.time;
+    if (preview && !preview.seeking) {
+      follow();
+    }
+  }
+
+  function follow() {
+    if (preview && wanted >= 0 && Math.abs(preview.currentTime - wanted) > 0.02) {
+      preview.currentTime = wanted;
     }
   }
 
@@ -179,17 +220,47 @@
         </svg>
       </button>
       <span class="video-player__time">{clock(current)} / {clock(duration)}</span>
-      <input
-        class="video-player__range video-player__range--seek"
-        type="range"
-        min="0"
-        max={duration || 0}
-        step="0.1"
-        value={current}
-        style:--fill="{duration ? (current / duration) * 100 : 0}%"
-        aria-label={t("chat.play")}
-        oninput={seek}
-      />
+      <div
+        class="video-player__seek"
+        bind:this={seekBox}
+        role="presentation"
+        onpointermove={scrubAt}
+        onpointerleave={endScrub}
+      >
+        {#if previewing}
+          <div
+            class="video-player__scrub"
+            class:video-player__scrub--visible={scrub !== null}
+            style:left="{scrub?.left ?? 0}px"
+            style:width="{scrub?.width ?? previewWidth}px"
+          >
+            <video
+              class="video-player__preview"
+              src={source}
+              style:aspect-ratio={ratio}
+              preload="auto"
+              muted
+              tabindex="-1"
+              aria-hidden="true"
+              bind:this={preview}
+              onloadedmetadata={follow}
+              onseeked={follow}
+            ></video>
+            <span class="video-player__scrub-time">{clock(scrub?.time ?? 0)}</span>
+          </div>
+        {/if}
+        <input
+          class="video-player__range video-player__range--seek"
+          type="range"
+          min="0"
+          max={duration || 0}
+          step="any"
+          value={current}
+          style:--fill="{duration ? (current / duration) * 100 : 0}%"
+          aria-label={t("chat.play")}
+          oninput={seek}
+        />
+      </div>
       <div class="video-player__volume">
         <button
           type="button"
@@ -318,16 +389,13 @@
   }
 
   .video-player__video {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     display: block;
     object-fit: contain;
     background: #000000;
-  }
-
-  .video-player--fullscreen .video-player__video {
-    position: absolute;
-    inset: 0;
   }
 
   .video-player__controls {
@@ -391,9 +459,51 @@
     cursor: pointer;
   }
 
-  .video-player__range--seek {
+  .video-player__seek {
+    position: relative;
     min-width: 0;
     flex-grow: 1;
+  }
+
+  .video-player__range--seek {
+    width: 100%;
+    display: block;
+  }
+
+  .video-player__scrub {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity ease 0.12s;
+  }
+
+  .video-player__scrub--visible {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .video-player__preview {
+    width: 100%;
+    display: block;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 6px;
+    object-fit: cover;
+    background: #000000;
+  }
+
+  .video-player__scrub-time {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(13, 13, 13, 0.85);
+    font-size: var(--small-font-size);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-color);
   }
 
   .video-player__range::-webkit-slider-runnable-track {

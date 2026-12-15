@@ -1,6 +1,7 @@
 <script lang="ts">
+  import PlayerVolume from "@/components/player-volume/player-volume.svelte";
   import ViewerBadge from "@/components/viewer-badge/viewer-badge.svelte";
-  import VolumeMenu from "@/components/volume-menu/volume-menu.svelte";
+  import { followPointerArea } from "@/helpers/pointer-area";
   import { t } from "@/i18n";
   import { preferences } from "@/stores/preferences.svelte";
 
@@ -22,14 +23,14 @@
     onclose: () => void;
   } = $props();
 
-  let menu = $state<{ x: number; y: number } | null>(null);
   let idle = $state(false);
   let holding = $state(false);
   let idleTimer: number | undefined;
+  let unmuted = 100;
 
   const volume = $derived(preferences.values.streamVolumes[userId] ?? 100);
-  const label = $derived(quality ? `${name} · ${quality.replace(/\s+/g, "")}` : name);
-  const hidden = $derived(idle && !holding && !menu && !!stream);
+  const hidden = $derived(idle && !holding && !!stream);
+  const label = $derived(quality.replace(/\s+/g, "").replace(/^(\d+)p(\d+)$/, "$1 $2FPS"));
 
   function wake() {
     idle = false;
@@ -48,28 +49,39 @@
     return () => window.clearTimeout(idleTimer);
   });
 
+  function follow(element: HTMLElement) {
+    return followPointerArea(element, wake, rest);
+  }
+
   function changeVolume(percent: number) {
     preferences.set("streamVolumes", { ...preferences.values.streamVolumes, [userId]: percent });
   }
 
-  function openMenu(event: MouseEvent) {
-    event.preventDefault();
-    menu = { x: event.clientX, y: event.clientY };
+  function toggleMute() {
+    if (volume > 0) {
+      unmuted = volume;
+      changeVolume(0);
+    } else {
+      changeVolume(unmuted);
+    }
   }
 
   let frame = $state<HTMLElement>();
   let video = $state<HTMLVideoElement>();
   let fullscreen = $state(false);
   let ratio = $state(16 / 9);
+  let framed = $state(false);
 
   function measure() {
     if (video?.videoWidth && video.videoHeight) {
       ratio = video.videoWidth / video.videoHeight;
+      framed = true;
     }
   }
 
   $effect(() => {
     if (video && video.srcObject !== stream) {
+      framed = false;
       video.srcObject = stream;
       video.play().catch(() => undefined);
     }
@@ -90,13 +102,10 @@
   class="screen-view"
   class:screen-view--fullscreen={fullscreen}
   class:screen-view--idle={hidden}
-  style:--ratio={ratio}
+  style:--ratio={Math.max(ratio, 16 / 9)}
   role="presentation"
-  oncontextmenu={openMenu}
-  onpointermove={wake}
-  onpointerdown={wake}
-  onpointerleave={rest}
   bind:this={frame}
+  {@attach follow}
 >
   <video
     class="screen-view__video"
@@ -109,12 +118,11 @@
   >
     <track kind="captions" />
   </video>
-  {#if !stream}
+  {#if !stream || !framed}
     <span class="screen-view__loading">{t("screen.loading")}</span>
   {/if}
   <div class="screen-view__labels">
-    <span class="screen-view__live">{t("screen.live")}</span>
-    <span class="screen-view__name">{label}</span>
+    <span class="screen-view__name">{name}</span>
     <span
       class="screen-view__viewers"
       role="presentation"
@@ -124,16 +132,50 @@
       <ViewerBadge names={viewers} />
     </span>
   </div>
+  <button
+    type="button"
+    class="screen-view__close"
+    aria-label={t("screen.stopWatching")}
+    data-tooltip={t("screen.stopWatching")}
+    onclick={onclose}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  </button>
   <div
-    class="screen-view__actions"
+    class="screen-view__controls"
     role="presentation"
     onpointerenter={() => (holding = true)}
     onpointerleave={() => (holding = false)}
   >
+    <span class="screen-view__live">
+      <span class="screen-view__dot"></span>
+      <span>{t("screen.live")}</span>
+    </span>
+    <span class="screen-view__spacer"></span>
+    {#if label}
+      <span class="screen-view__quality">{label}</span>
+    {/if}
+    <PlayerVolume
+      value={volume}
+      max={200}
+      label={t("screen.volume", { name })}
+      toggleLabel={volume === 0 ? t("screen.unmute") : t("screen.mute")}
+      onchange={changeVolume}
+      ontoggle={toggleMute}
+    />
     <button
+      type="button"
       class="screen-view__button"
       aria-label={fullscreen ? t("screen.exitFullscreen") : t("screen.fullscreen")}
-      data-tooltip={fullscreen ? t("screen.exitFullscreen") : t("screen.fullscreen")}
       onclick={toggleFullscreen}
     >
       <svg
@@ -146,54 +188,14 @@
         aria-hidden="true"
       >
         {#if fullscreen}
-          <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" />
+          <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
         {:else}
-          <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         {/if}
       </svg>
     </button>
-    <button
-      class="screen-view__button"
-      aria-label={t("screen.stopWatching")}
-      data-tooltip={t("screen.stopWatching")}
-      onclick={onclose}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
-    </button>
   </div>
-  {#if menu && fullscreen}
-    <VolumeMenu
-      id="stream-volume"
-      label={t("screen.volume", { name })}
-      value={volume}
-      x={menu.x}
-      y={menu.y}
-      onchange={changeVolume}
-      onclose={() => (menu = null)}
-    />
-  {/if}
 </div>
-
-{#if menu && !fullscreen}
-  <VolumeMenu
-    id="stream-volume"
-    label={t("screen.volume", { name })}
-    value={volume}
-    x={menu.x}
-    y={menu.y}
-    onchange={changeVolume}
-    onclose={() => (menu = null)}
-  />
-{/if}
 
 <style>
   .screen-view {
@@ -226,6 +228,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    opacity: 0.999;
   }
 
   .screen-view__loading {
@@ -237,7 +240,7 @@
   .screen-view__labels {
     position: absolute;
     left: 10px;
-    right: 96px;
+    right: 56px;
     top: 10px;
     min-width: 0;
     display: flex;
@@ -246,27 +249,16 @@
     transition: opacity ease 0.2s;
   }
 
-  .screen-view__live {
-    flex: none;
-    padding: 2px 8px;
-    border-radius: 4px;
-    background: var(--error-color);
-    color: #ffffff;
-    font-size: var(--tiny-font-size);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
   .screen-view__name {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     padding: 2px 8px;
+    overflow: hidden;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.55);
     color: var(--muted-color);
     font-size: var(--small-font-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .screen-view__viewers {
@@ -274,22 +266,10 @@
     display: flex;
   }
 
-  .screen-view__actions {
+  .screen-view__close {
     position: absolute;
     right: 10px;
     top: 10px;
-    display: flex;
-    gap: 6px;
-    transition: opacity ease 0.2s;
-  }
-
-  .screen-view--idle .screen-view__labels,
-  .screen-view--idle .screen-view__actions:not(:has(:focus-visible)) {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .screen-view__button {
     width: 34px;
     height: 34px;
     padding: 8px;
@@ -299,41 +279,120 @@
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.55);
     color: var(--muted-color);
-    transition: background ease 0.1s;
+    transition:
+      background ease 0.1s,
+      opacity ease 0.2s;
   }
 
-  .screen-view__button:hover {
+  .screen-view__close:hover {
     background: rgba(0, 0, 0, 0.75);
   }
 
+  .screen-view__controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 10px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.75), transparent);
+    color: var(--muted-color);
+    transition: opacity ease 0.2s;
+  }
+
+  .screen-view__live {
+    height: 32px;
+    flex: none;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #f0f1f7;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .screen-view__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--error-color);
+  }
+
+  .screen-view__spacer {
+    flex: 1;
+  }
+
+  .screen-view__quality {
+    flex: none;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: var(--small-font-size);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .screen-view__button {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted-color);
+  }
+
+  .screen-view__button:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .screen-view__button svg {
+    width: 18px;
+  }
+
+  .screen-view--idle .screen-view__labels,
+  .screen-view--idle .screen-view__close:not(:focus-visible),
+  .screen-view--idle .screen-view__controls:not(:has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   @container (max-width: 300px) {
-    .screen-view__name {
+    .screen-view__quality {
       display: none;
     }
   }
 
-  @container (max-width: 260px) {
-    .screen-view__labels {
-      top: 50px;
-      right: 10px;
+  @container (max-width: 220px) {
+    .screen-view__viewers,
+    .screen-view__live {
+      display: none;
     }
   }
 
-  @container (max-width: 140px) {
+  @container (max-width: 175px) {
     .screen-view__labels {
       display: none;
     }
   }
 
   @container (max-width: 96px) {
-    .screen-view__actions {
+    .screen-view__close,
+    .screen-view__controls {
       display: none;
     }
   }
 
   @container (max-height: 110px) {
     .screen-view__labels,
-    .screen-view__actions {
+    .screen-view__close,
+    .screen-view__controls {
       display: none;
     }
   }

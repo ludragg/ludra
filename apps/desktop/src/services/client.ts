@@ -6,7 +6,6 @@ import { t } from "@/i18n";
 import { ClientFrameSchema, type CodePurpose } from "@/protocol/ludra/v1/client_pb";
 import {
   FileSignalKind,
-  type Call,
   type CallSignal,
   type Conversation,
   type FileSignal,
@@ -14,6 +13,7 @@ import {
   type GroupCall,
   type Message,
   type MusicAction,
+  MusicMedia,
   type MusicRoomState,
   type MusicSearchResult,
   type Presence,
@@ -26,7 +26,6 @@ import {
 import {
   ErrorCode,
   ServerFrameSchema,
-  type CallEndReason,
   type Connections,
   type GroupCallJoined,
   type ServerFrame,
@@ -74,10 +73,6 @@ export class Client {
   onFriendRemoved: (userId: string) => void = () => {};
   onUserUpdated: (user: User) => void = () => {};
   onTwoFactorChanged: (enabled: boolean) => void = () => {};
-  onCallIncoming: (call: Call) => void = (call) => (this.waitingCall = call);
-  waitingCall: Call | null = null;
-  onCallAccepted: (callId: string, direct: boolean) => void = () => {};
-  onCallEnded: (callId: string, reason: CallEndReason) => void = () => {};
   onCallSignal: (signal: CallSignal) => void = () => {};
   onFileSignal: (signal: FileSignal) => void = () => {};
   onConversationUpdated: (conversation: Conversation) => void = () => {};
@@ -92,6 +87,7 @@ export class Client {
   onActivityVisibilityChanged: (visibility: Visibility) => void = () => {};
   onStreamPreview: (conversationId: string, userId: string, image: string) => void = () => {};
   onMusicState: (state: MusicRoomState) => void = () => {};
+  onVideoState: (state: MusicRoomState) => void = () => {};
   onClose: () => void = () => {};
 
   #socket: WebSocket;
@@ -422,20 +418,7 @@ export class Client {
     return this.#request({ case: "disconnectGithub", value: {} }, "connections");
   }
 
-  async startCall(userId: string, direct: boolean): Promise<Call> {
-    const { call } = await this.#request({ case: "startCall", value: { userId, direct } }, "callStarted");
-    return call!;
-  }
-
-  async answerCall(callId: string, direct: boolean) {
-    await this.#request({ case: "answerCall", value: { callId, direct } }, "callAccepted");
-  }
-
-  async endCall(callId: string) {
-    await this.#request({ case: "endCall", value: { callId } }, "callEnded");
-  }
-
-  async sendSignal(callId: string, kind: SignalKind, payload: string, peerId = "") {
+  async sendSignal(callId: string, kind: SignalKind, payload: string, peerId: string) {
     await this.#request({ case: "callSignal", value: { callId, kind, payload, peerId } }, "ack");
   }
 
@@ -507,41 +490,51 @@ export class Client {
     await this.#request({ case: "leaveGroupCall", value: { callId } }, "ack");
   }
 
-  async searchMusic(query: string): Promise<MusicSearchResult[]> {
-    const { results } = await this.#request({ case: "musicSearch", value: { query } }, "musicResults");
-    return results;
+  searchMusic(query: string, media: MusicMedia) {
+    return this.#request({ case: "musicSearch", value: { query, media } }, "musicResults");
+  }
+
+  addMusicList(conversationId: string, link: string, media: MusicMedia): Promise<MusicRoomState> {
+    return this.#room({ case: "musicAddList", value: { conversationId, link, media } }, media);
+  }
+
+  musicHistory(media: MusicMedia) {
+    return this.#request({ case: "musicHistory", value: { media } }, "musicHistoryData");
+  }
+
+  musicLyrics(conversationId: string, itemId: string) {
+    return this.#request({ case: "musicLyrics", value: { conversationId, itemId } }, "musicLyricsData");
   }
 
   musicThumb(videoId: string) {
     return this.#request({ case: "musicThumb", value: { videoId } }, "musicThumbData");
   }
 
-  async addMusic(conversationId: string, videoId: string): Promise<MusicRoomState> {
-    const { state } = await this.#request({ case: "musicAdd", value: { conversationId, videoId } }, "musicState");
-    return state!;
+  addMusic(conversationId: string, videoId: string, media: MusicMedia): Promise<MusicRoomState> {
+    return this.#room({ case: "musicAdd", value: { conversationId, videoId, media } }, media);
   }
 
-  async removeMusic(conversationId: string, itemId: string): Promise<MusicRoomState> {
-    const { state } = await this.#request({ case: "musicRemove", value: { conversationId, itemId } }, "musicState");
-    return state!;
+  removeMusic(conversationId: string, itemId: string, media: MusicMedia): Promise<MusicRoomState> {
+    return this.#room({ case: "musicRemove", value: { conversationId, itemId, media } }, media);
   }
 
-  async controlMusic(conversationId: string, action: MusicAction, itemId = ""): Promise<MusicRoomState> {
-    const { state } = await this.#request(
-      { case: "musicControl", value: { conversationId, action, itemId } },
-      "musicState",
-    );
-    return state!;
+  controlMusic(
+    conversationId: string,
+    action: MusicAction,
+    media: MusicMedia,
+    itemId = "",
+    position = 0,
+  ): Promise<MusicRoomState> {
+    return this.#room({ case: "musicControl", value: { conversationId, action, itemId, position, media } }, media);
   }
 
-  async setMusicListening(conversationId: string, listening: boolean): Promise<MusicRoomState> {
-    const { state } = await this.#request({ case: "musicListen", value: { conversationId, listening } }, "musicState");
-    return state!;
+  setMusicListening(conversationId: string, listening: boolean, media: MusicMedia): Promise<MusicRoomState> {
+    return this.#room({ case: "musicListen", value: { conversationId, listening, media } }, media);
   }
 
-  async readyMusic(conversationId: string, itemId: string): Promise<MusicRoomState | null> {
-    const reply = await this.#send({ case: "musicReady", value: { conversationId, itemId } });
-    if (reply.case === "musicState") {
+  async readyMusic(conversationId: string, itemId: string, media: MusicMedia): Promise<MusicRoomState | null> {
+    const reply = await this.#send({ case: "musicReady", value: { conversationId, itemId, media } });
+    if (reply.case === "musicState" || reply.case === "videoState") {
       return reply.value.state ?? null;
     }
     if (reply.case === "ack") {
@@ -614,6 +607,12 @@ export class Client {
       default:
         throw new Error(t("common.unexpectedReply"));
     }
+  }
+
+  async #room(payload: Request, media: MusicMedia): Promise<MusicRoomState> {
+    const expected = media === MusicMedia.VIDEO ? "videoState" : "musicState";
+    const { state } = await this.#request(payload, expected);
+    return state!;
   }
 
   async #request<C extends ReplyCase>(payload: Request, expected: C): Promise<Replies[C]> {
@@ -692,17 +691,6 @@ export class Client {
       case "twoFactorChanged":
         this.onTwoFactorChanged(payload.value.enabled);
         break;
-      case "callIncoming":
-        if (payload.value.call) {
-          this.onCallIncoming(payload.value.call);
-        }
-        break;
-      case "callAccepted":
-        this.onCallAccepted(payload.value.callId, payload.value.direct);
-        break;
-      case "callEnded":
-        this.onCallEnded(payload.value.callId, payload.value.reason);
-        break;
       case "callSignal":
         this.onCallSignal(payload.value);
         break;
@@ -749,6 +737,11 @@ export class Client {
       case "musicState":
         if (payload.value.state) {
           this.onMusicState(payload.value.state);
+        }
+        break;
+      case "videoState":
+        if (payload.value.state) {
+          this.onVideoState(payload.value.state);
         }
         break;
     }

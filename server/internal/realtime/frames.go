@@ -6,6 +6,7 @@ import (
 	"ludra/internal/account"
 	"ludra/internal/chat"
 	"ludra/internal/database"
+	"ludra/internal/music"
 	"ludra/internal/protocol"
 )
 
@@ -198,30 +199,6 @@ func friendRemovedFrame(userID string) *protocol.ServerFrame {
 	}
 }
 
-func callStartedFrame(call *protocol.Call) *protocol.ServerFrame {
-	return &protocol.ServerFrame{
-		Payload: &protocol.ServerFrame_CallStarted{CallStarted: &protocol.CallStarted{Call: call}},
-	}
-}
-
-func callIncomingFrame(call *protocol.Call) *protocol.ServerFrame {
-	return &protocol.ServerFrame{
-		Payload: &protocol.ServerFrame_CallIncoming{CallIncoming: &protocol.CallIncoming{Call: call}},
-	}
-}
-
-func callAcceptedFrame(callID string, direct bool) *protocol.ServerFrame {
-	return &protocol.ServerFrame{
-		Payload: &protocol.ServerFrame_CallAccepted{CallAccepted: &protocol.CallAccepted{CallId: callID, Direct: direct}},
-	}
-}
-
-func callEndedFrame(callID string, reason protocol.CallEndReason) *protocol.ServerFrame {
-	return &protocol.ServerFrame{
-		Payload: &protocol.ServerFrame_CallEnded{CallEnded: &protocol.CallEnded{CallId: callID, Reason: reason}},
-	}
-}
-
 func callSignalFrame(signal *protocol.CallSignal) *protocol.ServerFrame {
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_CallSignal{CallSignal: signal},
@@ -293,10 +270,10 @@ func streamPreviewFrame(conversationID, userID, image string) *protocol.ServerFr
 	}
 }
 
-func musicResultsFrame(results []*protocol.MusicSearchResult) *protocol.ServerFrame {
+func musicResultsFrame(results []*protocol.MusicSearchResult, playlist bool) *protocol.ServerFrame {
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_MusicResults{
-			MusicResults: &protocol.MusicResults{Results: results},
+			MusicResults: &protocol.MusicResults{Results: results, Playlist: playlist},
 		},
 	}
 }
@@ -309,10 +286,38 @@ func musicStateFrame(state *protocol.MusicRoomState) *protocol.ServerFrame {
 	}
 }
 
+func musicHistoryFrame(top, mine []music.TrackInfo) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_MusicHistoryData{
+			MusicHistoryData: &protocol.MusicHistoryData{Top: searchResults(top), Mine: searchResults(mine)},
+		},
+	}
+}
+
+func videoStateFrame(state *protocol.MusicRoomState) *protocol.ServerFrame {
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_VideoState{
+			VideoState: &protocol.MusicState{State: state},
+		},
+	}
+}
+
 func musicThumbDataFrame(videoID string, data []byte, mime string) *protocol.ServerFrame {
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_MusicThumbData{
 			MusicThumbData: &protocol.MusicThumbData{VideoId: videoID, Data: data, Mime: mime},
+		},
+	}
+}
+
+func musicLyricsFrame(itemID string, lyrics music.Lyrics) *protocol.ServerFrame {
+	lines := make([]*protocol.MusicLyricsLine, len(lyrics.Lines))
+	for i, line := range lyrics.Lines {
+		lines[i] = &protocol.MusicLyricsLine{StartMs: line.StartMs, Text: line.Text}
+	}
+	return &protocol.ServerFrame{
+		Payload: &protocol.ServerFrame_MusicLyricsData{
+			MusicLyricsData: &protocol.MusicLyricsData{ItemId: itemID, Lines: lines, Synced: lyrics.Synced},
 		},
 	}
 }

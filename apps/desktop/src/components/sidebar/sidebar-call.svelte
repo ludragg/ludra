@@ -9,7 +9,6 @@
   let {
     label,
     detail = "",
-    ringing,
     connecting,
     latency,
     muted,
@@ -20,7 +19,6 @@
   }: {
     label: string;
     detail?: string;
-    ringing: boolean;
     connecting: boolean;
     latency: number | null;
     muted: boolean;
@@ -40,10 +38,8 @@
   const quality = $derived<Quality>(
     latency === null ? "unknown" : latency < 100 ? "good" : latency <= 250 ? "fair" : "poor",
   );
-  const signal = $derived(ringing ? "ringing" : connecting ? "connecting" : quality);
-  const weak = $derived(
-    !ringing && !connecting && (quality === "fair" || quality === "poor") && !preferences.values.directCalls,
-  );
+  const signal = $derived(connecting ? "connecting" : quality);
+  const weak = $derived(!connecting && (quality === "fair" || quality === "poor") && !preferences.values.directCalls);
   const tip = $derived(weak && !dismissed);
 
   function toggleTip() {
@@ -89,16 +85,11 @@
         <path d={bar} class:sidebar-call__bar--empty={!connecting && index >= filled[quality]} />
       {/each}
     </svg>
-    {#if latency !== null && !ringing && !tip}
+    {#if latency !== null && !tip}
       <span class="sidebar-call__latency" role="tooltip">{latency} ms</span>
     {/if}
   </button>
-  <button
-    class="sidebar-call__info"
-    class:sidebar-call__info--ringing={ringing}
-    class:sidebar-call__info--connecting={connecting && !ringing}
-    onclick={onopen}
-  >
+  <button class="sidebar-call__info" class:sidebar-call__info--connecting={connecting} onclick={onopen}>
     <span class="sidebar-call__label">{label}</span>
     {#if detail}
       <span class="sidebar-call__detail">{detail}</span>
@@ -164,10 +155,6 @@
     font-weight: 400;
   }
 
-  .sidebar-call__info--ringing {
-    color: var(--subtle-color);
-  }
-
   .sidebar-call__info--connecting {
     color: var(--warning-color);
   }
@@ -185,10 +172,6 @@
     background: transparent;
     color: var(--success-color);
     transform: translateY(-1px);
-  }
-
-  .sidebar-call__signal--ringing {
-    color: var(--subtle-color);
   }
 
   .sidebar-call__signal--connecting {

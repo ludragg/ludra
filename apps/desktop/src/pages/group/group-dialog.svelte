@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
+  import { fade, scale } from "svelte/transition";
   import { Hover } from "@/helpers/hover.svelte";
   import { Avatar, Button, TextField } from "@/components";
   import { maxGroupMembers } from "@/helpers/group-summary";
@@ -67,12 +69,19 @@
   }
 
   const hover = new Hover();
+  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120;
 </script>
 
 <svelte:window {onkeydown} />
 
-<div class="group-dialog" role="presentation" {onpointerdown}>
-  <div class="group-dialog__card" role="dialog" aria-modal="true" aria-labelledby="group-dialog-title">
+<div class="group-dialog" role="presentation" {onpointerdown} transition:fade|global={{ duration, easing: cubicOut }}>
+  <div
+    class="group-dialog__card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="group-dialog-title"
+    transition:scale|global={{ duration, easing: cubicOut, start: 0.97, opacity: 1 }}
+  >
     <form class="group-dialog__form" onsubmit={submit}>
       <div class="group-dialog__heading">
         <h2 id="group-dialog-title" class="group-dialog__title">

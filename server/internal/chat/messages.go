@@ -100,6 +100,8 @@ func (s *Service) quote(ctx context.Context, conversationID, replyToID string) (
 		result.kind, result.excerpt = "file", ""
 		if target.FileMime != nil && *target.FileMime == voiceMime {
 			result.kind = "voice"
+		} else if target.FileName != nil {
+			result.excerpt = *target.FileName
 		}
 	}
 	return result, nil
@@ -332,14 +334,6 @@ func indentation(r rune) rune {
 		return r
 	}
 	return -1
-}
-
-func (s *Service) StartCallMessage(ctx context.Context, callerID, calleeID string) (database.Message, error) {
-	conversationID, err := s.directConversation(ctx, callerID, calleeID)
-	if err != nil {
-		return database.Message{}, err
-	}
-	return s.queries.CreateCallMessage(ctx, database.CreateCallMessageParams{ConversationID: conversationID, SenderID: callerID})
 }
 
 func (s *Service) FinishCallMessage(ctx context.Context, id, outcome string, duration time.Duration) (database.Message, error) {

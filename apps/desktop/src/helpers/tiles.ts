@@ -17,6 +17,6 @@ export function fitTiles(
     const size = Math.min((width - (perRow - 1) * gap) / perRow, (height - (rows - 1) * gap) / rows, max);
     tile = Math.max(tile, Math.floor(size));
   }
-  const photo = Math.round(Math.min(base + (tile - base) * 0.3, base * 1.6));
+  const photo = Math.round(Math.min(base + (tile - base) * 0.4, base * 2.4));
   return { tile, photo, minHeight };
 }

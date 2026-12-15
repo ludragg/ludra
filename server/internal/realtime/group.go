@@ -10,12 +10,22 @@ import (
 )
 
 func (s *session) groupConversation(group chat.Group) *protocol.Conversation {
-	result := toGroupConversation(group, s.rooms.state(group.ID))
+	result := toGroupConversation(group, callState(s.rooms, s.musicRooms, s.videoRooms, group.ID))
 	for _, member := range result.Members {
 		show(member, s.hub.presence(member.Id))
 		applyActivity(member, s.hub.publicActivityOf(member.Id))
 	}
 	return result
+}
+
+func callState(rooms *rooms, music, video *musicRooms, conversationID string) *protocol.GroupCall {
+	call := rooms.state(conversationID)
+	if call != nil {
+		call.Music = music.summary(conversationID)
+		call.Video = video.playing(conversationID)
+		call.VideoViewerIds = video.viewers(conversationID)
+	}
+	return call
 }
 
 func (s *session) createGroup(ctx context.Context, req *protocol.CreateGroup) *protocol.ServerFrame {
@@ -176,63 +186,66 @@ func (s *session) joinGroupCall(ctx context.Context, req *protocol.JoinGroupCall
 		return tooManyRequests()
 	}
 
-	group, err := s.chat.Group(ctx, s.user.Id, req.ConversationId)
+	target, err := s.chat.CallTarget(ctx, s.user.Id, req.ConversationId)
 	if err != nil {
 		return failed(err)
 	}
-	if previous := s.rooms.reclaim(group.ID, s, req.Direct); previous != nil {
+	if previous := s.rooms.reclaim(target.ID, s, req.Direct); previous != nil {
 		if previous != s {
-			previous.reply(groupCallUpdatedFrame(group.ID, nil))
+			previous.reply(groupCallUpdatedFrame(target.ID, nil))
 		}
-		return s.joinedRoom(group)
+		return s.joinedRoom(target)
 	}
 
-	if !s.rooms.exists(group.ID) && !s.guard.roomStarts.Allow(group.ID) {
+	if !s.rooms.exists(target.ID) && !s.mayStartRoom(target) {
 		return tooManyRequests()
 	}
 
 	s.displace()
-	s.voice.Lock()
-	if s.calls.busy(s.user.Id) {
-		s.voice.Unlock()
-		return errorFrame(protocol.ErrorCode_ERROR_CODE_UNAVAILABLE, "busy")
-	}
-	current, created, ok := s.rooms.join(group.ID, s, req.Direct)
-	s.voice.Unlock()
+	current, created, ok := s.rooms.join(target.ID, s, req.Direct)
 	if !ok {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_UNAVAILABLE, "busy")
 	}
-	if member, err := s.chat.IsMember(ctx, group.ID, s.user.Id); err != nil || !member {
+	if created && target.Direct {
+		s.rooms.pairUp(current.id, target.Members)
+	}
+	if _, err := s.chat.CallTarget(ctx, s.user.Id, target.ID); err != nil {
 		s.leaveRoom()
-		return failed(chat.ErrGroupNotFound)
+		return failed(err)
 	}
 
-	members := group.MemberIDs()
 	if created {
 		me := &protocol.User{Id: s.user.Id, Username: s.user.Username, Avatar: s.user.Avatar}
-		others := without(members, s.user.Id)
-		s.rooms.ring(current.id, others, func() { s.announceRoom(group.ID) })
-		s.hub.publish(others, groupCallRingingFrame(group.ID, me), nil)
-		s.logGroupCall(ctx, current.id, group.ID, members)
+		others := without(target.Members, s.user.Id)
+		s.rooms.ring(current.id, others, func() { s.announceRoom(target.ID) })
+		s.hub.publish(others, groupCallRingingFrame(target.ID, me), nil)
+		s.logCall(ctx, current.id, target.ID, target.Members)
 	}
 
-	return s.joinedRoom(group)
+	return s.joinedRoom(target)
 }
 
-func (s *session) joinedRoom(group chat.Group) *protocol.ServerFrame {
+func (s *session) mayStartRoom(target chat.CallTarget) bool {
+	if target.Direct {
+		return s.guard.callCooldown.Allow(s.user.Id)
+	}
+	return s.guard.roomStarts.Allow(target.ID)
+}
+
+func (s *session) joinedRoom(target chat.CallTarget) *protocol.ServerFrame {
 	ice, err := s.iceServers(s.user.Id)
 	if err != nil {
 		return failed(err)
 	}
-	state := s.rooms.state(group.ID)
+	state := callState(s.rooms, s.musicRooms, s.videoRooms, target.ID)
 	if state == nil {
-		return failed(chat.ErrGroupNotFound)
+		return failed(chat.ErrConversationNotFound)
 	}
-	s.hub.publish(group.MemberIDs(), groupCallUpdatedFrame(group.ID, state), nil)
-	if musicState := s.musicRooms.state(group.ID); musicState != nil && musicState.Phase != protocol.MusicPhase_MUSIC_PHASE_IDLE {
+	s.hub.publish(target.Members, groupCallUpdatedFrame(target.ID, state), nil)
+	if musicState := s.musicRooms.state(target.ID); musicState != nil && musicState.Phase != protocol.MusicPhase_MUSIC_PHASE_IDLE {
 		s.later = append(s.later, musicStateFrame(musicState))
 	}
-	return groupCallJoinedFrame(state.Id, group.ID, ice, without(state.ParticipantIds, s.user.Id))
+	return groupCallJoinedFrame(state.Id, target.ID, ice, without(state.ParticipantIds, s.user.Id))
 }
 
 func (s *session) leaveGroupCall() *protocol.ServerFrame {
@@ -244,7 +257,7 @@ func (s *session) declineGroupCall(req *protocol.DeclineGroupCall) *protocol.Ser
 	if !s.guard.groupChanges.Allow(s.user.Id) {
 		return tooManyRequests()
 	}
-	if s.rooms.unring(req.ConversationId, s.user.Id) {
+	if s.rooms.decline(req.ConversationId, s.user.Id) {
 		s.announceRoom(req.ConversationId)
 	}
 	return ackFrame()
@@ -281,7 +294,7 @@ func (s *session) announceRoom(conversationID string) {
 		slog.Error("load group members", "error", err)
 		return
 	}
-	s.hub.publish(members, groupCallUpdatedFrame(conversationID, s.rooms.state(conversationID)), nil)
+	s.hub.publish(members, groupCallUpdatedFrame(conversationID, callState(s.rooms, s.musicRooms, s.videoRooms, conversationID)), nil)
 }
 
 func (s *session) sharePreview(roomID, image string) {
@@ -307,16 +320,16 @@ func (s *session) sharePreview(roomID, image string) {
 	s.hub.offer(outside, streamPreviewFrame(conversationID, s.user.Id, image))
 }
 
-func (s *session) logGroupCall(ctx context.Context, roomID, groupID string, members []string) {
-	message, err := s.chat.StartGroupCallMessage(ctx, groupID, s.user.Id)
+func (s *session) logCall(ctx context.Context, roomID, conversationID string, members []string) {
+	message, err := s.chat.StartCallMessage(ctx, conversationID, s.user.Id)
 	if err != nil {
-		slog.Error("start group call message", "error", err)
+		slog.Error("start call message", "error", err)
 		return
 	}
 
 	s.hub.publish(members, messageCreatedFrame(named(toMessage(message), s.user.Username, nil)), nil)
 	if !s.rooms.attachMessage(roomID, message.ID) {
-		go s.rooms.finish(groupID, message.ID, 0)
+		go s.rooms.finish(conversationID, message.ID, "missed", 0)
 	}
 }
 

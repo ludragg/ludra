@@ -36,13 +36,12 @@ import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
 import { playMessageSound, windowFocused } from "@/services/desktop";
 import { serverUrl } from "@/services/server";
 import { clearSessionToken, readSessionToken, saveSessionToken } from "@/services/session-token";
-import { callTarget, friendsTarget, onToastOpen, showToast } from "@/services/toast";
-import { calls } from "@/stores/call.svelte";
+import { friendsTarget, onToastOpen, showToast } from "@/services/toast";
 import { connections } from "@/stores/connections.svelte";
 import { files } from "@/stores/files.svelte";
 import { focus } from "@/stores/focus";
 import { groupCall } from "@/stores/group-call.svelte";
-import { music } from "@/stores/music.svelte";
+import { attachCallMedia, detachCallMedia } from "@/stores/call-media";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
 import { updates } from "@/stores/updates.svelte";
@@ -112,7 +111,7 @@ class ChatStore {
   }
 
   #openTarget(target: string) {
-    if (!this.user || target === callTarget) {
+    if (!this.user) {
       return;
     }
     if (target === friendsTarget) {
@@ -233,6 +232,20 @@ class ChatStore {
     }
   }
 
+  #ringPending(selfId: string, blocked: User[]) {
+    for (const { id, kind, call, peer, members } of this.conversations) {
+      if (!call?.ringingIds.includes(selfId)) {
+        continue;
+      }
+      const direct = kind !== ConversationKind.GROUP;
+      const starter = direct ? peer : members.find((member) => call.participantIds.includes(member.id));
+      if (starter && !blocked.some((user) => user.id === starter.id)) {
+        groupCall.ring(id, starter, direct);
+        return;
+      }
+    }
+  }
+
   async #open(client: Client, account: Account) {
     const [conversations, friends, blocked] = await Promise.all([
       client.listConversations(),
@@ -260,20 +273,21 @@ class ChatStore {
     client.onGroupCallRinging = (conversationId, starter) => {
       this.#remember(starter);
       if (!this.isBlocked(starter.id)) {
-        groupCall.ring(conversationId, starter);
+        const direct = !this.groups.some(({ id }) => id === conversationId);
+        groupCall.ring(conversationId, starter, direct);
       }
     };
     client.onUpdateAvailable = () => updates.check();
     client.onClose = () => this.#reconnect();
     updates.check();
     await trust.attach(client, account.user.id).catch(() => undefined);
-    calls.attach(client);
     groupCall.attach(client);
-    music.attach(client);
+    attachCallMedia(client);
     files.attach(client);
     connections.attach(client);
     groupCall.friendly = (userId) => this.isFriend(userId);
     groupCall.nameOf = (userId) => this.nameOf(userId);
+    groupCall.selfId = account.user.id;
 
     this.#client = client;
     this.user = account.user;
@@ -299,6 +313,7 @@ class ChatStore {
       }
     }
     this.conversations = conversations;
+    this.#ringPending(account.user.id, blocked);
     this.friends = friends;
     this.blocked = blocked;
     this.threads = {};
@@ -318,7 +333,6 @@ class ChatStore {
     }
 
     const voice = groupCall.snapshot();
-    const audio = music.snapshot();
     this.#suspend();
     const generation = this.#generation;
     const wanted = () => generation === this.#generation;
@@ -362,9 +376,6 @@ class ChatStore {
     }
     if (voice && this.conversations.some(({ id, call }) => id === voice.conversationId && call)) {
       await groupCall.restore(voice, user.id);
-      if (audio && audio.conversationId === voice.conversationId) {
-        await music.restore(audio);
-      }
     }
   }
 
@@ -1161,9 +1172,8 @@ class ChatStore {
   }
 
   #suspend() {
-    calls.detach();
     groupCall.detach();
-    music.detach();
+    detachCallMedia();
     trust.detach();
     connections.detach();
     this.#client = null;
@@ -1181,9 +1191,8 @@ class ChatStore {
     focus.busy = false;
     this.groupPhotoError = null;
     window.clearTimeout(this.#photoTimer);
-    calls.detach();
     groupCall.detach();
-    music.detach();
+    detachCallMedia();
     files.detach();
     trust.detach();
     connections.reset();

@@ -97,6 +97,18 @@ export function autoDownloads(name: string, mime: string, size: number, limit: n
   );
 }
 
+const mediaExtensions = {
+  image: ["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif", "avif", "svg", "ico"],
+  video: ["mp4", "m4v", "mkv", "mov", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "ogv"],
+  audio: ["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "wma", "aif", "aiff", "amr", "mid", "midi"],
+};
+
+export function mediaKindOf(name: string): keyof typeof mediaExtensions | null {
+  const extension = extensionOf(name);
+  const kinds = Object.keys(mediaExtensions) as (keyof typeof mediaExtensions)[];
+  return kinds.find((kind) => mediaExtensions[kind].includes(extension)) ?? null;
+}
+
 export function categoryOf(mime: string): FileCategory {
   if (mime.startsWith("image/")) {
     return "image";

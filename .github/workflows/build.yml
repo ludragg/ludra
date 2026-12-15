@@ -97,5 +97,9 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - name: Format
         run: cargo fmt --check
+      - name: Format the OBS plugin
+        run: cargo fmt --check --manifest-path obs-plugin/Cargo.toml
       - name: Check
         run: cargo check --locked
+      - name: Check the OBS plugin
+        run: cargo check --locked --manifest-path obs-plugin/Cargo.toml

@@ -51,6 +51,34 @@ code can ask Credential Manager for the token just like Ludra does. Next steps t
 - a shorter token lifetime, or tokens tied to the device;
 - warning the user by email when a new device signs in.
 
+## Bundled OBS
+
+To capture games in exclusive fullscreen, the installer ships a trimmed copy of OBS Studio and Ludra runs it in the
+background while a screen is shared with the OBS option on. OBS only captures; Ludra encodes and sends.
+
+**What is shipped.** `apps/desktop/scripts/obs-runtime.mjs` downloads the official release, checks its pinned SHA-256
+and copies only the parts Ludra needs. The OBS binaries are not modified, so they keep the OBS Project's Authenticode
+signature, including the hook that is loaded into games. The additions are Ludra's own plugin
+(`src-tauri/obs-plugin`, built from this repository and unsigned, loaded by OBS only, never by a game) and the Microsoft
+Visual C++ runtime. When updating OBS, update the version and the checksum together and check the signatures of the new
+files.
+
+**Running it.**
+
+- OBS runs in portable mode from the install folder, so it never reads or changes the settings of an OBS the user
+  installed.
+- No audio plugin is shipped, so it opens no microphone.
+- It belongs to a Windows job object that ends it when Ludra exits or crashes, so it can't keep capturing on its own.
+- Ludra and the plugin talk over a named pipe of that Ludra process. Only the same Windows user can open it, remote
+  clients are refused, and Ludra checks that the process serving the pipe is the OBS it started.
+- The logs of earlier runs are deleted at each launch.
+
+**Outside the install folder.** As an installed OBS does, its capture module copies the game hook to
+`%ProgramData%\obs-studio-hook` and may register its Vulkan layer in the registry. A real OBS install shares both, so
+Ludra's uninstaller leaves them alone.
+
+**License.** OBS is GPL-2.0-or-later. `SOURCE.txt` and the license are installed next to it.
+
 ## Release signing
 
 Installed apps update themselves and only trust installers signed with the updater key. The release workflow keeps that

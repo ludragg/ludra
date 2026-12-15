@@ -4,7 +4,6 @@
   import Slider from "@/components/slider/slider.svelte";
   import { t } from "@/i18n";
   import { Microphone, levelPercent, suppressionStrength } from "@/services/microphone";
-  import { calls } from "@/stores/call.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import { preferences } from "@/stores/preferences.svelte";
   import SettingsGroup from "./settings-group.svelte";
@@ -33,7 +32,6 @@
     generation++;
     stopTest();
     if (playing) {
-      calls.endVoiceTest();
       groupCall.endVoiceTest();
     }
   });
@@ -93,13 +91,11 @@
   function togglePlayback() {
     playing = !playing;
     if (playing) {
-      calls.beginVoiceTest();
       groupCall.beginVoiceTest();
       play();
     } else {
       player.pause();
       player.srcObject = null;
-      calls.endVoiceTest();
       groupCall.endVoiceTest();
     }
   }
@@ -115,7 +111,6 @@
 
   function chooseInput(deviceId: string) {
     preferences.set("inputDevice", deviceId);
-    calls.reopenMicrophone();
     groupCall.reopenMicrophone();
     test();
   }
@@ -123,14 +118,12 @@
   function chooseOutput(deviceId: string) {
     preferences.set("outputDevice", deviceId);
     player.setSinkId?.(deviceId).catch(() => undefined);
-    calls.setOutputDevice(deviceId);
     groupCall.setOutputDevice(deviceId);
   }
 
   function setInputVolume(percent: number) {
     preferences.set("inputVolume", percent);
     microphone?.setVolume(percent);
-    calls.setInputVolume(percent);
     groupCall.setInputVolume(percent);
   }
 
@@ -138,13 +131,11 @@
     const percent = Number((event.currentTarget as HTMLInputElement).value);
     preferences.set("sensitivity", percent);
     microphone?.setSensitivity(percent);
-    calls.setSensitivity(percent);
     groupCall.setSensitivity(percent);
   }
 
   function applySuppression() {
     microphone?.setSuppression(suppressionStrength()).catch(() => undefined);
-    calls.setNoiseSuppression(suppressionStrength());
     groupCall.setNoiseSuppression(suppressionStrength());
   }
 
@@ -161,7 +152,6 @@
   function setOutputVolume(percent: number) {
     preferences.set("outputVolume", percent);
     player.volume = Math.min(1, percent / 100);
-    calls.setOutputVolume(percent);
     groupCall.setOutputVolume(percent);
   }
 </script>

@@ -35,7 +35,7 @@ WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
 
 -- name: GetReplyTarget :one
-SELECT id, conversation_id, sender_id, kind, content, file_mime
+SELECT id, conversation_id, sender_id, kind, content, file_mime, file_name
 FROM messages
 WHERE id = sqlc.arg(id)::uuid;
 

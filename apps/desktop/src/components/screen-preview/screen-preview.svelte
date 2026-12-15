@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CallIcon from "@/components/call-icon/call-icon.svelte";
   import ViewerBadge from "@/components/viewer-badge/viewer-badge.svelte";
   import { t } from "@/i18n";
 
@@ -10,6 +11,7 @@
     disabled = false,
     locked = false,
     viewers = [],
+    label,
     onwatch,
   }: {
     image: string | null;
@@ -19,6 +21,7 @@
     disabled?: boolean;
     locked?: boolean;
     viewers?: string[];
+    label?: string;
     onwatch?: () => void;
   } = $props();
 </script>
@@ -43,9 +46,9 @@
       <button
         class="screen-preview__watch"
         class:screen-preview__watch--locked={locked}
-        aria-label={locked ? t("screen.locked", { name }) : t("screen.watch", { name })}
+        aria-label={label ?? (locked ? t("screen.locked", { name }) : t("screen.watch", { name }))}
         aria-disabled={locked}
-        data-tooltip={locked ? t("screen.locked", { name }) : undefined}
+        data-tooltip={label ? name : locked ? t("screen.locked", { name }) : undefined}
         {disabled}
         onclick={() => {
           if (!locked) {
@@ -74,11 +77,16 @@
           {/if}
           {locked ? t("screen.lockedShort") : t("screen.watchShort")}
         </span>
+        {#if label}
+          <span class="screen-preview__mark">
+            <CallIcon name="video" />
+          </span>
+        {/if}
       </button>
     {/if}
     {#if viewers.length}
       <span class="screen-preview__viewers">
-        <ViewerBadge names={viewers} />
+        <ViewerBadge names={viewers} counted={false} />
       </span>
     {/if}
   </div>
@@ -129,23 +137,32 @@
     cursor: not-allowed;
   }
 
-  .screen-preview__viewers {
+  .screen-preview__viewers,
+  .screen-preview__mark {
     position: absolute;
-    top: clamp(2px, 2.8cqw, 4px);
-    left: clamp(2px, 2.8cqw, 4px);
+    left: 4px;
     display: flex;
   }
 
-  .screen-preview__viewers :global(.viewer-badge__count) {
-    padding: clamp(1px, 1.4cqw, 2px) clamp(4px, 4.9cqw, 7px);
-    gap: clamp(2px, 2.8cqw, 4px);
-    font-size: clamp(9px, 8.4cqw, 12px);
-    line-height: 1.2;
+  .screen-preview__viewers {
+    top: 4px;
   }
 
-  .screen-preview__viewers :global(.viewer-badge__count svg) {
-    width: clamp(10px, 9.7cqw, 14px);
-    height: clamp(10px, 9.7cqw, 14px);
+  .screen-preview__viewers :global(.viewer-badge__count),
+  .screen-preview__mark {
+    width: 18px;
+    height: 14px;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  .screen-preview__viewers :global(.viewer-badge__count svg),
+  .screen-preview__mark :global(svg) {
+    width: 12px;
+    height: 12px;
   }
 
   .screen-preview__watch--locked {
@@ -155,8 +172,8 @@
   .screen-preview__lock {
     width: clamp(10px, 8.4cqw, 12px);
     height: clamp(10px, 8.4cqw, 12px);
-    margin-right: 5px;
-    vertical-align: -1px;
+    margin-right: clamp(3px, 3.5cqw, 5px);
+    vertical-align: -1.5px;
   }
 
   .screen-preview__watch:hover:not(:disabled):not(.screen-preview__watch--locked) .screen-preview__image {
@@ -176,14 +193,61 @@
     display: inline;
   }
 
+  .screen-preview__mark {
+    bottom: 4px;
+    color: #ffffff;
+  }
+
+  @container (max-width: 99px) {
+    .screen-preview__viewers,
+    .screen-preview__mark {
+      left: 2px;
+    }
+
+    .screen-preview__viewers {
+      top: 2px;
+    }
+
+    .screen-preview__mark {
+      bottom: 2px;
+    }
+
+    .screen-preview__viewers :global(.viewer-badge__count),
+    .screen-preview__mark {
+      width: 13px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .screen-preview__viewers :global(.viewer-badge__count svg),
+    .screen-preview__mark :global(svg) {
+      width: 9px;
+      height: 9px;
+    }
+
+    .screen-preview__mark :global(svg) {
+      translate: 0 0.5px;
+    }
+  }
+
+  @container (max-width: 79px) {
+    .screen-preview__viewers,
+    .screen-preview__mark,
+    .screen-preview__lock {
+      display: none;
+    }
+  }
+
   .screen-preview__label {
     position: relative;
-    padding: clamp(1.5px, 2.1cqw, 3px) clamp(7px, 7cqw, 10px);
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.55);
+    padding: clamp(4px, 4.2cqw, 6px) clamp(5px, 7cqw, 10px);
+    border-radius: clamp(4px, 4.2cqw, 6px);
+    background: rgba(0, 0, 0, 0.65);
     color: #ffffff;
     font-size: clamp(10px, 8.4cqw, 12px);
-    line-height: 1.3;
+    line-height: 1;
     font-weight: 600;
+    text-box: trim-both cap alphabetic;
+    white-space: nowrap;
   }
 </style>

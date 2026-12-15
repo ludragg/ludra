@@ -30,9 +30,6 @@ message ClientFrame {
     SetTwoFactor set_two_factor = 21;
     SetAvatar set_avatar = 22;
     RemoveAvatar remove_avatar = 23;
-    StartCall start_call = 24;
-    AnswerCall answer_call = 25;
-    EndCall end_call = 26;
     CallSignal call_signal = 27;
     CreateGroup create_group = 28;
     AddGroupMembers add_group_members = 29;
@@ -81,8 +78,11 @@ message ClientFrame {
     MusicListen music_listen = 76;
     MusicReady music_ready = 77;
     MusicThumb music_thumb = 78;
+    MusicLyrics music_lyrics = 79;
+    MusicAddList music_add_list = 80;
+    MusicHistory music_history = 81;
   }
-  reserved 58;
+  reserved 24, 25, 26, 58;
 }
 
 message Ping {
@@ -306,20 +306,6 @@ message SetUsername {
   string username = 1;
 }
 
-message StartCall {
-  string user_id = 1;
-  bool direct = 2;
-}
-
-message AnswerCall {
-  string call_id = 1;
-  bool direct = 2;
-}
-
-message EndCall {
-  string call_id = 1;
-}
-
 message CreateGroup {
   string name = 1;
   repeated string member_ids = 2;
@@ -391,34 +377,56 @@ message TransferGroup {
 
 message MusicSearch {
   string query = 1;
+  MusicMedia media = 2;
 }
 
 message MusicAdd {
   string conversation_id = 1;
   string video_id = 2;
+  MusicMedia media = 3;
+}
+
+message MusicAddList {
+  string conversation_id = 1;
+  string link = 2;
+  MusicMedia media = 3;
 }
 
 message MusicRemove {
   string conversation_id = 1;
   string item_id = 2;
+  MusicMedia media = 3;
 }
 
 message MusicControl {
   string conversation_id = 1;
   MusicAction action = 2;
   string item_id = 3;
+  uint32 position = 4;
+  MusicMedia media = 5;
 }
 
 message MusicListen {
   string conversation_id = 1;
   bool listening = 2;
+  MusicMedia media = 3;
 }
 
 message MusicReady {
   string conversation_id = 1;
   string item_id = 2;
+  MusicMedia media = 3;
 }
 
 message MusicThumb {
   string video_id = 1;
+}
+
+message MusicHistory {
+  MusicMedia media = 1;
+}
+
+message MusicLyrics {
+  string conversation_id = 1;
+  string item_id = 2;
 }

@@ -1,0 +1,194 @@
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (
+    location.hostname !== "www.youtube-nocookie.com" ||
+    !location.pathname.startsWith("/embed/") ||
+    params.get("ludra") !== "watch"
+  ) {
+    return;
+  }
+
+  const hidden = [
+    "#movie_player > :not(.html5-video-container):not(.ytp-caption-window-container)",
+    "html:not([data-ludra-captions]) .ytp-caption-window-container",
+    "#player-controls",
+    "#global-loader",
+    "ytm-custom-control",
+    "cued-overlay",
+    "video-cover",
+    "player-user-edu-tooltip",
+  ];
+  const levels = ["highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small", "tiny"];
+  const edgeMargin = 3;
+  const widestMargin = 10;
+  const catchUpSlack = 1;
+  const catchUpRate = 1.08;
+  const cushionSlack = 0.75;
+  const cushionRate = 0.95;
+  const jumpSlack = 6;
+  const jumpCooldownMs = 10000;
+  const settleMs = 4000;
+  const steadyMs = 120000;
+  const watched = new WeakSet();
+  let margin = edgeMargin;
+  let jumpedAt = 0;
+  let stalledAt = 0;
+  let started = "";
+  let wanted = "auto";
+  let applied = "";
+  let caption = "";
+  let appliedCaption = "";
+
+  const style = () => {
+    const node = document.createElement("style");
+    node.textContent = `${hidden.join(",")}{display:none!important}`;
+    document.documentElement.appendChild(node);
+  };
+
+  if (document.documentElement) {
+    style();
+  } else {
+    addEventListener("DOMContentLoaded", style);
+  }
+
+  const player = () => document.getElementById("movie_player");
+
+  function applyQuality(target) {
+    const available = target.getAvailableQualityLevels();
+    if (!available.length) {
+      return;
+    }
+    let level = "auto";
+    if (wanted !== "auto") {
+      const from = levels.indexOf(wanted);
+      level = levels.slice(from).find((name) => available.includes(name)) ?? "auto";
+    }
+    const key = `${target.getVideoData().video_id} ${level}`;
+    if (key === applied) {
+      return;
+    }
+    applied = key;
+    target.setPlaybackQualityRange(level, level);
+  }
+
+  function applyCaptions(target) {
+    const key = `${target.getVideoData().video_id} ${caption}`;
+    if (key === appliedCaption) {
+      return;
+    }
+    if (!caption) {
+      appliedCaption = key;
+      target.unloadModule("captions");
+      return;
+    }
+    target.loadModule("captions");
+    const track = target.getOption("captions", "tracklist", { includeAsr: true })?.find((item) => item.vss_id === caption);
+    if (track) {
+      appliedCaption = key;
+      target.setOption("captions", "track", track);
+    }
+  }
+
+  const bufferedEnd = (video) => (video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0);
+  const isLive = () => !!player()?.getVideoData?.().isLive;
+
+  function watchStalls(video) {
+    if (watched.has(video)) {
+      return;
+    }
+    watched.add(video);
+    video.addEventListener("waiting", () => {
+      if (isLive() && !video.seeking && jumpedAt > 0 && Date.now() - jumpedAt > settleMs) {
+        margin = Math.min(widestMargin, margin + 1);
+        stalledAt = Date.now();
+        video.playbackRate = 1;
+      }
+    });
+  }
+
+  function chase(target, video, ahead) {
+    if (video.paused || video.seeking) {
+      return;
+    }
+    const now = Date.now();
+    const id = target.getVideoData().video_id;
+    if (started !== id) {
+      started = id;
+      jumpedAt = now - jumpCooldownMs + settleMs;
+      target.seekToLiveHead?.();
+      return;
+    }
+    if (margin > edgeMargin && now - stalledAt > steadyMs) {
+      margin = Math.max(edgeMargin, margin - 0.5);
+      stalledAt = now;
+    }
+    if (ahead > margin + jumpSlack && now - jumpedAt >= jumpCooldownMs) {
+      jumpedAt = now;
+      video.currentTime = bufferedEnd(video) - margin;
+      return;
+    }
+    let rate = video.playbackRate;
+    if (ahead > margin + catchUpSlack) {
+      rate = catchUpRate;
+    } else if (ahead < margin - cushionSlack) {
+      rate = cushionRate;
+    } else if ((rate > 1 && ahead <= margin) || (rate < 1 && ahead >= margin)) {
+      rate = 1;
+    }
+    if (rate !== video.playbackRate) {
+      video.playbackRate = rate;
+    }
+  }
+
+  function report() {
+    const target = player();
+    const video = document.querySelector("video");
+    if (!target?.getAvailableQualityLevels || !video) {
+      return;
+    }
+    applyQuality(target);
+    applyCaptions(target);
+    const response = target.getPlayerResponse?.();
+    const tracks = response?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    const live = isLive();
+    const ahead = Math.max(0, bufferedEnd(video) - video.currentTime);
+    if (live) {
+      watchStalls(video);
+      chase(target, video, ahead);
+    }
+    parent.postMessage(
+      {
+        source: "ludra-frame",
+        videoId: target.getVideoData().video_id,
+        captions: tracks.map((track) => ({
+          id: track.vssId,
+          name: track.name?.simpleText ?? track.name?.runs?.[0]?.text ?? track.languageCode,
+        })),
+        storyboard: response?.storyboards?.playerStoryboardSpecRenderer?.spec ?? "",
+        live,
+        levels: target.getAvailableQualityLevels().filter((name) => name !== "auto"),
+      },
+      "*",
+    );
+  }
+
+  addEventListener("message", (event) => {
+    const data = event.data;
+    if (event.source !== window.parent || !data || data.source !== "ludra") {
+      return;
+    }
+    if (data.type === "quality") {
+      wanted = data.value;
+      applied = "";
+      report();
+    }
+    if (data.type === "captions") {
+      caption = data.value;
+      appliedCaption = "";
+      document.documentElement.toggleAttribute("data-ludra-captions", !!caption);
+      report();
+    }
+  });
+
+  setInterval(report, 1000);
+})();

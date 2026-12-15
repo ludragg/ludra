@@ -6,6 +6,8 @@ export type ScreenSource = {
   kind: "screen" | "window";
   name: string;
   thumbnail: string | null;
+  icon: string | null;
+  minimized: boolean;
 };
 
 export type CaptureOptions = {
@@ -14,6 +16,35 @@ export type CaptureOptions = {
   fps: number;
   encoder: string;
   mode: string;
+  obs: boolean;
+};
+
+export type ScreenErrorCode = "unsupported" | "source-missing" | "webview" | "cancelled" | "failed";
+
+export class ScreenError extends Error {
+  constructor(
+    readonly code: ScreenErrorCode,
+    readonly detail = "",
+  ) {
+    super(detail ? `${code}: ${detail}` : code);
+  }
+}
+
+function screenError(cause: unknown): ScreenError {
+  if (cause instanceof ScreenError) {
+    return cause;
+  }
+  const value = cause as { code?: unknown; detail?: unknown } | null;
+  const codes: ScreenErrorCode[] = ["unsupported", "source-missing", "webview", "cancelled", "failed"];
+  if (value && typeof value === "object" && codes.includes(value.code as ScreenErrorCode)) {
+    return new ScreenError(value.code as ScreenErrorCode, typeof value.detail === "string" ? value.detail : "");
+  }
+  return new ScreenError("failed", cause instanceof Error ? cause.message : String(cause));
+}
+
+type ShareStarted = {
+  session: number;
+  audio: boolean;
 };
 
 type FrameInfo = {
@@ -71,6 +102,8 @@ const maxPreviewLength = 14_000;
 export class NativeScreen {
   onEnded: () => void = () => {};
   onPreview: (image: string) => void = () => {};
+  #onObsFailed: (code: string) => void = () => {};
+  audio = false;
 
   #video: TrackGenerator<VideoFrame>;
   #writer: WritableStreamDefaultWriter<VideoFrame>;
@@ -80,6 +113,7 @@ export class NativeScreen {
   #host: WebviewHost;
   #stopped = false;
   #unlisten: Promise<UnlistenFn> | null = null;
+  #unlistenObs: Promise<UnlistenFn> | null = null;
   #listener = (event: SharedBufferEvent) => this.#frame(event);
   #previewAt = -Infinity;
   #session = -1;
@@ -92,24 +126,33 @@ export class NativeScreen {
     this.#audioWriter = this.#audio.writable.getWriter();
   }
 
-  static async start(sourceId: string, options: CaptureOptions): Promise<NativeScreen> {
+  static async start(
+    sourceId: string,
+    options: CaptureOptions,
+    onObsFailed: (code: string) => void,
+  ): Promise<NativeScreen> {
     const webview = host();
-    if (!webview) {
-      throw new Error("native screen capture unavailable");
+    if (!webview || typeof MediaStreamTrackGenerator === "undefined") {
+      throw new ScreenError("webview");
     }
     const screen = new NativeScreen(webview);
+    screen.#onObsFailed = onObsFailed;
     webview.addEventListener("sharedbufferreceived", screen.#listener);
     screen.#unlisten = listen("screen-ended", () => screen.#ended());
+    screen.#unlistenObs = listen<string>("screen-obs-failed", ({ payload }) => screen.#onObsFailed(payload));
     const audio = new Channel<ArrayBuffer>();
     audio.onmessage = (chunk) => screen.#sound(chunk);
     try {
-      screen.#session = await invoke<number>("screen_start", {
+      const started = await invoke<ShareStarted>("screen_start", {
         options: { source: sourceId, ...options },
         audio,
       });
+      screen.#session = started.session;
+      screen.audio = started.audio;
     } catch (cause) {
-      screen.stop();
-      throw cause;
+      const error = screenError(cause);
+      screen.stop(error.code !== "cancelled");
+      throw error;
     }
     return screen;
   }
@@ -131,6 +174,7 @@ export class NativeScreen {
     this.#stopped = true;
     this.#host.removeEventListener("sharedbufferreceived", this.#listener);
     this.#unlisten?.then((unlisten) => unlisten()).catch(() => undefined);
+    this.#unlistenObs?.then((unlisten) => unlisten()).catch(() => undefined);
     if (native) {
       invoke("screen_stop").catch(() => undefined);
     }

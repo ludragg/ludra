@@ -29,7 +29,7 @@ use pool::{Pool, Slot};
 
 const IDLE_TICK: Duration = Duration::from_millis(20);
 const BUSY_TICK: Duration = Duration::from_millis(1);
-const GPU_PRIORITY: i32 = 5;
+pub const GPU_PRIORITY: i32 = 5;
 
 #[derive(Clone, Copy)]
 pub struct Config {

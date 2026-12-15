@@ -89,7 +89,7 @@ func newGuard() *guard {
 		musicSearchesHourly: limit.New(30, time.Hour),
 		musicResolves:       limit.New(10, time.Minute),
 		musicResolvesHourly: limit.New(60, time.Hour),
-		musicControls:       limit.New(40, time.Minute),
+		musicControls:       limit.New(60, time.Minute),
 		profileReads:        limit.New(120, time.Minute),
 		bioChanges:          limit.New(20, 10*time.Minute),
 		githubLinks:         limit.New(5, 10*time.Minute),

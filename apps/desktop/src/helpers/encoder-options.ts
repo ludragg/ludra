@@ -4,11 +4,11 @@ import type { DetectedEncoder } from "@/services/stream-encoders";
 
 const vendorNames = { amf: "AMD AMF", nvenc: "NVIDIA NVENC" };
 
-function nameOf({ id, name }: DetectedEncoder): string {
+function nameOf({ id }: DetectedEncoder): string {
   if (id !== "windows") {
     return vendorNames[id];
   }
-  return /intel/i.test(name) ? t("screen.encoderIntel") : t("screen.encoderWindows");
+  return t("screen.encoderWindows");
 }
 
 export function encoderOptions(detected: DetectedEncoder[]) {

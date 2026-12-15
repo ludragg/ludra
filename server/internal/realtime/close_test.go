@@ -6,51 +6,25 @@ import (
 	"time"
 )
 
-type finished struct {
-	messageID string
-	outcome   string
-	duration  time.Duration
-}
-
-func TestCloseAllKeepsRealCallDurations(t *testing.T) {
-	var mu sync.Mutex
-	var done []finished
-	record := func(_, _, messageID, outcome string, duration time.Duration) {
-		mu.Lock()
-		defer mu.Unlock()
-		done = append(done, finished{messageID, outcome, duration})
+func TestDirectRoomOutcomes(t *testing.T) {
+	answered := &room{pair: []string{"a", "b"}, metAt: time.Now().Add(-7 * time.Minute)}
+	if outcome, duration := answered.result(); outcome != "completed" || duration < 7*time.Minute {
+		t.Fatalf("answered call finished as %s %v", outcome, duration)
 	}
-
-	registry := newCalls(newHub(), record)
-	registry.byID["answered"] = &call{
-		id: "answered", callerID: "a", calleeID: "b", callee: &session{},
-		messageID: "m1", answeredAt: time.Now().Add(-7 * time.Minute), timer: time.NewTimer(time.Hour),
+	declined := &room{pair: []string{"a", "b"}, declined: true}
+	if outcome, duration := declined.result(); outcome != "declined" || duration != 0 {
+		t.Fatalf("declined call finished as %s %v", outcome, duration)
 	}
-	registry.byID["ringing"] = &call{
-		id: "ringing", callerID: "c", calleeID: "d",
-		messageID: "m2", timer: time.NewTimer(time.Hour),
-	}
-	registry.closeAll()
-
-	if len(registry.byID) != 0 {
-		t.Fatalf("calls left after closeAll: %d", len(registry.byID))
-	}
-	results := map[string]finished{}
-	for _, item := range done {
-		results[item.messageID] = item
-	}
-	if got := results["m1"]; got.outcome != "completed" || got.duration < 7*time.Minute {
-		t.Fatalf("answered call finished as %+v", got)
-	}
-	if got := results["m2"]; got.outcome != "missed" || got.duration != 0 {
-		t.Fatalf("ringing call finished as %+v", got)
+	alone := &room{pair: []string{"a", "b"}, startedAt: time.Now().Add(-time.Minute)}
+	if outcome, duration := alone.result(); outcome != "missed" || duration != 0 {
+		t.Fatalf("unanswered call finished as %s %v", outcome, duration)
 	}
 }
 
 func TestCloseAllFinishesGroupRoomsOnce(t *testing.T) {
 	var mu sync.Mutex
 	var done []time.Duration
-	registry := newRooms(func(_, messageID string, duration time.Duration) {
+	registry := newRooms(func(_, messageID, _ string, duration time.Duration) {
 		mu.Lock()
 		defer mu.Unlock()
 		if messageID == "g1" {

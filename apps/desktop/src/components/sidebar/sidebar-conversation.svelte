@@ -12,7 +12,6 @@
   import { messageText } from "@/helpers/message-text";
   import { t } from "@/i18n";
   import { Presence, type Conversation } from "@/protocol/ludra/v1/models_pb";
-  import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
 
   let { conversation, active }: { conversation: Conversation; active: boolean } = $props();
@@ -31,7 +30,7 @@
   const last = $derived(conversation.lastMessage);
   const game = $derived(chat.activityOf(peer.id));
   const playing = $derived(game !== "" && peer.presence !== Presence.OFFLINE);
-  const callStart = $derived(calls.current?.peer.id === peer.id ? calls.current.startedAt : null);
+  const callStart = $derived(conversation.call?.startedAt ? toDate(conversation.call.startedAt).getTime() : null);
   const unread = $derived(chat.unread[conversation.id] ?? 0);
   const mentioned = $derived(chat.mentions[conversation.id] === true);
   const names = $derived(new Set([peer.username, chat.user?.username ?? ""].map((name) => name.toLowerCase())));

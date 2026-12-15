@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"ludra/internal/friends"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
+	"ludra/internal/history"
 	"ludra/internal/music"
 	"ludra/internal/protocol"
 	"ludra/internal/unfurl"
@@ -29,10 +29,9 @@ type Gateway struct {
 	friends    *friends.Service
 	account    *account.Service
 	relay      *voice.Relay
-	calls      *calls
 	rooms      *rooms
 	musicRooms *musicRooms
-	voice      *sync.Mutex
+	videoRooms *musicRooms
 	origins    []string
 	hub        *hub
 	guard      *guard
@@ -40,6 +39,7 @@ type Gateway struct {
 	previews   *unfurl.Fetcher
 	gifs       *gifs.Client
 	music      *music.Client
+	history    *history.Service
 	github     *github.Service
 	pending    *atomic.Int32
 }
@@ -52,13 +52,14 @@ func NewGateway(
 	previews *unfurl.Fetcher,
 	gifs *gifs.Client,
 	musicClient *music.Client,
+	plays *history.Service,
 	links *github.Service,
 	origins []string,
 	proxies []netip.Prefix,
 ) *Gateway {
 	hub := newHub()
 	pending := &atomic.Int32{}
-	finish := func(callerID, calleeID, messageID, outcome string, duration time.Duration) {
+	finishRoom := func(conversationID, messageID, outcome string, duration time.Duration) {
 		pending.Add(1)
 		go func() {
 			defer pending.Add(-1)
@@ -68,22 +69,6 @@ func NewGateway(
 			message, err := chat.FinishCallMessage(ctx, messageID, outcome, duration)
 			if err != nil {
 				slog.Error("finish call message", "error", err)
-				return
-			}
-			hub.publish([]string{callerID, calleeID}, messageUpdatedFrame(toMessage(message)), nil)
-		}()
-	}
-
-	finishRoom := func(conversationID, messageID string, duration time.Duration) {
-		pending.Add(1)
-		go func() {
-			defer pending.Add(-1)
-			ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-			defer cancel()
-
-			message, err := chat.FinishCallMessage(ctx, messageID, "completed", duration)
-			if err != nil {
-				slog.Error("finish group call message", "error", err)
 				return
 			}
 			members, err := chat.ParticipantIDs(ctx, conversationID)
@@ -102,32 +87,88 @@ func NewGateway(
 	var (
 		roomMgr  *rooms
 		musicMgr *musicRooms
+		videoMgr *musicRooms
 	)
-	broadcastMusic := func(conversationID string, state *protocol.MusicRoomState) {
+	broadcast := func(conversationID string, frame *protocol.ServerFrame) {
 		if roomMgr == nil {
 			return
 		}
-		frame := musicStateFrame(state)
 		for _, member := range roomMgr.sessionsOf(conversationID) {
 			member.reply(frame)
 		}
 	}
+	broadcastMusic := func(conversationID string, state *protocol.MusicRoomState) {
+		broadcast(conversationID, musicStateFrame(state))
+	}
+	broadcastVideo := func(conversationID string, state *protocol.MusicRoomState) {
+		broadcast(conversationID, videoStateFrame(state))
+	}
 	musicMgr = newMusicRooms(broadcastMusic)
+	videoMgr = newVideoRooms(broadcastVideo)
 	roomMgr = newRooms(finishRoom, func(conversationID string, s *session, empty bool) {
 		if state, changed := musicMgr.leave(conversationID, s, empty); changed {
 			broadcastMusic(conversationID, state)
 		}
+		if state, changed := videoMgr.leave(conversationID, s, empty); changed {
+			broadcastVideo(conversationID, state)
+		}
 	})
+
+	record := func(userID string, track *protocol.MusicTrack, save func(context.Context, string, music.TrackInfo) error) {
+		info := music.TrackInfo{
+			VideoID:         track.VideoId,
+			Title:           track.Title,
+			Author:          track.Author,
+			DurationSeconds: track.DurationSeconds,
+			Live:            track.Live,
+		}
+		pending.Add(1)
+		go func() {
+			defer pending.Add(-1)
+			ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+			defer cancel()
+			if err := save(ctx, userID, info); err != nil {
+				slog.Error("save media history", "error", err)
+			}
+		}()
+	}
+
+	musicMgr.onPlayed = func(conversationID string, track *protocol.MusicTrack) {
+		for _, userID := range roomMgr.usersOf(conversationID) {
+			record(userID, track, plays.CountPlay)
+		}
+	}
+
+	announceCall := func(conversationID string) {
+		if !roomMgr.exists(conversationID) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+		defer cancel()
+		members, err := chat.ParticipantIDs(ctx, conversationID)
+		if err != nil {
+			slog.Error("load group members", "error", err)
+			return
+		}
+		hub.publish(members, groupCallUpdatedFrame(conversationID, callState(roomMgr, musicMgr, videoMgr, conversationID)), nil)
+	}
+
+	musicMgr.onTrack = announceCall
+	videoMgr.onTrack = func(conversationID string) {
+		if track := videoMgr.playing(conversationID); track != nil {
+			record(track.AddedById, track, plays.SaveVideo)
+		}
+		announceCall(conversationID)
+	}
 
 	return &Gateway{
 		chat:       chat,
 		friends:    friends,
 		account:    account,
 		relay:      relay,
-		calls:      newCalls(hub, finish),
 		rooms:      roomMgr,
 		musicRooms: musicMgr,
-		voice:      &sync.Mutex{},
+		videoRooms: videoMgr,
 		origins:    origins,
 		proxies:    proxies,
 		hub:        hub,
@@ -135,15 +176,16 @@ func NewGateway(
 		previews:   previews,
 		gifs:       gifs,
 		music:      musicClient,
+		history:    plays,
 		github:     links,
 		pending:    pending,
 	}
 }
 
 func (g *Gateway) Close(ctx context.Context) {
-	g.calls.closeAll()
 	g.rooms.closeAll()
 	g.musicRooms.clearAll()
+	g.videoRooms.clearAll()
 	for g.pending.Load() > 0 {
 		select {
 		case <-ctx.Done():
@@ -177,10 +219,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		friends:    g.friends,
 		account:    g.account,
 		relay:      g.relay,
-		calls:      g.calls,
 		rooms:      g.rooms,
 		musicRooms: g.musicRooms,
-		voice:      g.voice,
+		videoRooms: g.videoRooms,
+		history:    g.history,
 		ip:         ip,
 		previews:   g.previews,
 		gifs:       g.gifs,

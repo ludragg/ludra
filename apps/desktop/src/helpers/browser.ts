@@ -39,6 +39,9 @@ export function disableBrowserBehavior() {
   window.addEventListener(
     "keydown",
     (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-shortcut-field]")) {
+        return;
+      }
       if (reloading(event)) {
         event.preventDefault();
         event.stopPropagation();

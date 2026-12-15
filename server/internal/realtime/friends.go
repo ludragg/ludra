@@ -65,6 +65,7 @@ func (s *session) removeFriend(ctx context.Context, req *protocol.RemoveFriend) 
 	if err := s.friends.Remove(ctx, s.user.Id, req.UserId); err != nil {
 		return failed(err)
 	}
+	s.endDirectCall(req.UserId)
 
 	reply := friendRemovedFrame(req.UserId)
 	s.hub.publish([]string{s.user.Id}, reply, s)
@@ -80,7 +81,7 @@ func (s *session) blockUser(ctx context.Context, req *protocol.BlockUser) *proto
 		return failed(err)
 	}
 
-	s.calls.endBetween(s, req.UserId)
+	s.endDirectCall(req.UserId)
 	s.hub.publish([]string{s.user.Id}, friendRemovedFrame(req.UserId), nil)
 	s.hub.publish([]string{req.UserId}, friendRemovedFrame(s.user.Id), nil)
 	reply := s.listBlocked(ctx)

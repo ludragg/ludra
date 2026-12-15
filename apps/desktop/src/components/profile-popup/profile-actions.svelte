@@ -2,7 +2,6 @@
   import { startDirectCall } from "@/helpers/direct-call";
   import { t } from "@/i18n";
   import { FriendState } from "@/protocol/ludra/v1/models_pb";
-  import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import type { Person } from "@/stores/profiles.svelte";
@@ -15,7 +14,10 @@
   const friend = $derived(chat.friends.find(({ user }) => user?.id === person.id));
   const relation = $derived(friend?.state ?? null);
   const blocked = $derived(chat.isBlocked(person.id));
-  const calling = $derived(calls.current?.peer.id === person.id || groupCall.joining);
+  const calling = $derived(
+    groupCall.joining ||
+      chat.conversations.some(({ id, peer }) => id === groupCall.current?.conversationId && peer?.id === person.id),
+  );
 
   function run(action: () => Promise<unknown>) {
     action().catch(() => undefined);
@@ -30,8 +32,9 @@
 
   async function call() {
     const peer = friend?.user;
-    await message();
+    ondone();
     if (peer) {
+      chat.sidebarTab = "direct";
       await startDirectCall(peer);
     }
   }

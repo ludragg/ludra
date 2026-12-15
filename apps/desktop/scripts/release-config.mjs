@@ -16,16 +16,19 @@ const csp = [
   `connect-src 'self' ipc: http://ipc.localhost ${ws}`,
   "style-src 'self'",
   "font-src 'self'",
-  `img-src 'self' data: blob: http://asset.localhost ${web}`,
+  `img-src 'self' data: blob: http://asset.localhost https://i.ytimg.com ${web}`,
   "media-src 'self' blob: http://asset.localhost",
   "frame-src https://www.youtube-nocookie.com",
 ].join("; ");
+
+const obs = ["bin/", "data/", "obs-plugins/", "portable_mode.txt", "SOURCE.txt"];
+const resources = Object.fromEntries(obs.map((name) => [`obs-runtime/${name}`, `obs/${name}`]));
 
 writeFileSync(
   new URL("../src-tauri/tauri.release.conf.json", import.meta.url),
   JSON.stringify({
     app: { security: { csp } },
-    bundle: { createUpdaterArtifacts: false },
+    bundle: { createUpdaterArtifacts: false, resources },
     plugins: { updater: { endpoints: [`${web}/update`] } },
   }),
 );

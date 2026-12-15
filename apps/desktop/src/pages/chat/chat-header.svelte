@@ -5,14 +5,13 @@
   import { startDirectCall } from "@/helpers/direct-call";
   import { t } from "@/i18n";
   import type { User } from "@/protocol/ludra/v1/models_pb";
-  import { calls } from "@/stores/call.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import { profiles } from "@/stores/profiles.svelte";
 
   let { peer }: { peer: User } = $props();
 
-  const canCall = $derived(calls.current?.peer.id !== peer.id && !groupCall.joining && chat.isFriend(peer.id));
+  const canCall = $derived(!chat.active?.call && !groupCall.joining && chat.isFriend(peer.id));
 
   const hover = new Hover();
 </script>
@@ -44,8 +43,8 @@
       hovered={hover.is()}
     />
   </div>
-  {#if calls.error}
-    <span class="chat-header__error" role="alert">{calls.error}</span>
+  {#if groupCall.error}
+    <span class="chat-header__error" role="alert">{groupCall.error}</span>
   {/if}
   {#if canCall}
     <button
@@ -56,16 +55,14 @@
     >
       <CallIcon name="phone" />
     </button>
-    {#if !calls.ringing(peer)}
-      <button
-        class="chat-header__call"
-        aria-label={t("call.startVideo")}
-        data-tooltip={t("call.startVideo")}
-        onclick={() => startDirectCall(peer, true)}
-      >
-        <CallIcon name="camera" />
-      </button>
-    {/if}
+    <button
+      class="chat-header__call"
+      aria-label={t("call.startVideo")}
+      data-tooltip={t("call.startVideo")}
+      onclick={() => startDirectCall(peer, true)}
+    >
+      <CallIcon name="camera" />
+    </button>
   {/if}
 </header>
 

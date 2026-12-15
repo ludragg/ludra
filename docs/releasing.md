@@ -20,9 +20,11 @@ itself. That's why [`.github/workflows/release.yml`](../.github/workflows/releas
 
 1. Checks that the tag matches the app version and that `LUDRA_SERVER` is set.
 2. Installs npm packages with `npm ci --ignore-scripts`. No package in the lockfile needs an install script today.
-3. Writes `tauri.release.conf.json` with `scripts/release-config.mjs`: the production CSP, the update endpoint and
-   `createUpdaterArtifacts: false`, so the build never asks for the key.
-4. Runs `tauri build` and uploads the NSIS installer as `ludra-installer.exe`, plus its SHA-256 as a job output.
+3. Downloads the official OBS Studio release with `scripts/obs-runtime.mjs`, checks its pinned SHA-256 and copies only
+   the parts Ludra ships into `src-tauri/obs-runtime`. See [`security.md`](security.md#bundled-obs).
+4. Writes `tauri.release.conf.json` with `scripts/release-config.mjs`: the production CSP, the update endpoint, the OBS
+   files as installer resources and `createUpdaterArtifacts: false`, so the build never asks for the key.
+5. Runs `tauri build` and uploads the NSIS installer as `ludra-installer.exe`, plus its SHA-256 as a job output.
 
 ### `publish`
 

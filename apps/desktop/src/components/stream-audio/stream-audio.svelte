@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onDeviceChange, route } from "@/services/audio-devices";
+  import { createLimiter, volumeGain } from "@/services/volume-boost";
   import { preferences } from "@/stores/preferences.svelte";
 
   let { stream, userId }: { stream: MediaStream | null; userId: string } = $props();
 
-  let gain = $state<GainNode | null>(null);
+  let output = $state.raw<{ gain: GainNode; limiter: DynamicsCompressorNode } | null>(null);
 
   const volume = $derived(preferences.values.streamVolumes[userId] ?? 100);
 
@@ -14,7 +15,7 @@
     }
     const context = new AudioContext();
     const node = context.createGain();
-    node.connect(context.destination);
+    const limiter = createLimiter(context);
     route(context, preferences.values.outputDevice);
     const unwatch = onDeviceChange(async () => {
       await route(context, preferences.values.outputDevice, true);
@@ -33,19 +34,24 @@
     };
     attach();
     stream.addEventListener("addtrack", attach);
-    gain = node;
+    output = { gain: node, limiter };
     return () => {
       unwatch();
       stream.removeEventListener("addtrack", attach);
-      gain = null;
+      output = null;
       player.srcObject = null;
       context.close().catch(() => undefined);
     };
   });
 
   $effect(() => {
-    if (gain) {
-      gain.gain.value = (preferences.values.outputVolume / 100) * (volume / 100);
+    if (!output) {
+      return;
     }
+    const { gain, limiter } = output;
+    const level = (preferences.values.outputVolume / 100) * volumeGain(volume);
+    gain.gain.value = level;
+    gain.disconnect();
+    gain.connect(level > 1 ? limiter : gain.context.destination);
   });
 </script>

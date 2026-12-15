@@ -1,4 +1,5 @@
-import { NativeScreen } from "@/services/native-screen";
+import { t } from "@/i18n";
+import { NativeScreen, ScreenError } from "@/services/native-screen";
 
 export const resolutions = [720, 1080, 1440] as const;
 export const frameRates = [30, 60, 120] as const;
@@ -16,6 +17,7 @@ export type ScreenQuality = {
   fps: FrameRate;
   mode: ShareMode;
   encoder: ShareEncoder;
+  obs: boolean;
 };
 
 const modeFactors: Record<ShareMode, number> = {
@@ -86,16 +88,49 @@ export function qualityLabel({ resolution, fps }: ScreenQuality): string {
   return `${resolution}p${fps}`;
 }
 
-export async function captureScreen(sourceId: string, quality: ScreenQuality): Promise<NativeScreen> {
+export function shareError(cause: unknown): string | null {
+  if (!(cause instanceof ScreenError)) {
+    return t("screen.failed");
+  }
+  switch (cause.code) {
+    case "cancelled":
+      return null;
+    case "unsupported":
+      return t("screen.unsupported");
+    case "source-missing":
+      return t("screen.sourceMissing");
+    case "webview":
+      return t("screen.webview");
+    default:
+      return cause.detail ? t("screen.failedDetail", { detail: cause.detail }) : t("screen.failed");
+  }
+}
+
+export function obsError(code: string): string {
+  switch (code) {
+    case "closed":
+      return t("screen.obsClosed");
+    default:
+      return t("screen.obsFailed");
+  }
+}
+
+export async function captureScreen(
+  sourceId: string,
+  quality: ScreenQuality,
+  onObsFailed: (code: string) => void,
+): Promise<NativeScreen> {
   const height = quality.resolution;
   const width = Math.round((height * 16) / 9);
-  return NativeScreen.start(sourceId, {
+  const options = {
     width,
     height,
     fps: quality.fps,
     encoder: quality.encoder,
+    obs: quality.obs,
     mode: quality.mode,
-  });
+  };
+  return NativeScreen.start(sourceId, options, onObsFailed);
 }
 
 const videoCodecs = ["video/VP9", "video/VP8", "video/H264", "video/AV1"];

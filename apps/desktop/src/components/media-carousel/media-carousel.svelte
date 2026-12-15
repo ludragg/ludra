@@ -197,6 +197,10 @@
     width: min(960px, calc(100vw - 192px));
   }
 
+  .media-carousel__video :global(.video-player:not(.video-player--fullscreen)) {
+    max-height: calc(100vh - 160px);
+  }
+
   .media-carousel__pending {
     min-width: 280px;
     padding: 28px 32px;

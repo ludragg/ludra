@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { startShortcuts } from "@/services/shortcuts";
 import { preferences } from "@/stores/preferences.svelte";
 import { updates } from "@/stores/updates.svelte";
 
@@ -19,6 +20,7 @@ export async function startDesktop() {
     return;
   }
 
+  startShortcuts();
   syncAutostart().catch(() => undefined);
   const trayReady = await syncTray().then(
     () => tray !== null,

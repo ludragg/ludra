@@ -18,9 +18,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_capture::monitor::Monitor;
 use windows_capture::window::Window;
 
-const THUMBNAIL_WIDTH: i32 = 320;
-const THUMBNAIL_HEIGHT: i32 = 180;
+use super::minimized;
+use crate::activity::process_icon;
+
+pub const THUMBNAIL_WIDTH: i32 = 320;
+pub const THUMBNAIL_HEIGHT: i32 = 180;
 const PW_RENDERFULLCONTENT: u32 = 2;
+const DARKEST: u8 = 8;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +33,8 @@ pub struct Source {
     pub kind: &'static str,
     pub name: String,
     pub thumbnail: Option<String>,
+    pub icon: Option<String>,
+    pub minimized: bool,
 }
 
 pub enum Target {
@@ -39,11 +45,17 @@ pub enum Target {
 pub fn list() -> Vec<Source> {
     let mut sources = Vec::new();
 
-    for (index, monitor) in Monitor::enumerate()
+    let primary = Monitor::primary()
+        .ok()
+        .map(|monitor| monitor.as_raw_hmonitor());
+    let mut monitors: Vec<(usize, Monitor)> = Monitor::enumerate()
         .unwrap_or_default()
         .into_iter()
         .enumerate()
-    {
+        .collect();
+    monitors.sort_by_key(|(_, monitor)| Some(monitor.as_raw_hmonitor()) != primary);
+
+    for (index, monitor) in monitors {
         let name = monitor
             .name()
             .unwrap_or_else(|_| format!("Tela {}", index + 1));
@@ -52,29 +64,50 @@ pub fn list() -> Vec<Source> {
             kind: "screen",
             name,
             thumbnail: monitor_thumbnail(HMONITOR(monitor.as_raw_hmonitor())),
+            icon: None,
+            minimized: false,
         });
     }
 
     let own = std::process::id();
-    for window in Window::enumerate().unwrap_or_default() {
-        let hwnd = HWND(window.as_raw_hwnd());
-        let title = window.title().unwrap_or_default();
-        if title.trim().is_empty()
-            || window_process(hwnd) == own
-            || unsafe { IsIconic(hwnd).as_bool() }
-            || cloaked(hwnd)
-        {
-            continue;
-        }
+    let windows: Vec<(HWND, String, bool)> = Window::enumerate()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|window| {
+            let hwnd = HWND(window.as_raw_hwnd());
+            let title = window.title().unwrap_or_default();
+            if title.trim().is_empty() || window_process(hwnd) == own || cloaked(hwnd) {
+                return None;
+            }
+            Some((hwnd, title, unsafe { IsIconic(hwnd).as_bool() }))
+        })
+        .collect();
+    let hidden: Vec<HWND> = windows
+        .iter()
+        .filter(|(_, _, minimized)| *minimized)
+        .map(|(hwnd, _, _)| *hwnd)
+        .collect();
+    let previews = minimized::previews(&hidden);
+    for (hwnd, name, minimized) in windows {
+        let thumbnail = if minimized {
+            previews.get(&(hwnd.0 as usize)).cloned().flatten()
+        } else if unsafe { IsHungAppWindow(hwnd).as_bool() } {
+            None
+        } else {
+            window_thumbnail(hwnd)
+        };
+        let icon = match thumbnail {
+            Some(_) => None,
+            None => process_icon(window_process(hwnd))
+                .map(|icon| format!("data:image/png;base64,{icon}")),
+        };
         sources.push(Source {
             id: format!("window:{}", hwnd.0 as usize),
             kind: "window",
-            name: title,
-            thumbnail: if unsafe { IsHungAppWindow(hwnd).as_bool() } {
-                None
-            } else {
-                window_thumbnail(hwnd)
-            },
+            name,
+            thumbnail,
+            icon,
+            minimized,
         });
     }
 
@@ -150,7 +183,7 @@ fn monitor_thumbnail(monitor: HMONITOR) -> Option<String> {
     }
 }
 
-fn window_thumbnail(hwnd: HWND) -> Option<String> {
+pub fn window_thumbnail(hwnd: HWND) -> Option<String> {
     let mut rect = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut rect) }.ok()?;
     unsafe {
@@ -245,9 +278,14 @@ unsafe fn snapshot(
 }
 
 fn encode(bgra: &[u8], width: u32, height: u32) -> Option<String> {
-    let rgb: Vec<u8> = bgra
-        .as_chunks::<4>()
-        .0
+    let pixels = bgra.as_chunks::<4>().0;
+    if pixels
+        .iter()
+        .all(|pixel| pixel[..3].iter().all(|&channel| channel < DARKEST))
+    {
+        return None;
+    }
+    let rgb: Vec<u8> = pixels
         .iter()
         .flat_map(|pixel| [pixel[2], pixel[1], pixel[0]])
         .collect();

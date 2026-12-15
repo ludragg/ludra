@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from "@/components/button/button.svelte";
+  import { pop } from "@/helpers/pop";
   import { t } from "@/i18n";
 
   let {
@@ -54,9 +55,10 @@
 
 <svelte:window {onkeydown} />
 
-<div class="confirm-dialog" role="presentation" {onpointerdown}>
+<div class="confirm-dialog" role="presentation" transition:pop {onpointerdown}>
   <div
     class="confirm-dialog__card"
+    transition:pop={{ card: true }}
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="confirm-dialog-title"

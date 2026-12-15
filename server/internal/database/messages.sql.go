@@ -311,7 +311,7 @@ func (q *Queries) GetMessageTarget(ctx context.Context, id string) (GetMessageTa
 }
 
 const getReplyTarget = `-- name: GetReplyTarget :one
-SELECT id, conversation_id, sender_id, kind, content, file_mime
+SELECT id, conversation_id, sender_id, kind, content, file_mime, file_name
 FROM messages
 WHERE id = $1::uuid
 `
@@ -323,6 +323,7 @@ type GetReplyTargetRow struct {
 	Kind           string
 	Content        string
 	FileMime       *string
+	FileName       *string
 }
 
 func (q *Queries) GetReplyTarget(ctx context.Context, id string) (GetReplyTargetRow, error) {
@@ -335,6 +336,7 @@ func (q *Queries) GetReplyTarget(ctx context.Context, id string) (GetReplyTarget
 		&i.Kind,
 		&i.Content,
 		&i.FileMime,
+		&i.FileName,
 	)
 	return i, err
 }

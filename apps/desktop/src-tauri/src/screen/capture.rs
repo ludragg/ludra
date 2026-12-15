@@ -18,12 +18,14 @@ const IDLE_INTERVAL: Duration = Duration::from_secs(1);
 const PREVIEW_INTERVAL: Duration = Duration::from_secs(1);
 const PREVIEW_FLOWING: Duration = Duration::from_millis(250);
 const SCALERS: usize = 2;
+const SMALLEST_SIDE: u32 = 128;
 
 fn epoch() -> Instant {
     static EPOCH: OnceLock<Instant> = OnceLock::new();
     *EPOCH.get_or_init(Instant::now)
 }
 
+#[derive(Clone)]
 pub struct Flags {
     pub bridge: Arc<Bridge>,
     pub watched: Arc<AtomicBool>,
@@ -40,6 +42,12 @@ struct Staged {
     height: u32,
     timestamp: u64,
     since: Instant,
+}
+
+pub struct Turn {
+    now: Instant,
+    legacy: bool,
+    streaming: bool,
 }
 
 pub struct Capture {
@@ -63,6 +71,76 @@ pub struct Capture {
 }
 
 impl Capture {
+    pub fn new(flags: Flags, device: ID3D11Device, context: ID3D11DeviceContext) -> Self {
+        Self {
+            bridge: flags.bridge,
+            watched: flags.watched,
+            publisher: flags.publisher,
+            handoff: flags.handoff,
+            app: flags.app,
+            device,
+            context,
+            max_width: flags.width,
+            max_height: flags.height,
+            interval: Duration::from_secs_f64(1.0 / f64::from(flags.fps.max(1))),
+            pace: Duration::ZERO,
+            next: None,
+            previewed: None,
+            readback: None,
+            staged: None,
+            native: Vec::new(),
+            software: false,
+        }
+    }
+
+    pub fn unpaced(mut self) -> Self {
+        self.interval = Duration::ZERO;
+        self
+    }
+
+    pub fn turn(&mut self) -> Option<Turn> {
+        let now = Instant::now();
+        let legacy = self.watched.load(Ordering::Relaxed);
+        let streaming = self.publisher.streaming();
+        self.due(now, legacy || streaming).then_some(Turn {
+            now,
+            legacy,
+            streaming,
+        })
+    }
+
+    pub fn process(
+        &mut self,
+        texture: &ID3D11Texture2D,
+        input: (u32, u32),
+        turn: &Turn,
+    ) -> Option<(u32, u32, u64)> {
+        if input.0 < SMALLEST_SIDE || input.1 < SMALLEST_SIDE {
+            return None;
+        }
+        let (width, height) = fit(input.0, input.1, self.max_width, self.max_height);
+        let timestamp = turn.now.duration_since(epoch()).as_micros() as u64;
+        self.encode(texture, input, (width, height), timestamp);
+        let deferred = !turn.legacy && turn.streaming;
+        if (width * height * 4) as usize > self.bridge.size()
+            || !self.preview_due(turn.now, turn.legacy, turn.streaming)
+            || !self.bridge.ready()
+        {
+            return None;
+        }
+
+        if !self.software
+            && self
+                .scale_on_gpu(texture, input, (width, height), timestamp, deferred)
+                .is_err()
+        {
+            self.software = true;
+            self.staged = None;
+            self.readback = None;
+        }
+        self.software.then_some((width, height, timestamp))
+    }
+
     fn due(&mut self, now: Instant, active: bool) -> bool {
         let interval = if active { self.interval } else { IDLE_INTERVAL };
         if self.pace != interval {
@@ -91,22 +169,25 @@ impl Capture {
         true
     }
 
-    fn encode(&mut self, frame: &Frame, size: (u32, u32), timestamp: u64) {
-        let input = (frame.width(), frame.height());
+    fn encode(
+        &mut self,
+        texture: &ID3D11Texture2D,
+        input: (u32, u32),
+        size: (u32, u32),
+        timestamp: u64,
+    ) {
         let handoff = self.handoff.clone();
         let mut guard = handoff.as_ref().map(|shared| {
             shared
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
         });
-        let carried = guard.as_mut().and_then(|handoff| {
-            handoff
-                .carry(&self.device, &self.context, frame.as_raw_texture())
-                .ok()
-        });
+        let carried = guard
+            .as_mut()
+            .and_then(|handoff| handoff.carry(&self.device, &self.context, texture).ok());
         let source = match &carried {
             Some(carried) => (carried.device, carried.context, carried.texture),
-            None => (&self.device, &self.context, frame.as_raw_texture()),
+            None => (&self.device, &self.context, texture),
         };
         let failed = render(
             &self.publisher,
@@ -125,7 +206,7 @@ impl Capture {
         }
     }
 
-    fn deliver(&mut self, wait: bool) {
+    pub fn deliver(&mut self, wait: bool) {
         let (Some(staged), Some(readback)) = (&self.staged, &self.readback) else {
             return;
         };
@@ -148,13 +229,12 @@ impl Capture {
 
     fn scale_on_gpu(
         &mut self,
-        frame: &Frame,
-        width: u32,
-        height: u32,
+        texture: &ID3D11Texture2D,
+        input: (u32, u32),
+        (width, height): (u32, u32),
         timestamp: u64,
         deferred: bool,
     ) -> windows::core::Result<()> {
-        let input = (frame.width(), frame.height());
         let rebuild = self
             .readback
             .as_ref()
@@ -173,7 +253,7 @@ impl Capture {
             return Ok(());
         }
         let readback = self.readback.as_ref().expect("readback exists");
-        readback.stage(&self.context, frame.as_raw_texture())?;
+        readback.stage(&self.context, texture)?;
         self.staged = Some(Staged {
             width,
             height,
@@ -256,26 +336,7 @@ impl GraphicsCaptureApiHandler for Capture {
     type Error = String;
 
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
-        let flags = ctx.flags;
-        Ok(Self {
-            bridge: flags.bridge,
-            watched: flags.watched,
-            publisher: flags.publisher,
-            handoff: flags.handoff,
-            app: flags.app,
-            device: ctx.device,
-            context: ctx.device_context,
-            max_width: flags.width,
-            max_height: flags.height,
-            interval: Duration::from_secs_f64(1.0 / f64::from(flags.fps.max(1))),
-            pace: Duration::ZERO,
-            next: None,
-            previewed: None,
-            readback: None,
-            staged: None,
-            native: Vec::new(),
-            software: false,
-        })
+        Ok(Self::new(ctx.flags, ctx.device, ctx.device_context))
     }
 
     fn on_frame_arrived(
@@ -283,39 +344,14 @@ impl GraphicsCaptureApiHandler for Capture {
         frame: &mut Frame,
         _control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
-        let now = Instant::now();
-        let legacy = self.watched.load(Ordering::Relaxed);
-        let streaming = self.publisher.streaming();
         self.deliver(false);
-        if !self.due(now, legacy || streaming) {
+        let Some(turn) = self.turn() else {
             return Ok(());
-        }
+        };
 
         let (input_width, input_height) = (frame.width(), frame.height());
-        if input_width == 0 || input_height == 0 {
-            return Ok(());
-        }
-        let (width, height) = fit(input_width, input_height, self.max_width, self.max_height);
-        let timestamp = now.duration_since(epoch()).as_micros() as u64;
-        self.encode(frame, (width, height), timestamp);
-        let deferred = !legacy && streaming;
-        if (width * height * 4) as usize > self.bridge.size()
-            || !self.preview_due(now, legacy, streaming)
-            || !self.bridge.ready()
-        {
-            return Ok(());
-        }
-
-        if !self.software
-            && self
-                .scale_on_gpu(frame, width, height, timestamp, deferred)
-                .is_err()
-        {
-            self.software = true;
-            self.staged = None;
-            self.readback = None;
-        }
-        if self.software {
+        let software = self.process(frame.as_raw_texture(), (input_width, input_height), &turn);
+        if let Some((width, height, timestamp)) = software {
             let Ok(mut buffer) = frame.buffer() else {
                 return Ok(());
             };

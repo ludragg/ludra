@@ -1,0 +1,223 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use tauri::Emitter;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindow};
+
+use super::frames::{self, Frames};
+use super::link::{Link, Texture};
+use super::{Slot, Target};
+use crate::screen::capture::{Capture, Flags};
+use crate::screen::desktop::Desktop;
+
+const FAILED_EVENT: &str = "screen-obs-failed";
+const ENDED_EVENT: &str = "screen-ended";
+const STARTING: Duration = Duration::from_secs(40);
+const LAUNCHES: u32 = 2;
+const RETRY: Duration = Duration::from_millis(250);
+const IDLE: Duration = Duration::from_millis(20);
+const SILENT: Duration = Duration::from_secs(3);
+const ATTEMPTS: u32 = 3;
+const LOST: u32 = 5;
+const LOOK: Duration = Duration::from_millis(100);
+
+pub struct Feed {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Feed {
+    pub fn start(
+        slot: Slot,
+        target: Target,
+        desktop: Arc<Desktop>,
+        flags: Flags,
+        fps: u32,
+    ) -> Option<Self> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = stop.clone();
+        let thread = thread::Builder::new()
+            .name("screen-obs".to_owned())
+            .spawn(move || {
+                if let Err(code) = run(&slot, target, &flags, fps, &stopped) {
+                    slot.clear();
+                    if !stopped.load(Ordering::Acquire) {
+                        let _ = flags.app.emit(FAILED_EVENT, code);
+                    }
+                }
+                if !stopped.load(Ordering::Acquire) && desktop.resume().is_err() {
+                    let _ = flags.app.emit(ENDED_EVENT, ());
+                }
+            })
+            .ok()?;
+        Some(Self {
+            stop,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Drop for Feed {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn connect(slot: &Slot, stop: &AtomicBool) -> Result<Arc<Link>, &'static str> {
+    if let Some(link) = slot.get() {
+        return Ok(link);
+    }
+    let opened = open(slot, stop);
+    if opened.is_err() {
+        slot.kill();
+    }
+    opened
+}
+
+fn open(slot: &Slot, stop: &AtomicBool) -> Result<Arc<Link>, &'static str> {
+    let since = Instant::now();
+    let mut launches = 0;
+    while !stop.load(Ordering::Acquire) {
+        if !slot.running() {
+            if launches == LAUNCHES {
+                return Err("blocked");
+            }
+            slot.launch()?;
+            launches += 1;
+        }
+        if let Some(link) = slot.id().and_then(Link::open) {
+            let link = Arc::new(link);
+            slot.set(link.clone());
+            return Ok(link);
+        }
+        if since.elapsed() >= STARTING {
+            return Err("blocked");
+        }
+        thread::sleep(RETRY);
+    }
+    Err("stopped")
+}
+
+fn closed(target: Target) -> bool {
+    match target {
+        Target::Window(window) => !unsafe { IsWindow(Some(HWND(window as *mut _))) }.as_bool(),
+        Target::Screen(_) => false,
+    }
+}
+
+fn minimized(target: Target) -> bool {
+    match target {
+        Target::Window(window) => unsafe { IsIconic(HWND(window as *mut _)) }.as_bool(),
+        Target::Screen(_) => false,
+    }
+}
+
+fn run(
+    slot: &Slot,
+    target: Target,
+    flags: &Flags,
+    fps: u32,
+    stop: &AtomicBool,
+) -> Result<(), &'static str> {
+    let Some(start) = target.start(fps) else {
+        slot.clear();
+        return Ok(());
+    };
+    let mut link = connect(slot, stop)?;
+    if link.send(&start).is_err() {
+        slot.clear();
+        link = connect(slot, stop)?;
+        link.send(&start).map_err(|_| "closed")?;
+    }
+
+    let mut source: Option<(Frames, Capture)> = None;
+    let mut game: Option<String> = None;
+    let mut looked: Option<Instant> = None;
+    let mut alive = Instant::now();
+    let mut arrived = false;
+    let mut silences = 0;
+    let mut failures = 0;
+
+    while !stop.load(Ordering::Acquire) {
+        if looked.is_none_or(|looked| looked.elapsed() >= LOOK) {
+            looked = Some(Instant::now());
+            if closed(target) {
+                let _ = flags.app.emit(ENDED_EVENT, ());
+                return Ok(());
+            }
+            if minimized(target) {
+                alive = Instant::now();
+            } else if alive.elapsed() > SILENT {
+                silences += 1;
+                if silences == if arrived { LOST } else { ATTEMPTS } {
+                    return Err("closed");
+                }
+                let restart = target.start(fps).ok_or("closed")?;
+                link.send(&restart).map_err(|_| "closed")?;
+                source = None;
+                game = None;
+                alive = Instant::now();
+            }
+            let front = target.game();
+            if front != game {
+                let command = format!("game\t{}", front.as_deref().unwrap_or_default());
+                link.send(&command).map_err(|_| "closed")?;
+                game = front;
+                alive = Instant::now();
+            }
+        }
+        let mut latest = None;
+        while let Some(texture) = link.receive().map_err(|_| "closed")? {
+            latest = Some(texture);
+        }
+        if let Some(Texture {
+            handle,
+            size,
+            adapter,
+        }) = latest
+        {
+            drop(source.take());
+            let opened = frames::device(adapter).and_then(|(device, context)| {
+                let frames = Frames::open(&device, &context, handle, size)?;
+                let capture = Capture::new(flags.clone(), device, context).unpaced();
+                Ok((frames, capture))
+            });
+            match opened {
+                Ok(opened) => {
+                    source = Some(opened);
+                    failures = 0;
+                }
+                Err(_) => {
+                    failures += 1;
+                    if failures == ATTEMPTS {
+                        return Err("graphics");
+                    }
+                }
+            }
+        }
+
+        match source.as_mut() {
+            Some((frames, capture)) => {
+                capture.deliver(false);
+                if let Some(texture) = frames.read() {
+                    alive = Instant::now();
+                    arrived = true;
+                    silences = 0;
+                    if let Some(turn) = capture.turn()
+                        && capture.process(texture, frames.size, &turn).is_some()
+                    {
+                        return Err("graphics");
+                    }
+                }
+            }
+            None => thread::sleep(IDLE),
+        }
+    }
+    Ok(())
+}

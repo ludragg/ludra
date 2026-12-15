@@ -1,17 +1,79 @@
 [
   {
+    "version": "0.8.0",
+    "notes": {
+      "pt": {
+        "features": [
+          "Assistam vídeos e lives do YouTube juntos na chamada, com fila, escolha de qualidade e legendas para cada pessoa.",
+          "Música com letra sincronizada, fila que dá para reordenar arrastando, playlists e mixes, e as mais tocadas quando nada está tocando.",
+          "Ligações em conversas diretas agora funcionam como as de grupo: dá para entrar e sair quando quiser, e música e vídeo também funcionam nelas.",
+          "Jogos em tela cheia agora aparecem na transmissão, usando o OBS que já vem dentro do Ludra. Não precisa instalar nem configurar nada, e por isso o instalador ficou maior.",
+          "Assista a uma transmissão e a um vídeo ao mesmo tempo, lado a lado.",
+          "Quem está fora da chamada vê a música que está tocando e pode entrar por ela.",
+          "Atalhos de teclado para silenciar e ensurdecer, em Configurações > Sistema > Atalhos.",
+          "Volume de voz e de transmissão acima de 100% ficou bem mais alto."
+        ],
+        "fixes": [
+          "A próxima música da fila não precisa mais de um clique para começar.",
+          "Os ícones de microfone e fone silenciados ficam em cima da foto em qualquer tamanho.",
+          "Ensurdecido, a borda de quem está falando não aparece mais.",
+          "Respostas a fotos, vídeos e áudios mostram o tipo do arquivo."
+        ]
+      },
+      "en": {
+        "features": [
+          "Watch YouTube videos and lives together in a call, with a queue and per-person quality and captions.",
+          "Music with synced lyrics, a queue you can reorder by dragging, playlists and mixes, and the most played songs when nothing is on.",
+          "Calls in direct messages now work like group calls: join and leave whenever you like, with music and video too.",
+          "Fullscreen games now show up in your stream, using the copy of OBS that ships inside Ludra. There is nothing to install or set up, and that is why the installer is bigger.",
+          "Watch a stream and a video at the same time, side by side.",
+          "People outside a call can see the song playing and join from it.",
+          "Keyboard shortcuts to mute and deafen, in Settings > System > Shortcuts.",
+          "Voice and stream volume above 100% is now much louder."
+        ],
+        "fixes": [
+          "The next song in the queue no longer needs a click to start.",
+          "The muted and deafened icons stay on the photo at any size.",
+          "While deafened, the speaking border no longer shows.",
+          "Replies to photos, videos and audio now show the kind of file."
+        ]
+      }
+    }
+  },
+  {
+    "version": "0.7.2",
+    "notes": {
+      "pt": {
+        "features": [
+          "Quando não dá para compartilhar a tela, o Ludra agora explica o motivo, e avisa quando a transmissão está sem o som do PC."
+        ],
+        "fixes": [
+          "Compartilhar tela voltou a funcionar no Windows 10 e no Windows 11 anterior ao 24H2. Nessas versões, o Windows mostra uma borda amarela em volta do que está sendo compartilhado.",
+          "Trocar de tela rapidamente durante a transmissão não mostra mais um erro falso."
+        ]
+      },
+      "en": {
+        "features": [
+          "When screen sharing can't start, Ludra now tells you why, and warns you when the stream has no PC sound."
+        ],
+        "fixes": [
+          "Screen sharing works again on Windows 10 and on Windows 11 before 24H2. On these versions, Windows draws a yellow border around what you share.",
+          "Quickly switching screens while streaming no longer shows a false error."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.7.1",
     "notes": {
       "pt": {
         "features": [
-          "A janela de música em chamadas em grupo agora abre logo abaixo do botão de música, sem escurecer o resto da tela, com animação de abertura e fechamento."
+          "A janela de música em chamadas em grupo agora abre e fecha com animação a partir do botão clicado."
         ],
         "fixes": []
       },
       "en": {
-        "features": [
-          "The group call music popup now opens right below the music button without dimming the rest of the app, with a smooth open and close animation."
-        ],
+        "features": ["The group call music popup now animates smoothly out from and back into the button you clicked."],
         "fixes": []
       }
     }
