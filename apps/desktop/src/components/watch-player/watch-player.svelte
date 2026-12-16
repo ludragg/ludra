@@ -96,7 +96,7 @@
       }
     }}
   ></div>
-  {#if video.buffering}
+  {#if video.buffering || (video.playing && !video.rolling)}
     <span class="watch-player__loading">{t("video.loading")}</span>
   {/if}
   {#key video.feedback}

@@ -35,8 +35,14 @@ SceneCollectionFile=Ludra
 [BasicWindow]
 SysTrayEnabled=true
 SysTrayWhenStarted=true
+PreviewEnabled=false
 ";
-const PROFILE: &str = "[General]
+const MIN_FPS: u32 = 30;
+const MAX_FPS: u32 = 120;
+
+fn profile_settings(fps: u32) -> String {
+    format!(
+        "[General]
 Name=Ludra
 
 [Video]
@@ -45,8 +51,15 @@ BaseCY=72
 OutputCX=128
 OutputCY=72
 FPSType=1
-FPSInt=120
-";
+FPSInt={}
+
+[Audio]
+SampleRate=48000
+ChannelSetup=Mono
+",
+        fps.clamp(MIN_FPS, MAX_FPS)
+    )
+}
 
 #[cfg(debug_assertions)]
 fn root() -> Option<PathBuf> {
@@ -60,13 +73,6 @@ fn root() -> Option<PathBuf> {
 
 fn binary(root: &Path) -> PathBuf {
     root.join("bin").join("64bit")
-}
-
-fn create(path: &Path, content: &str) -> io::Result<()> {
-    if path.is_file() {
-        return Ok(());
-    }
-    fs::write(path, content)
 }
 
 fn job() -> Option<usize> {
@@ -93,21 +99,21 @@ fn tie(process: &Child) {
     }
 }
 
-fn prepare(root: &Path) -> io::Result<()> {
+fn prepare(root: &Path, fps: u32) -> io::Result<()> {
     let config = root.join(r"config\obs-studio");
     let _ = fs::remove_dir_all(config.join(".sentinel"));
     let _ = fs::remove_dir_all(config.join("logs"));
     let profile = config.join(r"basic\profiles\Ludra");
     fs::create_dir_all(&profile)?;
-    create(&config.join("user.ini"), SETTINGS)?;
-    create(&profile.join("basic.ini"), PROFILE)
+    fs::write(config.join("user.ini"), SETTINGS)?;
+    fs::write(profile.join("basic.ini"), profile_settings(fps))
 }
 
-pub fn launch() -> Result<Child, &'static str> {
+pub fn launch(fps: u32) -> Result<Child, &'static str> {
     let root = root()
         .filter(|root| binary(root).join(EXECUTABLE).is_file() && root.join(PLUGIN).is_file())
         .ok_or("missing")?;
-    prepare(&root).map_err(|_| "install")?;
+    prepare(&root, fps).map_err(|_| "install")?;
     let folder = binary(&root);
     let process = Command::new(folder.join(EXECUTABLE))
         .current_dir(&folder)

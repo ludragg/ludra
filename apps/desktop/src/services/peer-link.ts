@@ -1,6 +1,7 @@
 import type { IceServer } from "@/protocol/ludra/v1/models_pb";
 import { SignalKind } from "@/protocol/ludra/v1/models_pb";
 import { onDeviceChange, route } from "@/services/audio-devices";
+import { acquireOutput, releaseOutput, useOutputDevice } from "@/services/audio-output";
 import { BitrateGuard } from "@/services/bitrate-guard";
 import { cameraCarrier, cameraEncoding } from "@/services/camera";
 import {
@@ -72,7 +73,8 @@ export class PeerLink {
   #iceServers: RTCIceServer[];
   #polite: boolean;
   #direct: boolean;
-  #context = new AudioContext();
+  #context = acquireOutput();
+  #source: MediaStreamAudioSourceNode | null = null;
   #analyser = this.#context.createAnalyser();
   #boost = this.#context.createGain();
   #limiter = createLimiter(this.#context);
@@ -442,7 +444,7 @@ export class PeerLink {
 
   async setOutputDevice(deviceId: string) {
     this.#outputDevice = deviceId;
-    await Promise.all([route(this.#remote, deviceId), route(this.#context, deviceId)]);
+    await Promise.all([route(this.#remote, deviceId), useOutputDevice(deviceId)]);
   }
 
   close() {
@@ -457,7 +459,10 @@ export class PeerLink {
     this.#connection.close();
     this.#remote.pause();
     this.#remote.srcObject = null;
-    this.#context.close();
+    this.#source?.disconnect();
+    this.#boost.disconnect();
+    this.#limiter.disconnect();
+    releaseOutput();
     this.#streams.clear();
     this.#classify();
   }
@@ -477,7 +482,7 @@ export class PeerLink {
   }
 
   async #reroute() {
-    await Promise.all([route(this.#remote, this.#outputDevice, true), route(this.#context, this.#outputDevice, true)]);
+    await route(this.#remote, this.#outputDevice, true);
     if (this.#connection.connectionState === "closed") {
       return;
     }
@@ -529,7 +534,9 @@ export class PeerLink {
   #play(stream: MediaStream) {
     this.#remote.srcObject = stream;
     this.#remote.play().catch(() => undefined);
+    this.#source?.disconnect();
     const source = this.#context.createMediaStreamSource(stream);
+    this.#source = source;
     source.connect(this.#analyser);
     source.connect(this.#boost).connect(this.#limiter);
     this.#applyVolume();

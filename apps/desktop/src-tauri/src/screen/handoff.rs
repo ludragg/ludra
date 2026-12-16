@@ -35,12 +35,14 @@ pub struct Carried<'a> {
     pub device: &'a ID3D11Device,
     pub context: &'a ID3D11DeviceContext,
     pub texture: &'a ID3D11Texture2D,
-    lock: &'a IDXGIKeyedMutex,
+    lock: Option<&'a IDXGIKeyedMutex>,
 }
 
 impl Drop for Carried<'_> {
     fn drop(&mut self) {
-        let _ = unsafe { self.lock.ReleaseSync(CAPTURED) };
+        if let Some(lock) = self.lock {
+            let _ = unsafe { lock.ReleaseSync(CAPTURED) };
+        }
     }
 }
 
@@ -84,16 +86,28 @@ impl Handoff {
         })
     }
 
-    pub fn carry(
-        &mut self,
+    pub fn device(&self) -> (ID3D11Device, ID3D11DeviceContext) {
+        (self.device.clone(), self.context.clone())
+    }
+
+    pub fn carry<'a>(
+        &'a mut self,
         device: &ID3D11Device,
         context: &ID3D11DeviceContext,
-        frame: &ID3D11Texture2D,
-    ) -> Result<Carried<'_>> {
+        frame: &'a ID3D11Texture2D,
+    ) -> Result<Carried<'a>> {
         if unsafe { self.device.GetDeviceRemovedReason() }.is_err() {
             *self = Self::new()?;
         }
         let owner = device.as_raw() as usize;
+        if owner == self.device.as_raw() as usize {
+            return Ok(Carried {
+                device: &self.device,
+                context: &self.context,
+                texture: frame,
+                lock: None,
+            });
+        }
         let mut layout = D3D11_TEXTURE2D_DESC::default();
         unsafe { frame.GetDesc(&mut layout) };
         let size = (layout.Width, layout.Height);
@@ -123,7 +137,7 @@ impl Handoff {
             device: &self.device,
             context: &self.context,
             texture: &link.target,
-            lock: &link.target_lock,
+            lock: Some(&link.target_lock),
         })
     }
 

@@ -62,6 +62,7 @@ export type Next = { verify: string } | { twoFactor: string } | null;
 
 const retryDelays = [1000, 2000, 4000, 8000, 15_000];
 const offlineAfter = 15_000;
+const maxCachedImages = 40;
 
 class ChatStore {
   user = $state<User | null>(null);
@@ -824,6 +825,13 @@ class ChatStore {
     return pending;
   }
 
+  releaseGifPreviews() {
+    for (const pending of this.#gifPreviews.values()) {
+      pending.then(URL.revokeObjectURL, () => undefined);
+    }
+    this.#gifPreviews.clear();
+  }
+
   async sendGif(id: string) {
     const conversationId = this.activeId;
     if (!conversationId || this.sending) {
@@ -876,10 +884,22 @@ class ChatStore {
 
   #loadImage(id: string) {
     let pending = this.#images.get(id);
-    if (!pending) {
+    if (pending) {
+      this.#images.delete(id);
+    } else {
       pending = this.#downloadImage(id);
       pending.catch(() => this.#images.delete(id));
-      this.#images.set(id, pending);
+    }
+    this.#images.set(id, pending);
+    for (const [oldest, cached] of this.#images) {
+      if (this.#images.size <= maxCachedImages) {
+        break;
+      }
+      this.#images.delete(oldest);
+      cached.then(
+        ({ url }) => URL.revokeObjectURL(url),
+        () => undefined,
+      );
     }
     return pending;
   }
@@ -1221,10 +1241,7 @@ class ChatStore {
       );
     }
     this.#images.clear();
-    for (const pending of this.#gifPreviews.values()) {
-      pending.then(URL.revokeObjectURL, () => undefined);
-    }
-    this.#gifPreviews.clear();
+    this.releaseGifPreviews();
     this.notice = notice;
   }
 }

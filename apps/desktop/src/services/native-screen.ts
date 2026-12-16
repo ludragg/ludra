@@ -90,6 +90,10 @@ function host(): WebviewHost | null {
   return (window as unknown as { chrome?: { webview?: WebviewHost } }).chrome?.webview ?? null;
 }
 
+export function prepareObs(fps: number) {
+  invoke("screen_prepare", { fps }).catch(() => undefined);
+}
+
 export function listScreenSources(): Promise<ScreenSource[]> {
   return invoke<ScreenSource[]>("screen_sources");
 }

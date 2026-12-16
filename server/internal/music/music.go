@@ -549,6 +549,13 @@ func (c *Client) lookupKnown(id string) (cachedTrack, bool) {
 	return entry, true
 }
 
+func (c *Client) IsCachedThumb(videoID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, ok := c.thumbs[videoID]
+	return ok
+}
+
 func (c *Client) keepThumb(id string, data []byte) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

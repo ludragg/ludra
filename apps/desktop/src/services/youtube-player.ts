@@ -58,6 +58,8 @@ const handshakeIntervalMs = 250;
 const handshakeFallbackMs = 1500;
 const playWatchdogIntervalMs = 1200;
 const reloadEveryTicks = 10;
+const bufferingReloadTicks = 30;
+const liveEndedTicks = 20;
 const endSlackSeconds = 3;
 const seekJumpMs = 1000;
 const unplayableErrors = new Set([100, 101, 150, 153]);
@@ -69,6 +71,7 @@ export class YouTubePlayer {
   onDuration: (itemId: string, durationSeconds: number) => void = () => {};
   onLive: (itemId: string) => void = () => {};
   onFrame: (report: FrameReport) => void = () => {};
+  onPlaying: (playing: boolean) => void = () => {};
 
   #frame: HTMLIFrameElement | null = null;
   #target: PlaybackTarget | null = null;
@@ -161,12 +164,22 @@ export class YouTubePlayer {
     this.#ready = false;
     this.#liveStream = false;
     this.#reportedDuration = 0;
+    if (this.#playerState === 1) {
+      this.onPlaying(false);
+    }
     this.#playerState = -1;
     this.#readyReportedItem = "";
     this.#errorReportedItem = "";
     this.#endedReportedItem = "";
     this.#resetSyncTracking();
     this.#lastVolumeFixAt = 0;
+  }
+
+  #resetState() {
+    if (this.#playerState === 1) {
+      this.onPlaying(false);
+    }
+    this.#playerState = -1;
   }
 
   #effectiveDuration(target: PlaybackTarget): number {
@@ -194,7 +207,7 @@ export class YouTubePlayer {
     this.#ready = false;
     this.#liveStream = false;
     this.#reportedDuration = 0;
-    this.#playerState = -1;
+    this.#resetState();
     this.#resetSyncTracking();
     this.#playerId++;
 
@@ -323,7 +336,7 @@ export class YouTubePlayer {
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
-        this.#playerState = -1;
+        this.#resetState();
         this.#command("cueVideoById", [
           live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: 0 },
         ]);
@@ -350,7 +363,7 @@ export class YouTubePlayer {
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
-        this.#playerState = -1;
+        this.#resetState();
         this.#command("cueVideoById", [
           live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: pauseSeconds },
         ]);
@@ -376,7 +389,7 @@ export class YouTubePlayer {
         if (this.#loadedVideoId !== target.videoId) {
           this.#loadedVideoId = target.videoId;
           this.#loadedItemId = target.itemId;
-          this.#playerState = -1;
+          this.#resetState();
           this.#command("cueVideoById", [
             live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: 0 },
           ]);
@@ -405,7 +418,7 @@ export class YouTubePlayer {
       if (this.#loadedVideoId !== target.videoId) {
         this.#loadedVideoId = target.videoId;
         this.#loadedItemId = target.itemId;
-        this.#playerState = -1;
+        this.#resetState();
         this.#command("loadVideoById", [
           live ? { videoId: target.videoId } : { videoId: target.videoId, startSeconds: expectedSeconds },
         ]);
@@ -460,12 +473,19 @@ export class YouTubePlayer {
       return;
     }
     this.#idleTicks++;
-    const reload = this.#idleTicks % reloadEveryTicks === 0;
+    const live = this.#isLive(target);
+    if (live && this.#playerState === 0) {
+      if (this.#idleTicks >= liveEndedTicks) {
+        this.#reportEnded(target.itemId);
+      }
+      return;
+    }
+    const every = this.#playerState === 3 ? bufferingReloadTicks : reloadEveryTicks;
+    const reload = this.#idleTicks % every === 0;
     const nudge = this.#playerState !== 3 && this.#idleTicks > 1 && this.#idleTicks < reloadEveryTicks;
     if (!reload && !nudge) {
       return;
     }
-    const live = this.#isLive(target);
     this.#applyVolume();
     if (reload || this.#loadedVideoId !== target.videoId) {
       this.#loadedVideoId = target.videoId;
@@ -484,7 +504,7 @@ export class YouTubePlayer {
   }
 
   #hasFinished(target: PlaybackTarget, expectedSeconds: number): boolean {
-    if (this.#playerState !== 0) {
+    if (this.#playerState !== 0 || this.#isLive(target)) {
       return false;
     }
     const duration = this.#effectiveDuration(target);
@@ -608,6 +628,9 @@ export class YouTubePlayer {
   #handleState(state: number) {
     const prevState = this.#playerState;
     this.#playerState = state;
+    if ((state === 1) !== (prevState === 1)) {
+      this.onPlaying(state === 1);
+    }
     if (this.#heard && state !== prevState) {
       const now = Date.now();
       const ran = prevState === 1 ? (now - this.#heard.at) / 1000 : 0;
@@ -643,7 +666,7 @@ export class YouTubePlayer {
       state === 0 &&
       target.phase === MusicPhase.PLAYING &&
       this.#loadedVideoId === target.videoId &&
-      !this.#liveStream
+      !this.#isLive(target)
     ) {
       const serverNow = now + target.clockOffsetMs;
       if (serverNow >= target.startedAtMs + 2000) {

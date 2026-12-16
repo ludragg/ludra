@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDeviceChange, route } from "@/services/audio-devices";
+  import { acquireOutput, releaseOutput, useOutputDevice } from "@/services/audio-output";
   import { createLimiter, volumeGain } from "@/services/volume-boost";
   import { preferences } from "@/stores/preferences.svelte";
 
@@ -13,14 +13,10 @@
     if (!stream) {
       return;
     }
-    const context = new AudioContext();
+    const context = acquireOutput();
     const node = context.createGain();
     const limiter = createLimiter(context);
-    route(context, preferences.values.outputDevice);
-    const unwatch = onDeviceChange(async () => {
-      await route(context, preferences.values.outputDevice, true);
-      context.resume().catch(() => undefined);
-    });
+    void useOutputDevice(preferences.values.outputDevice);
     const player = new Audio();
     player.muted = true;
     let source: MediaStreamAudioSourceNode | null = null;
@@ -36,11 +32,13 @@
     stream.addEventListener("addtrack", attach);
     output = { gain: node, limiter };
     return () => {
-      unwatch();
       stream.removeEventListener("addtrack", attach);
       output = null;
       player.srcObject = null;
-      context.close().catch(() => undefined);
+      source?.disconnect();
+      node.disconnect();
+      limiter.disconnect();
+      releaseOutput();
     };
   });
 

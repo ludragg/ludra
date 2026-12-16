@@ -4,7 +4,7 @@
   import { encoderOptions } from "@/helpers/encoder-options";
   import { pop } from "@/helpers/pop";
   import { t } from "@/i18n";
-  import { listScreenSources, type ScreenSource } from "@/services/native-screen";
+  import { listScreenSources, prepareObs, type ScreenSource } from "@/services/native-screen";
   import {
     allowedFrameRate,
     allowedMode,
@@ -73,6 +73,12 @@
   );
 
   hardwareEncoders().then((list) => (detected = list));
+
+  $effect(() => {
+    if (obs) {
+      prepareObs(untrack(() => shownFps));
+    }
+  });
 
   const available = $derived((sources ?? []).filter(({ minimized }) => obs || !minimized));
   const visible = $derived(available.filter(({ kind }) => kind === tab));

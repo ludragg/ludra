@@ -72,5 +72,6 @@ func writeImage(w http.ResponseWriter, image []byte) {
 	w.Header().Set("Content-Type", http.DetectContentType(image))
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	w.Write(image)
 }

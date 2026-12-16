@@ -49,6 +49,7 @@ type guard struct {
 	musicResolves       *limit.Limiter
 	musicResolvesHourly *limit.Limiter
 	musicControls       *limit.Limiter
+	thumbFetches        *limit.Limiter
 	profileReads        *limit.Limiter
 	bioChanges          *limit.Limiter
 	githubLinks         *limit.Limiter
@@ -90,6 +91,7 @@ func newGuard() *guard {
 		musicResolves:       limit.New(10, time.Minute),
 		musicResolvesHourly: limit.New(60, time.Hour),
 		musicControls:       limit.New(60, time.Minute),
+		thumbFetches:        limit.New(120, time.Minute),
 		profileReads:        limit.New(120, time.Minute),
 		bioChanges:          limit.New(20, 10*time.Minute),
 		githubLinks:         limit.New(5, 10*time.Minute),

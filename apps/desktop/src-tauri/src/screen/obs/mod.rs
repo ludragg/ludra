@@ -5,17 +5,23 @@ mod link;
 mod target;
 
 use std::process::Child;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub use feed::Feed;
 pub use target::Target;
 
 use link::Link;
 
+const UNUSED: Duration = Duration::from_secs(180);
+
 #[derive(Clone, Default)]
 pub struct Slot {
     link: Arc<Mutex<Option<Arc<Link>>>>,
     engine: Arc<Mutex<Option<Child>>>,
+    feeds: Arc<AtomicUsize>,
+    prepared: Arc<AtomicUsize>,
 }
 
 impl Slot {
@@ -47,12 +53,42 @@ impl Slot {
         }
     }
 
-    fn launch(&self) -> Result<(), &'static str> {
-        let process = engine::launch()?;
+    fn launch(&self, fps: u32) -> Result<(), &'static str> {
+        let process = engine::launch(fps)?;
         if let Ok(mut engine) = self.engine.lock() {
             *engine = Some(process);
         }
         Ok(())
+    }
+
+    pub fn prepare(&self, fps: u32) {
+        if self.get().is_some() || self.feeds.load(Ordering::Acquire) > 0 {
+            return;
+        }
+        if !self.running() && self.launch(fps).is_err() {
+            return;
+        }
+        let round = self.prepared.fetch_add(1, Ordering::AcqRel) + 1;
+        let slot = self.clone();
+        let _ = std::thread::Builder::new()
+            .name("screen-obs-idle".to_owned())
+            .spawn(move || {
+                std::thread::sleep(UNUSED);
+                if slot.prepared.load(Ordering::Acquire) == round
+                    && slot.feeds.load(Ordering::Acquire) == 0
+                    && slot.get().is_none()
+                {
+                    slot.kill();
+                }
+            });
+    }
+
+    fn enter(&self) {
+        self.feeds.fetch_add(1, Ordering::AcqRel);
+    }
+
+    fn leave(&self) {
+        self.feeds.fetch_sub(1, Ordering::AcqRel);
     }
 
     fn set(&self, link: Arc<Link>) {

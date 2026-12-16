@@ -1,10 +1,35 @@
 (() => {
   const params = new URLSearchParams(location.search);
+  const mode = params.get("ludra");
   if (
     location.hostname !== "www.youtube-nocookie.com" ||
     !location.pathname.startsWith("/embed/") ||
-    params.get("ludra") !== "watch"
+    (mode !== "watch" && mode !== "music")
   ) {
+    return;
+  }
+
+  if (mode === "music") {
+    const quiet = () => {
+      const node = document.createElement("style");
+      node.textContent = "#movie_player,video{visibility:hidden!important}";
+      document.documentElement.appendChild(node);
+    };
+    if (document.documentElement) {
+      quiet();
+    } else {
+      addEventListener("DOMContentLoaded", quiet);
+    }
+    let lowered = "";
+    setInterval(() => {
+      const target = document.getElementById("movie_player");
+      const id = target?.getVideoData?.().video_id;
+      if (!id || id === lowered || !target.getAvailableQualityLevels?.().length) {
+        return;
+      }
+      lowered = id;
+      target.setPlaybackQualityRange("tiny", "tiny");
+    }, 1000);
     return;
   }
 

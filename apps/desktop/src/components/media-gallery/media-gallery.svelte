@@ -6,6 +6,7 @@
   import { playableTypes } from "@/helpers/files";
   import { copyMenu } from "@/helpers/image-menu";
   import { Thumbnail } from "@/helpers/rendition.svelte";
+  import { trackPoster } from "@/helpers/video-poster.svelte";
   import { t } from "@/i18n";
   import type { Message } from "@/protocol/ludra/v1/models_pb";
   import { files } from "@/stores/files.svelte";
@@ -20,6 +21,7 @@
   const video = $derived(playableTypes.has(first.file!.mime));
   const source = $derived(local ? convertFileSrc(local) : null);
   const thumbnail = new Thumbnail(() => (video ? null : local));
+  const poster = trackPoster(() => (video ? source : null));
   const censored = $derived(first.file!.censored && uncensored !== first.id);
   const covered = $derived(censored && (video ? source : thumbnail.url) !== null);
 
@@ -42,13 +44,15 @@
   <div class="media-gallery__frame">
     <button type="button" class="media-gallery__main" aria-label={t("chat.openGallery")} onclick={() => (opened = 0)}>
       {#if source && video}
-        <video
-          class="media-gallery__media"
-          class:media-gallery__media--blurred={censored}
-          src="{source}#t=0.1"
-          preload="metadata"
-          muted
-        ></video>
+        {#if poster.current}
+          <img
+            class="media-gallery__media"
+            class:media-gallery__media--blurred={censored}
+            src={poster.current.url}
+            alt=""
+            draggable="false"
+          />
+        {/if}
         {#if !censored}
           <span class="media-gallery__play">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

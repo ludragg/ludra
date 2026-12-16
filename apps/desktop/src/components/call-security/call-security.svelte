@@ -53,7 +53,9 @@
     <rect x="4" y="11" width="16" height="10" rx="2" />
     <path d="M8 11V7a4 4 0 0 1 8 0v4" />
   </svg>
-  {changed.length > 0 ? t("security.changed", { name: changed[0].name }) : t("security.encrypted")}
+  <span class="call-security__label">
+    {changed.length > 0 ? t("security.changed", { name: changed[0].name }) : t("security.encrypted")}
+  </span>
 </button>
 
 {#if open}
@@ -98,6 +100,11 @@
 
   .call-security:hover {
     color: var(--muted-color);
+  }
+
+  .call-security__label {
+    position: relative;
+    top: 1px;
   }
 
   .call-security svg {

@@ -10,6 +10,8 @@ use crate::private::Private;
 
 const IDLE: Duration = Duration::from_millis(20);
 const MAX_FPS: u32 = 240;
+const SETTLE: Duration = Duration::from_millis(1000);
+const GRACE: Duration = Duration::from_millis(1500);
 
 struct Capture {
     api: &'static Api,
@@ -20,6 +22,8 @@ struct Capture {
     fixed: Option<(u32, u32)>,
     interval: Duration,
     next: Instant,
+    shown_at: Option<Instant>,
+    hidden_at: Option<Instant>,
 }
 
 impl Capture {
@@ -40,25 +44,38 @@ impl Capture {
             fixed: (width > 0 && height > 0).then_some((width, height)),
             interval: Duration::from_secs_f64(1.0 / f64::from(fps)),
             next: Instant::now(),
+            shown_at: None,
+            hidden_at: None,
         })
     }
 
     fn step(&mut self, pipe: &Pipe) -> windows::core::Result<()> {
         let canvas = &mut self.canvas;
         let fixed = self.fixed;
+        let now = Instant::now();
         let drawn = self.game.draw(|source| canvas.draw(source, fixed));
         let created = match drawn {
             Some(created) => {
-                self.base = None;
+                self.hidden_at = None;
+                let since = *self.shown_at.get_or_insert(now);
+                if now.duration_since(since) >= SETTLE {
+                    self.base = None;
+                }
                 created
             }
             None => {
-                if self.base.is_none() {
-                    self.base = self.origin.open(self.api);
+                self.shown_at = None;
+                let lost = *self.hidden_at.get_or_insert(now);
+                if self.base.is_none() && now.duration_since(lost) < GRACE {
+                    false
+                } else {
+                    if self.base.is_none() {
+                        self.base = self.origin.open(self.api);
+                    }
+                    self.base
+                        .as_ref()
+                        .is_some_and(|base| canvas.draw(base.source(), fixed))
                 }
-                self.base
-                    .as_ref()
-                    .is_some_and(|base| canvas.draw(base.source(), fixed))
             }
         };
         if created && let Some(shared) = &self.canvas.shared {
