@@ -27,6 +27,7 @@ services:
       LUDRA_ADDR: ${LUDRA_ADDR:-127.0.0.1:8080}
       LUDRA_DATABASE_URL: postgres://ludra:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-5432}/ludra?sslmode=disable
       LUDRA_TRUSTED_PROXIES: ${LUDRA_TRUSTED_PROXIES:-127.0.0.1/32}
+      LUDRA_PUBLIC_URL: ${LUDRA_PUBLIC_URL:-https://${LUDRA_DOMAIN}}
     depends_on:
       postgres:
         condition: service_healthy

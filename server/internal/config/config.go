@@ -19,6 +19,8 @@ type Config struct {
 	YouTubeKey  string
 	GitHubID    string
 	GitHubRepo  string
+	SteamKey    string
+	PublicURL   string
 	Mail        mail.Config
 	Turn        voice.Config
 }
@@ -34,6 +36,8 @@ func Load() Config {
 		YouTubeKey:  env("LUDRA_YOUTUBE_KEY", ""),
 		GitHubID:    env("LUDRA_GITHUB_CLIENT_ID", ""),
 		GitHubRepo:  env("LUDRA_GITHUB_REPO", "ludragg/ludra"),
+		SteamKey:    strings.TrimSpace(env("LUDRA_STEAM_KEY", "")),
+		PublicURL:   strings.TrimRight(strings.TrimSpace(env("LUDRA_PUBLIC_URL", "")), "/"),
 		Mail: mail.Config{
 			Host:     env("LUDRA_SMTP_HOST", ""),
 			Port:     env("LUDRA_SMTP_PORT", "587"),

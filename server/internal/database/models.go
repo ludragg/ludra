@@ -141,6 +141,43 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
+type SteamCs2Stat struct {
+	UserID          string
+	Status          string
+	Failed          bool
+	Kills           *int64
+	Deaths          *int64
+	Headshots       *int64
+	MatchesPlayed   *int64
+	MatchesWon      *int64
+	PlaytimeSeconds *int64
+	Damage          *int64
+	RoundsPlayed    *int64
+	RoundsWon       *int64
+	ShotsFired      *int64
+	ShotsHit        *int64
+	Mvps            *int64
+	Weapons         []byte
+	Maps            []byte
+	StatsUpdatedAt  *time.Time
+	CheckedAt       time.Time
+}
+
+type SteamLink struct {
+	UserID      string
+	SteamID     string
+	PersonaName string
+	ProfileUrl  string
+	LinkedAt    time.Time
+}
+
+type SteamOwnedGame struct {
+	UserID    string
+	Status    string
+	Games     []byte
+	CheckedAt time.Time
+}
+
 type User struct {
 	ID                    string
 	Username              string
@@ -161,6 +198,17 @@ type User struct {
 	ConnectionsVisibility string
 	Away                  bool
 	ActivityVisibility    *string
+}
+
+type UserGameWall struct {
+	UserID           string
+	FavoriteGameID   string
+	FavoriteGameName string
+	FavoriteNote     string
+	FavoriteTags     []string
+	LikedGames       []byte
+	UpdatedAt        time.Time
+	HiddenStatsGames []string
 }
 
 type VerificationCode struct {

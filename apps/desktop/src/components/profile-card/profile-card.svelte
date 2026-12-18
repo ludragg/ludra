@@ -3,12 +3,14 @@
   import Avatar from "@/components/avatar/avatar.svelte";
   import GithubMark from "@/components/github-mark/github-mark.svelte";
   import Status from "@/components/status/status.svelte";
+  import SteamMark from "@/components/steam-mark/steam-mark.svelte";
   import { openExternal } from "@/helpers/external";
   import { Hover } from "@/helpers/hover.svelte";
   import { t } from "@/i18n";
   import type { Presence, Profile } from "@/protocol/ludra/v1/models_pb";
   import { animationUrl, bannerUrl } from "@/services/server";
-  import type { Person } from "@/stores/profiles.svelte";
+  import { chat } from "@/stores/chat.svelte";
+  import { profiles, type Person } from "@/stores/profiles.svelte";
   import ProfileBadges from "./profile-badges.svelte";
 
   let {
@@ -47,6 +49,21 @@
   });
   const banner = $derived(profile?.banner ? bannerUrl(person.id, profile.banner) : null);
   const animation = $derived(profile?.animation ? animationUrl(person.id, profile.animation) : null);
+  const steam = $derived(profile?.steam);
+  const hasStats = $derived(!!steam?.cs2);
+  const hasWall = $derived(!!profile?.gameWall?.favorite?.id || (profile?.gameWall?.liked.length ?? 0) > 0);
+  const self = $derived(person.id === chat.user?.id);
+  const showGames = $derived(!!steam);
+  const gamesOnlyStats = $derived(hasStats && !hasWall && !self);
+  const headingShift = $derived.by(() => {
+    if (profile?.github && showGames) {
+      return "double";
+    }
+    if (profile?.github || showGames) {
+      return "single";
+    }
+    return "none";
+  });
 </script>
 
 {#snippet status()}
@@ -74,7 +91,11 @@
         <Avatar {user} size="fill" />
       {/if}
     </div>
-    <div class="profile-card__heading" class:profile-card__heading--linked={!!profile?.github}>
+    <div
+      class="profile-card__heading"
+      class:profile-card__heading--single={headingShift === "single"}
+      class:profile-card__heading--double={headingShift === "double"}
+    >
       {#if name}
         {@render name(status)}
       {:else}
@@ -83,18 +104,33 @@
           {@render status()}
         </div>
       {/if}
-      {#if profile?.github}
-        <a
-          class="profile-card__github"
-          href="https://github.com/{encodeURIComponent(profile.github)}"
-          target="_blank"
-          rel="noreferrer"
-          aria-label={t("profile.github", { name: user.username })}
-          data-tooltip="github.com/{profile.github}"
-          onclick={openExternal}
-        >
-          <GithubMark />
-        </a>
+      {#if profile?.github || showGames}
+        <div class="profile-card__links">
+          {#if profile?.github}
+            <a
+              class="profile-card__link profile-card__link--github"
+              href="https://github.com/{encodeURIComponent(profile.github)}"
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t("profile.github", { name: user.username })}
+              data-tooltip="github.com/{profile.github}"
+              onclick={openExternal}
+            >
+              <GithubMark />
+            </a>
+          {/if}
+          {#if showGames}
+            <button
+              type="button"
+              class="profile-card__link"
+              aria-label={gamesOnlyStats ? t("profile.gamesStatsTitle") : t("profile.openGames")}
+              data-tooltip={gamesOnlyStats ? t("profile.gamesStatsTitle") : t("profile.openGames")}
+              onclick={() => profiles.openGames(user, gamesOnlyStats ? "stats" : "wall")}
+            >
+              <SteamMark />
+            </button>
+          {/if}
+        </div>
       {/if}
     </div>
     {#if failed && !profile}
@@ -159,10 +195,10 @@
     position: relative;
     min-height: 0;
     flex-grow: 1;
-    padding: 20px 16px 0;
+    padding: 20px calc(var(--spacing-unit) * 2) 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--spacing-unit);
   }
 
   .profile-card__content :global(.status) {
@@ -193,32 +229,52 @@
     min-width: 0;
   }
 
-  .profile-card__heading--linked {
+  .profile-card__heading--single {
     padding-right: 40px;
   }
 
-  .profile-card__github {
+  .profile-card__heading--double {
+    padding-right: 76px;
+  }
+
+  .profile-card__links {
     position: absolute;
     top: 7px;
     right: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .profile-card__link {
     width: 30px;
     height: 30px;
+    padding: 0;
     display: grid;
     place-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--border-color);
     border-radius: 8px;
     background: var(--surface-color);
     color: var(--muted-color);
-    transition: background ease 0.1s;
+    transition:
+      background ease 0.12s,
+      opacity ease 0.12s;
   }
 
-  .profile-card__github:hover {
-    background: rgba(255, 255, 255, 0.12);
+  .profile-card__link:hover {
+    background: var(--hover-color);
   }
 
-  .profile-card__github > :global(svg) {
+  .profile-card__link:active {
+    opacity: var(--active-opacity);
+  }
+
+  .profile-card__link > :global(svg) {
     width: 17px;
     height: 17px;
+  }
+
+  .profile-card__link--github > :global(svg) {
     translate: -0.5px 0;
   }
 
@@ -226,7 +282,7 @@
     padding-right: 0;
   }
 
-  .profile-card__heading:has(:global(form)) .profile-card__github {
+  .profile-card__heading:has(:global(form)) .profile-card__links {
     display: none;
   }
 

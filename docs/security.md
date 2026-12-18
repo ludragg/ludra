@@ -92,3 +92,16 @@ but the pinned Tauri CLI. Details, required repository settings and how to verif
 - Third-party actions in the release and cache workflows are pinned to a commit SHA. Keep it that way when updating
   them, and check the new commit before pinning it.
 - Keep dependencies few. Every package and crate runs with the developer's and CI's permissions.
+
+## Steam OpenID 2.0 and Web API key
+
+- Steam linking starts on the server (`ConnectSteam`) with a 256-bit random, single-use, 10-minute `state` token bound
+  to the signed-in Ludra `user_id`. The desktop app never sends a SteamID.
+- `GET /auth/steam/callback` consumes the state token once, verifies `openid.ns`, `openid.mode`, `openid.op_endpoint`,
+  exact `openid.return_to`, `openid.claimed_id == openid.identity` against `https://steamcommunity.com/openid/id/<17 digits>`,
+  required `openid.signed` fields, fresh non-replayed `openid.response_nonce`, and server-to-server `check_authentication`
+  requiring `is_valid:true`.
+- `steam_links.steam_id` is unique so one Steam account can only be linked to one Ludra account.
+- `LUDRA_STEAM_KEY` is only used server-side with redirects disabled and URL error redaction so it never reaches the
+  desktop app or logs. Profile reads enforce `connections_visibility` on the server before querying or returning Steam
+  links and CS2 stats.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Sidebar } from "@/components";
+  import Cs2StatsDialog from "@/components/cs2-stats/cs2-stats-dialog.svelte";
   import DropZone from "@/components/drop-zone/drop-zone.svelte";
   import ProfilePopup from "@/components/profile-popup/profile-popup.svelte";
   import ServerBar from "@/components/server-bar/server-bar.svelte";
@@ -65,6 +66,7 @@
 {/if}
 
 <ProfilePopup />
+<Cs2StatsDialog />
 
 {#if groupCall.watchingId}
   <StreamAudio stream={groupCall.screen} userId={groupCall.watchingId} />

@@ -15,50 +15,57 @@ import (
 	"ludra/internal/chat"
 	"ludra/internal/failure"
 	"ludra/internal/friends"
+	"ludra/internal/games"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/history"
 	"ludra/internal/music"
 	"ludra/internal/protocol"
+	"ludra/internal/steam"
 	"ludra/internal/unfurl"
 	"ludra/internal/voice"
 )
 
 const (
-	maxFrameSize      = 64 << 10
-	signedInFrameSize = 1 << 20
-	sendBuffer        = 64
-	writeTimeout      = 5 * time.Second
-	pingInterval      = 10 * time.Second
-	pingTimeout       = 10 * time.Second
+	maxFrameSize          = 64 << 10
+	signedInFrameSize     = 1 << 20
+	sendBuffer            = 64
+	maxTrailerConcurrency = 6
+	writeTimeout          = 5 * time.Second
+	pingInterval          = 10 * time.Second
+	pingTimeout           = 10 * time.Second
 )
 
 type session struct {
-	conn       *websocket.Conn
-	hub        *hub
-	guard      *guard
-	chat       *chat.Service
-	friends    *friends.Service
-	account    *account.Service
-	relay      *voice.Relay
-	rooms      *rooms
-	musicRooms *musicRooms
-	videoRooms *musicRooms
-	ip         string
-	previews   *unfurl.Fetcher
-	gifs       *gifs.Client
-	music      *music.Client
-	history    *history.Service
-	github     *github.Service
-	user       *protocol.User
-	sessionID  string
-	challenge  *account.Challenge
-	expires    time.Time
-	handling   atomic.Bool
-	receiving  atomic.Bool
-	later      []*protocol.ServerFrame
-	upload     *imageUpload
-	send       chan []byte
+	conn        *websocket.Conn
+	hub         *hub
+	guard       *guard
+	chat        *chat.Service
+	friends     *friends.Service
+	account     *account.Service
+	relay       *voice.Relay
+	rooms       *rooms
+	musicRooms  *musicRooms
+	videoRooms  *musicRooms
+	ip          string
+	previews    *unfurl.Fetcher
+	gifs        *gifs.Client
+	music       *music.Client
+	history     *history.Service
+	github      *github.Service
+	steam       *steam.Service
+	games       *games.Service
+	checkFriend func(ctx context.Context, userID, friendID string) (friends.Friend, error)
+	user        *protocol.User
+	sessionID   string
+	challenge   *account.Challenge
+	expires     time.Time
+	handling    atomic.Bool
+	receiving   atomic.Bool
+	later       []*protocol.ServerFrame
+	upload      *imageUpload
+	send        chan []byte
+	trailerSem  chan struct{}
 }
 
 func (s *session) run(ctx context.Context) {
@@ -412,22 +419,57 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		if !s.guard.profileReads.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
-		return s.connections(ctx, s.github.State)
+		return s.getConnections(ctx)
 	case *protocol.ClientFrame_ConnectGithub:
 		if !s.guard.githubLinks.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
-		return s.connections(ctx, s.github.Connect)
+		return s.githubConnections(ctx, s.github.Connect)
 	case *protocol.ClientFrame_CancelGithub:
 		if !s.guard.profileReads.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
-		return s.connections(ctx, s.github.Cancel)
+		return s.githubConnections(ctx, s.github.Cancel)
 	case *protocol.ClientFrame_DisconnectGithub:
 		if !s.guard.profileReads.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
-		return s.connections(ctx, s.github.Disconnect)
+		return s.githubConnections(ctx, s.github.Disconnect)
+	case *protocol.ClientFrame_ConnectSteam:
+		if !s.guard.steamLinks.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.steamConnections(ctx, s.steam.Connect)
+	case *protocol.ClientFrame_CancelSteam:
+		if !s.guard.profileReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.steamConnections(ctx, s.steam.Cancel)
+	case *protocol.ClientFrame_DisconnectSteam:
+		if !s.guard.profileReads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.steamConnections(ctx, s.steam.Disconnect)
+	case *protocol.ClientFrame_SearchGames:
+		if !s.guard.gameSearches.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.searchGames(ctx, payload.SearchGames)
+	case *protocol.ClientFrame_SetGameWall:
+		if !s.guard.gameWallChanges.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.setGameWall(ctx, payload.SetGameWall)
+	case *protocol.ClientFrame_GetGameDetails:
+		if !s.guard.gameDetails.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.getGameDetails(ctx, payload.GetGameDetails)
+	case *protocol.ClientFrame_GetGameTrailer:
+		if !s.guard.gameTrailers.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.getGameTrailer(ctx, frame.RequestId, payload.GetGameTrailer)
 	case *protocol.ClientFrame_CallSignal:
 		return s.relaySignal(payload.CallSignal)
 	case *protocol.ClientFrame_CreateGroup:

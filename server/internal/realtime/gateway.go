@@ -15,11 +15,13 @@ import (
 	"ludra/internal/account"
 	"ludra/internal/chat"
 	"ludra/internal/friends"
+	"ludra/internal/games"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/history"
 	"ludra/internal/music"
 	"ludra/internal/protocol"
+	"ludra/internal/steam"
 	"ludra/internal/unfurl"
 	"ludra/internal/voice"
 )
@@ -41,6 +43,8 @@ type Gateway struct {
 	music      *music.Client
 	history    *history.Service
 	github     *github.Service
+	steam      *steam.Service
+	games      *games.Service
 	pending    *atomic.Int32
 }
 
@@ -54,6 +58,8 @@ func NewGateway(
 	musicClient *music.Client,
 	plays *history.Service,
 	links *github.Service,
+	steamLinks *steam.Service,
+	gameCatalog *games.Service,
 	origins []string,
 	proxies []netip.Prefix,
 ) *Gateway {
@@ -81,8 +87,32 @@ func NewGateway(
 	}
 
 	links.Notify(func(userID string, state github.State) {
-		hub.publish([]string{userID}, connectionsFrame(state), nil)
+		var stState steam.State
+		if steamLinks != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+			defer cancel()
+			if fetched, err := steamLinks.State(ctx, userID); err == nil {
+				stState = fetched
+			} else {
+				stState.Available = steamLinks.Available()
+			}
+		}
+		hub.publish([]string{userID}, connectionsFrame(state, stState), nil)
 	})
+
+	if steamLinks != nil {
+		steamLinks.Notify(func(userID string, state steam.State) {
+			var ghState github.State
+			if links != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+				defer cancel()
+				if fetched, err := links.State(ctx, userID); err == nil {
+					ghState = fetched
+				}
+			}
+			hub.publish([]string{userID}, connectionsFrame(ghState, state), nil)
+		})
+	}
 
 	var (
 		roomMgr  *rooms
@@ -178,6 +208,8 @@ func NewGateway(
 		music:      musicClient,
 		history:    plays,
 		github:     links,
+		steam:      steamLinks,
+		games:      gameCatalog,
 		pending:    pending,
 	}
 }
@@ -228,7 +260,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		gifs:       g.gifs,
 		music:      g.music,
 		github:     g.github,
+		steam:      g.steam,
+		games:      g.games,
 		send:       make(chan []byte, sendBuffer),
+		trailerSem: make(chan struct{}, maxTrailerConcurrency),
 	}
 	s.run(r.Context())
 }

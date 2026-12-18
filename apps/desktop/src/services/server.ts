@@ -21,3 +21,11 @@ export function animationUrl(userId: string, animation: string): string {
 export function bannerUrl(userId: string, banner: string): string {
   return `${httpBase}/banners/${userId}?v=${banner}`;
 }
+
+export function gameCoverUrl(gameId: string): string {
+  return `${httpBase}/game-covers/${encodeURIComponent(gameId)}`;
+}
+
+export function gameMediaUrl(gameId: string, kind: "hero" | "shot" | "trailer", index = 0): string {
+  return `${httpBase}/game-media/${encodeURIComponent(gameId)}/${kind}/${index}`;
+}

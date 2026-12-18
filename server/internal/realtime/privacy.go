@@ -121,7 +121,11 @@ func (s *session) allowedBy(ctx context.Context, ownerID, visibility string) (bo
 		return false, nil
 	}
 
-	_, err := s.friends.Get(ctx, s.user.Id, ownerID)
+	lookup := s.checkFriend
+	if lookup == nil {
+		lookup = s.friends.Get
+	}
+	_, err := lookup(ctx, s.user.Id, ownerID)
 	if errors.Is(err, friends.ErrNotFriends) {
 		return false, nil
 	}

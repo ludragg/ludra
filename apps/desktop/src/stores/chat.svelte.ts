@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { t } from "@/i18n";
 import type { CodePurpose } from "@/protocol/ludra/v1/client_pb";
+import type { GameLibraryStatus, GameTrailerData } from "@/protocol/ludra/v1/server_pb";
 import {
   ConversationKind,
   FriendState,
@@ -9,6 +11,9 @@ import {
   ProfileImageKind,
   type Conversation,
   type Friend,
+  type GameDetails,
+  type GameEntry,
+  type GameWallSchema,
   type GroupCall,
   type Message,
   type Profile,
@@ -606,6 +611,22 @@ class ChatStore {
 
   setBio(bio: string): Promise<Profile> {
     return this.#client!.setBio(bio);
+  }
+
+  searchGames(query: string): Promise<{ games: GameEntry[]; status: GameLibraryStatus }> {
+    return this.#client!.searchGames(query);
+  }
+
+  setGameWall(wall: MessageInitShape<typeof GameWallSchema>): Promise<Profile> {
+    return this.#client!.setGameWall(wall);
+  }
+
+  gameDetails(id: string, locale: string): Promise<GameDetails> {
+    return this.#client!.getGameDetails(id, locale);
+  }
+
+  gameTrailer(id: string, index: number, track = "", segment = 0): Promise<GameTrailerData> {
+    return this.#client!.getGameTrailer(id, index, track, segment);
   }
 
   async setAnimatedAvatar(animation: Uint8Array, still: Uint8Array, crop: Area): Promise<Profile> {

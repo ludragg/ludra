@@ -9,5 +9,17 @@ export function openExternal(event: MouseEvent) {
   }
 
   event.preventDefault();
-  openUrl((event.currentTarget as HTMLAnchorElement).href);
+  const href = (event.currentTarget as HTMLAnchorElement).href;
+  if (!href) {
+    return;
+  }
+  void openUrl(href).catch(() => {});
+}
+
+export function openExternalUrl(url: string) {
+  if (isTauri()) {
+    void openUrl(url).catch(() => {});
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
 }
