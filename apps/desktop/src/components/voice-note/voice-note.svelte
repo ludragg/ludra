@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { loudness } from "@/helpers/loudness";
+  import { valueTip } from "@/helpers/value-tip";
   import FolderButton from "@/components/folder-button/folder-button.svelte";
   import { audioDuration } from "@/helpers/audio-duration";
   import { clock } from "@/helpers/time";
@@ -68,7 +70,7 @@
 
   $effect(() => {
     if (audio) {
-      audio.volume = volume;
+      audio.volume = loudness(volume);
     }
   });
 
@@ -127,7 +129,7 @@
   function changeVolume(event: Event) {
     volume = Number((event.currentTarget as HTMLInputElement).value);
     if (audio) {
-      audio.volume = volume;
+      audio.volume = loudness(volume);
       audio.muted = volume === 0;
     }
   }
@@ -251,11 +253,12 @@
       type="range"
       min="0"
       max="1"
-      step="0.05"
+      step="0.01"
       value={muted ? 0 : volume}
       style:--fill="{(muted ? 0 : volume) * 100}%"
       disabled={!source}
       aria-label={t("chat.volume")}
+      {@attach valueTip(100)}
       oninput={changeVolume}
     />
   </div>

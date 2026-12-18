@@ -67,30 +67,39 @@ type Client struct {
 	apiKey  string
 	fetcher *unfurl.Fetcher
 
-	mu         sync.Mutex
-	queries    map[string]cachedSearch
-	known      map[string]cachedTrack
-	thumbs     map[string][]byte
-	thumbOrder []string
-	thumbBytes int
-	playlists  map[string]cachedPlaylist
-	kinds      map[string]cachedKind
-	lyrics     map[string]cachedLyrics
-	lives      map[string]cachedLive
-	lyricsWork singleflight.Group
+	mu             sync.Mutex
+	queries        map[string]cachedSearch
+	known          map[string]cachedTrack
+	thumbs         map[string][]byte
+	thumbOrder     []string
+	thumbBytes     int
+	playlists      map[string]cachedPlaylist
+	kinds          map[string]cachedKind
+	lyrics         map[string]cachedLyrics
+	lives          map[string]cachedLive
+	streams        map[string]cachedStream
+	spotifyMatches map[string]spotifyMatch
+	lyricsWork     singleflight.Group
+	streamWork     singleflight.Group
+
+	twitchID     string
+	twitchSecret string
+	twitchAccess twitchToken
 }
 
 func New(apiKey string, fetcher *unfurl.Fetcher) *Client {
 	return &Client{
-		apiKey:    strings.TrimSpace(apiKey),
-		fetcher:   fetcher,
-		queries:   make(map[string]cachedSearch),
-		known:     make(map[string]cachedTrack),
-		thumbs:    make(map[string][]byte),
-		playlists: make(map[string]cachedPlaylist),
-		kinds:     make(map[string]cachedKind),
-		lyrics:    make(map[string]cachedLyrics),
-		lives:     make(map[string]cachedLive),
+		apiKey:         strings.TrimSpace(apiKey),
+		fetcher:        fetcher,
+		queries:        make(map[string]cachedSearch),
+		known:          make(map[string]cachedTrack),
+		thumbs:         make(map[string][]byte),
+		playlists:      make(map[string]cachedPlaylist),
+		kinds:          make(map[string]cachedKind),
+		lyrics:         make(map[string]cachedLyrics),
+		lives:          make(map[string]cachedLive),
+		streams:        make(map[string]cachedStream),
+		spotifyMatches: make(map[string]spotifyMatch),
 	}
 }
 
@@ -168,6 +177,17 @@ func (c *Client) search(ctx context.Context, raw string, musicOnly bool) ([]Trac
 		return nil, nil
 	}
 
+	if id := ExtractStream(raw); id != "" {
+		if musicOnly {
+			return nil, nil
+		}
+		info, err := c.Resolve(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return []TrackInfo{info}, nil
+	}
+
 	if id := ExtractVideoID(strings.TrimSpace(raw)); id != "" {
 		info, err := c.Resolve(ctx, id)
 		if err != nil {
@@ -223,6 +243,9 @@ func (c *Client) searchProviders(ctx context.Context, query string) ([]TrackInfo
 }
 
 func (c *Client) Resolve(ctx context.Context, videoID string) (TrackInfo, error) {
+	if IsStreamID(videoID) {
+		return c.resolveStream(ctx, videoID)
+	}
 	if !ValidVideoID(videoID) {
 		return TrackInfo{}, ErrInvalidID
 	}
@@ -259,17 +282,21 @@ func (c *Client) Resolve(ctx context.Context, videoID string) (TrackInfo, error)
 }
 
 func (c *Client) Thumbnail(ctx context.Context, videoID string) ([]byte, string, error) {
-	if !ValidVideoID(videoID) {
+	stream := IsStreamID(videoID)
+	if !stream && !ValidVideoID(videoID) {
 		return nil, "", ErrInvalidID
 	}
 	c.mu.Lock()
 	data, ok := c.thumbs[videoID]
 	c.mu.Unlock()
 	if ok {
-		return data, "image/jpeg", nil
+		return data, http.DetectContentType(data), nil
 	}
 	if c.fetcher == nil {
 		return nil, "", ErrUnavailable
+	}
+	if stream {
+		return c.streamThumbnail(ctx, videoID)
 	}
 
 	endpoint := "https://i.ytimg.com/vi/" + videoID + "/mqdefault.jpg"

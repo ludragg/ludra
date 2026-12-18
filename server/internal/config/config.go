@@ -17,6 +17,8 @@ type Config struct {
 	UpdatesRepo string
 	KlipyKey    string
 	YouTubeKey  string
+	TwitchID    string
+	TwitchKey   string
 	GitHubID    string
 	GitHubRepo  string
 	Mail        mail.Config
@@ -32,6 +34,8 @@ func Load() Config {
 		UpdatesRepo: env("LUDRA_UPDATES_REPO", "ludragg/ludra"),
 		KlipyKey:    env("LUDRA_KLIPY_KEY", ""),
 		YouTubeKey:  env("LUDRA_YOUTUBE_KEY", ""),
+		TwitchID:    env("LUDRA_TWITCH_CLIENT_ID", ""),
+		TwitchKey:   env("LUDRA_TWITCH_CLIENT_SECRET", ""),
 		GitHubID:    env("LUDRA_GITHUB_CLIENT_ID", ""),
 		GitHubRepo:  env("LUDRA_GITHUB_REPO", "ludragg/ludra"),
 		Mail: mail.Config{

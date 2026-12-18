@@ -8,7 +8,7 @@ import {
 } from "@/protocol/ludra/v1/models_pb";
 import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
 import { ServerError, type Client } from "@/services/client";
-import type { YouTubePlayer } from "@/services/youtube-player";
+import type { MediaPlayer } from "@/services/watch-player";
 import { groupCall } from "@/stores/group-call.svelte";
 
 const tickEveryMs = 250;
@@ -68,7 +68,7 @@ export abstract class MediaRoom {
 
   readonly kind: MediaKind;
   protected readonly media: MusicMedia;
-  protected readonly player: YouTubePlayer;
+  protected readonly player: MediaPlayer;
   protected client: Client | null = null;
   protected clockOffsetMs = 0;
   #clockCalibrated = false;
@@ -80,7 +80,7 @@ export abstract class MediaRoom {
   #pendingState: MusicRoomState | null = null;
   #thumbRequests = new Map<string, Promise<void>>();
 
-  constructor(kind: MediaKind, player: YouTubePlayer) {
+  constructor(kind: MediaKind, player: MediaPlayer) {
     this.kind = kind;
     this.media = kind === "video" ? MusicMedia.VIDEO : MusicMedia.UNSPECIFIED;
     this.player = player;
@@ -108,6 +108,8 @@ export abstract class MediaRoom {
   protected abstract syncPlayer(): void;
 
   protected applied(_state: MusicRoomState) {}
+
+  protected skipped() {}
 
   protected startedByMe() {}
 
@@ -178,11 +180,12 @@ export abstract class MediaRoom {
     if (this.detectedLiveItemId && this.detectedLiveItemId !== state.current?.itemId) {
       this.detectedLiveItemId = "";
     }
+    const repeated = this.room?.notice === state.notice && this.room?.current?.itemId === state.current?.itemId;
     this.room = state;
 
-    const repeated = this.room?.notice === state.notice && this.room.current?.itemId === state.current?.itemId;
     if (state.notice === "unplayable" && !repeated) {
       this.#showNotice(t(`${this.kind}.trackSkipped`));
+      this.skipped();
     }
 
     if (state.current) {
@@ -338,6 +341,18 @@ export abstract class MediaRoom {
     }
     try {
       this.#applyReply(conversationId, await this.client.removeMusic(conversationId, itemId, this.media));
+    } catch (cause) {
+      this.#failed(conversationId, cause);
+    }
+  }
+
+  async clear() {
+    const conversationId = this.callId;
+    if (!this.client || !conversationId) {
+      return;
+    }
+    try {
+      this.#applyReply(conversationId, await this.client.clearMusic(conversationId, this.media));
     } catch (cause) {
       this.#failed(conversationId, cause);
     }
@@ -576,6 +591,9 @@ export abstract class MediaRoom {
       }
       if (cause.code === ErrorCode.UNAVAILABLE) {
         return t(`${this.kind}.searchUnavailable`);
+      }
+      if (cause.code === ErrorCode.NOT_FOUND && this.kind === "video") {
+        return t("video.streamOffline");
       }
     }
     return t(`${this.kind}.searchFailed`);

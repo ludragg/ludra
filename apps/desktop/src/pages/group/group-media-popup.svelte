@@ -17,6 +17,8 @@
   const edge = 12;
 
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)\//i;
+  const streamLinkPattern = /(?:twitch\.tv|kick\.com)\//i;
+  const spotifyLinkPattern = /(?:open\.spotify\.com\/|^spotify:)/i;
 
   let input = $state(untrack(() => media.query));
 
@@ -62,7 +64,7 @@
   const current = $derived(media.room?.current ?? null);
   const queue = $derived(media.room?.queue ?? []);
   const trimmedInput = $derived(input.trim());
-  const isDirectLink = $derived(youtubeLinkPattern.test(trimmedInput));
+  const isDirectLink = $derived(isLink(trimmedInput));
   const searchingView = $derived(media.searching || media.searched || Boolean(media.searchError));
   let latest = { text: "", skipped: false };
 
@@ -74,6 +76,14 @@
     return latest;
   });
 
+  function isLink(text: string): boolean {
+    return (
+      youtubeLinkPattern.test(text) ||
+      (media.kind === "video" && streamLinkPattern.test(text)) ||
+      (media.kind === "music" && spotifyLinkPattern.test(text))
+    );
+  }
+
   function handleInput(value: string, pasted: boolean) {
     input = value;
     const trimmed = value.trim();
@@ -81,7 +91,7 @@
       media.clearSearch();
       return;
     }
-    if (pasted && youtubeLinkPattern.test(trimmed)) {
+    if (pasted && isLink(trimmed)) {
       void media.search(trimmed);
     }
   }

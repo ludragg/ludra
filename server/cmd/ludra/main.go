@@ -65,11 +65,14 @@ func run() error {
 
 	fetcher := unfurl.New()
 	links := github.NewService(database.New(pool), github.NewClient(cfg.GitHubID, cfg.GitHubRepo))
+	tracks := music.New(cfg.YouTubeKey, fetcher)
+	tracks.UseTwitch(cfg.TwitchID, cfg.TwitchKey)
 	gateway := realtime.NewGateway(
-		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), music.New(cfg.YouTubeKey, fetcher), history.NewService(pool), links,
+		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), tracks, history.NewService(pool), links,
 		cfg.Origins, cfg.Proxies,
 	)
 	go links.Run(ctx)
+	go gateway.WatchStreams(ctx)
 	feed := updates.NewFeed(cfg.UpdatesRepo)
 	go feed.Run(ctx, gateway.AnnounceUpdate)
 	go cleanup(ctx, accounts, chats)

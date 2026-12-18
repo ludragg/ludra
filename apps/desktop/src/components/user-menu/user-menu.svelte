@@ -2,6 +2,7 @@
   import { t } from "@/i18n";
   import { FriendState, type User } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { bellIcon, bellOffIcon, muted } from "@/stores/muted.svelte";
   import { profiles } from "@/stores/profiles.svelte";
 
   type Person = Pick<User, "id" | "username"> & { avatar?: string };
@@ -18,6 +19,7 @@
     x,
     y,
     viewable = true,
+    mute,
     ontransfer,
     onclose,
   }: {
@@ -25,6 +27,7 @@
     x: number;
     y: number;
     viewable?: boolean;
+    mute?: string;
     ontransfer?: () => void;
     onclose: () => void;
   } = $props();
@@ -44,6 +47,15 @@
         label: t("profile.view"),
         icon: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"],
         run: () => profiles.showAt(user, x, y),
+      });
+    }
+    if (mute) {
+      const silenced = muted.has(mute);
+      list.push({
+        id: "mute",
+        label: silenced ? t("sidebar.unmute") : t("sidebar.mute"),
+        icon: silenced ? bellIcon : bellOffIcon,
+        run: () => muted.toggle(mute),
       });
     }
     if (ontransfer) {

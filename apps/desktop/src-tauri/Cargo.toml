@@ -1,6 +1,6 @@
 [package]
 name = "ludra"
-version = "0.8.1"
+version = "0.8.2"
 description = "Ludra desktop"
 license = "AGPL-3.0-only"
 edition = "2024"
@@ -25,7 +25,9 @@ base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 async-trait = "0.1"
 bytes = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2"] }
 rtc = "=0.21.1"
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 webrtc = "=0.21.1"
 webview2-com = "0.39"

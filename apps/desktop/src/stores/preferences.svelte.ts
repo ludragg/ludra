@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { levelOf } from "@/helpers/loudness";
 
 export type Locale = "pt" | "en";
 
@@ -20,6 +21,7 @@ export type Preferences = {
   callSounds: boolean;
   userVolumes: Record<string, number>;
   streamVolumes: Record<string, number>;
+  mutedConversations: string[];
   inputDevice: string;
   outputDevice: string;
   inputVolume: number;
@@ -46,6 +48,7 @@ export type Preferences = {
   askDownloadLocation: boolean;
   autoDownload: boolean;
   autoDownloadLimit: number;
+  volumeCurve: number;
 };
 
 const storageKey = "ludra.preferences";
@@ -68,14 +71,15 @@ const defaults: Preferences = {
   callSounds: true,
   userVolumes: {},
   streamVolumes: {},
+  mutedConversations: [],
   inputDevice: "",
   outputDevice: "",
   inputVolume: 100,
   outputVolume: 100,
-  musicVolume: 50,
-  musicUnmutedVolume: 50,
-  videoVolume: 70,
-  videoUnmutedVolume: 70,
+  musicVolume: 76,
+  musicUnmutedVolume: 76,
+  videoVolume: 87,
+  videoUnmutedVolume: 87,
   videoQuality: "auto",
   lyricsOffsets: {},
   suppression: true,
@@ -94,6 +98,7 @@ const defaults: Preferences = {
   askDownloadLocation: false,
   autoDownload: true,
   autoDownloadLimit: 5 * 1024 * 1024,
+  volumeCurve: 1,
 };
 
 class PreferencesStore {
@@ -156,6 +161,21 @@ function newest(): Saved {
   return file ?? stored ?? {};
 }
 
+function curved(percent: number): number {
+  return percent > 0 && percent <= 100 ? Math.round(levelOf(percent / 100) * 100) : percent;
+}
+
+function curveVolumes(values: Preferences) {
+  values.musicVolume = curved(values.musicVolume);
+  values.musicUnmutedVolume = curved(values.musicUnmutedVolume);
+  values.videoVolume = curved(values.videoVolume);
+  values.videoUnmutedVolume = curved(values.videoUnmutedVolume);
+  values.streamVolumes = Object.fromEntries(
+    Object.entries(values.streamVolumes).map(([id, percent]) => [id, curved(percent)]),
+  );
+  values.volumeCurve = 1;
+}
+
 function load(): Preferences {
   try {
     const saved = newest();
@@ -164,6 +184,9 @@ function load(): Preferences {
       if (saved[key] != null && typeof saved[key] === typeof defaults[key]) {
         Object.assign(values, { [key]: saved[key] });
       }
+    }
+    if (saved.volumeCurve == null && Object.keys(saved).length > 0) {
+      curveVolumes(values);
     }
     values.outputVolume = Math.min(values.outputVolume, 100);
     values.musicVolume = Math.min(Math.max(values.musicVolume, 0), 100);

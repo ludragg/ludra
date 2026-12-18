@@ -32,6 +32,7 @@ import {
   type VoiceState,
 } from "@/helpers/voice-state";
 import { focus } from "@/stores/focus";
+import { muted } from "@/stores/muted.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
 
@@ -205,6 +206,9 @@ class GroupCallStore {
       await this.#started;
       room.setMuted(this.muted);
       room.setDeafened(this.deafened);
+      if (this.muted || this.deafened) {
+        this.#shareState();
+      }
       if (camera) {
         await this.toggleCamera();
       }
@@ -245,11 +249,12 @@ class GroupCallStore {
     if (this.current?.conversationId === conversationId || this.joining) {
       return;
     }
-    this.ringing = { conversationId, starter, direct, hidden: focus.busy };
+    const silenced = muted.has(conversationId);
+    this.ringing = { conversationId, starter, direct, hidden: focus.busy || silenced };
     this.#syncRing();
     window.clearTimeout(this.#ringTimer);
     this.#ringTimer = window.setTimeout(() => this.#dismiss(), ringTimeout);
-    if (!focus.busy && !windowFocused()) {
+    if (!focus.busy && !silenced && !windowFocused()) {
       showToast({
         title: starter.username,
         body: t(direct ? "call.notification" : "group.ringNotification", { name: starter.username }),

@@ -13,6 +13,7 @@
   import { t } from "@/i18n";
   import { Presence, type Conversation } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { bellOffIcon, muted } from "@/stores/muted.svelte";
 
   let { conversation, active }: { conversation: Conversation; active: boolean } = $props();
 
@@ -62,6 +63,24 @@
   <span class="sidebar-conversation__body">
     <span class="sidebar-conversation__row">
       <span class="sidebar-conversation__name">{peer.username}</span>
+      {#if muted.has(conversation.id)}
+        <svg
+          class="sidebar-conversation__muted"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          role="img"
+          aria-label={t("sidebar.muted")}
+          data-tooltip={t("sidebar.muted")}
+        >
+          {#each bellOffIcon as path (path)}
+            <path d={path} />
+          {/each}
+        </svg>
+      {/if}
       {#if last}
         <time class="sidebar-conversation__time">{formatRecent(toDate(last.sentAt))}</time>
       {/if}
@@ -94,7 +113,7 @@
 </button>
 
 {#if menu}
-  <UserMenu user={peer} x={menu.x} y={menu.y} onclose={() => (menu = null)} />
+  <UserMenu user={peer} mute={conversation.id} x={menu.x} y={menu.y} onclose={() => (menu = null)} />
 {/if}
 
 <style>
@@ -140,6 +159,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: 600;
+  }
+
+  .sidebar-conversation__muted {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    margin-left: -4px;
+    color: var(--subtle-color);
+    translate: 0 1px;
   }
 
   .sidebar-conversation__time {

@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	MaxPlaylist      = 50
+	MaxPlaylist      = 100
+	apiPage          = 50
 	playlistTTL      = 10 * time.Minute
 	playlistCacheMax = 200
 	webNextURL       = "https://www.youtube.com/youtubei/v1/next?prettyPrint=false"
@@ -101,50 +102,73 @@ func (c *Client) Playlist(ctx context.Context, link PlaylistLink, musicOnly bool
 }
 
 func (c *Client) playlistDataAPI(ctx context.Context, listID string, musicOnly bool) ([]TrackInfo, error) {
-	params := url.Values{}
-	params.Set("key", c.apiKey)
-	params.Set("part", "contentDetails")
-	params.Set("maxResults", strconv.Itoa(MaxPlaylist))
-	params.Set("playlistId", listID)
-
-	body, err := c.fetcher.Download(ctx, "https://www.googleapis.com/youtube/v3/playlistItems?"+params.Encode(), apiLimit, "application/json")
-	if err != nil {
-		return nil, err
-	}
-	var parsed struct {
-		Items []struct {
-			Content struct {
-				VideoID string `json:"videoId"`
-			} `json:"contentDetails"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(body, &parsed); err != nil {
-		return nil, err
-	}
-
-	ids := make([]string, 0, len(parsed.Items))
-	for _, item := range parsed.Items {
-		if ValidVideoID(item.Content.VideoID) {
-			ids = append(ids, item.Content.VideoID)
-		}
-	}
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	details, err := c.fetchVideoDetails(ctx, ids)
-	if err != nil {
+	ids, err := c.playlistIDs(ctx, listID)
+	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
 	tracks := make([]TrackInfo, 0, len(ids))
-	for _, id := range ids {
-		if info, ok := details[id]; ok && !info.Unplayable {
-			tracks = append(tracks, info)
+	for start := 0; start < len(ids); start += apiPage {
+		chunk := ids[start:min(start+apiPage, len(ids))]
+		details, err := c.fetchVideoDetails(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range chunk {
+			if info, ok := details[id]; ok && !info.Unplayable {
+				tracks = append(tracks, info)
+			}
 		}
 	}
 	if !musicOnly {
 		return tracks, nil
 	}
 	return append([]TrackInfo{}, c.OnlyMusic(ctx, tracks)...), nil
+}
+
+func (c *Client) playlistIDs(ctx context.Context, listID string) ([]string, error) {
+	var ids []string
+	seen := make(map[string]bool)
+	page := ""
+	for len(ids) < MaxPlaylist {
+		params := url.Values{}
+		params.Set("key", c.apiKey)
+		params.Set("part", "contentDetails")
+		params.Set("maxResults", strconv.Itoa(apiPage))
+		params.Set("playlistId", listID)
+		if page != "" {
+			params.Set("pageToken", page)
+		}
+		body, err := c.fetcher.Download(ctx, "https://www.googleapis.com/youtube/v3/playlistItems?"+params.Encode(), apiLimit, "application/json")
+		if err != nil {
+			if len(ids) > 0 {
+				return ids, nil
+			}
+			return nil, err
+		}
+		var parsed struct {
+			Next  string `json:"nextPageToken"`
+			Items []struct {
+				Content struct {
+					VideoID string `json:"videoId"`
+				} `json:"contentDetails"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(body, &parsed); err != nil {
+			return nil, err
+		}
+		for _, item := range parsed.Items {
+			id := item.Content.VideoID
+			if ValidVideoID(id) && !seen[id] && len(ids) < MaxPlaylist {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+		if parsed.Next == "" {
+			break
+		}
+		page = parsed.Next
+	}
+	return ids, nil
 }
 
 func (c *Client) playlistWeb(ctx context.Context, link PlaylistLink) ([]TrackInfo, error) {

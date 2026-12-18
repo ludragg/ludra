@@ -113,7 +113,7 @@ pub async fn screen_start(
     );
     let slot = state.obs.clone();
     if !options.obs {
-        slot.clear();
+        slot.release();
     }
     let with_obs = options.obs;
 
@@ -194,7 +194,7 @@ pub async fn screen_prepare(state: State<'_, ScreenState>, fps: u32) -> Result<(
 #[tauri::command]
 pub fn screen_stop(app: AppHandle, state: State<'_, ScreenState>) {
     stop(&state);
-    state.obs.clear();
+    state.obs.release();
     stream::reset(&app);
 }
 
@@ -210,7 +210,7 @@ pub fn screen_watched(state: State<'_, ScreenState>, watched: bool) {
 pub fn reset(app: &AppHandle) {
     if let Some(state) = app.try_state::<ScreenState>() {
         stop(&state);
-        state.obs.clear();
+        state.obs.release();
     }
     stream::reset(app);
 }

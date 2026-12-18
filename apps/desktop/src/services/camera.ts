@@ -2,7 +2,14 @@ import { t } from "@/i18n";
 
 export const cameraCarrier = new MediaStream();
 
-export const cameraEncoding: RTCRtpEncodingParameters = { maxBitrate: 1_500_000, maxFramerate: 30 };
+export const cameraEncoding: RTCRtpEncodingParameters = { maxBitrate: 800_000, maxFramerate: 30 };
+
+const sentHeight = 360;
+
+export function cameraScale(track: MediaStreamTrack): number {
+  const height = track.getSettings().height;
+  return height && height > sentHeight ? height / sentHeight : 1;
+}
 
 export function openCamera(): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({

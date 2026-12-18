@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { levelOf, loudness } from "@/helpers/loudness";
+  import { valueTip } from "@/helpers/value-tip";
   import FolderButton from "@/components/folder-button/folder-button.svelte";
   import MediaHint from "@/components/media-hint/media-hint.svelte";
   import { clock } from "@/helpers/time";
@@ -132,8 +134,9 @@
 
   function changeVolume(event: Event) {
     if (video) {
-      video.volume = Number((event.currentTarget as HTMLInputElement).value);
-      video.muted = video.volume === 0;
+      const level = Number((event.currentTarget as HTMLInputElement).value);
+      video.volume = loudness(level);
+      video.muted = level === 0;
     }
   }
 
@@ -141,7 +144,7 @@
     if (video) {
       video.muted = !video.muted;
       if (!video.muted && video.volume === 0) {
-        video.volume = 0.5;
+        video.volume = loudness(0.5);
       }
     }
   }
@@ -171,7 +174,7 @@
     if (video) {
       playing = !video.paused;
       current = video.currentTime;
-      volume = video.volume;
+      volume = levelOf(video.volume);
       muted = video.muted;
     }
   }
@@ -300,10 +303,11 @@
           type="range"
           min="0"
           max="1"
-          step="0.05"
+          step="0.01"
           value={muted ? 0 : volume}
           style:--fill="{(muted ? 0 : volume) * 100}%"
           aria-label={t("chat.mute")}
+          {@attach valueTip(100)}
           oninput={changeVolume}
         />
       </div>

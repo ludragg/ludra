@@ -519,6 +519,10 @@ export class Client {
     return this.#room({ case: "musicRemove", value: { conversationId, itemId, media } }, media);
   }
 
+  clearMusic(conversationId: string, media: MusicMedia): Promise<MusicRoomState> {
+    return this.#room({ case: "musicRemove", value: { conversationId, all: true, media } }, media);
+  }
+
   controlMusic(
     conversationId: string,
     action: MusicAction,

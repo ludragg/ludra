@@ -10,6 +10,7 @@ mod dialog;
 mod encoder;
 mod files;
 mod front;
+mod live;
 #[cfg(windows)]
 mod mixer;
 mod popup;
@@ -146,6 +147,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             startup,
             preferences::save_preferences,
+            live::live_master,
             webview::webview_memory,
             activity::detect_game_activity,
             dev::dev_profile,

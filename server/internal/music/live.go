@@ -3,6 +3,7 @@ package music
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -23,6 +24,10 @@ func (c *Client) StillLive(ctx context.Context, ids []string) map[string]bool {
 	for _, id := range ids {
 		if entry, ok := c.lookupLive(id); ok {
 			live[id] = entry
+		} else if IsStreamID(id) {
+			if _, err := c.resolveStream(ctx, id); err == nil || errors.Is(err, ErrOffline) {
+				live[id] = err == nil
+			}
 		} else if ValidVideoID(id) {
 			unknown = append(unknown, id)
 		}

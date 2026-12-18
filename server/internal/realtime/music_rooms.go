@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	maxMusicQueue         = 50
+	maxMusicQueue         = 100
 	musicReadyWindow      = 3 * time.Second
 	musicStartLead        = 250 * time.Millisecond
 	musicEndGrace         = 1500 * time.Millisecond
@@ -231,6 +231,21 @@ func (m *musicRooms) remove(conversationID, itemID string) (*protocol.MusicRoomS
 	return m.snapshotLocked(room), false
 }
 
+func (m *musicRooms) clear(conversationID string) (*protocol.MusicRoomState, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	room := m.rooms[conversationID]
+	if room == nil {
+		return emptyMusicState(conversationID, m.nowMs()), false
+	}
+	if len(room.queue) == 0 {
+		return m.snapshotLocked(room), false
+	}
+	room.queue = nil
+	return m.snapshotLocked(room), true
+}
+
 func (m *musicRooms) move(conversationID, itemID string, position int) (*protocol.MusicRoomState, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -324,6 +339,9 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 		return m.snapshotLocked(room), true
 
 	case protocol.MusicAction_MUSIC_ACTION_UNPLAYABLE:
+		if music.IsStreamID(room.current.VideoId) {
+			return m.snapshotLocked(room), false
+		}
 		if itemID != "" && room.current.ItemId != itemID {
 			return m.snapshotLocked(room), false
 		}
