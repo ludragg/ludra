@@ -2,6 +2,7 @@
   import FolderButton from "@/components/folder-button/folder-button.svelte";
   import MediaHint from "@/components/media-hint/media-hint.svelte";
   import { clock } from "@/helpers/time";
+  import { trackPoster } from "@/helpers/video-poster.svelte";
   import { t } from "@/i18n";
 
   let {
@@ -56,6 +57,15 @@
   let scrub = $state<{ left: number; width: number; time: number } | null>(null);
 
   const revealed = $derived(pinned || (hovered && !idle));
+  const poster = trackPoster(() => (started && !failed ? null : source));
+
+  $effect(() => {
+    const still = poster.current;
+    if (still && !started) {
+      ratio = `${still.width} / ${still.height}`;
+      duration = still.duration;
+    }
+  });
 
   $effect(() => {
     if (source && autoplay) {
@@ -328,16 +338,8 @@
       {/if}
     </div>
   {:else}
-    {#if source}
-      <video
-        class="video-player__poster"
-        src="{source}#t=0.1"
-        preload="metadata"
-        muted
-        tabindex="-1"
-        aria-hidden="true"
-        onloadedmetadata={(event) => measured(event.currentTarget)}
-      ></video>
+    {#if poster.current}
+      <img class="video-player__poster" src={poster.current.url} alt="" aria-hidden="true" draggable="false" />
     {/if}
     <button
       type="button"

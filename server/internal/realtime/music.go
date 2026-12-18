@@ -139,6 +139,9 @@ func (s *session) musicThumb(ctx context.Context, req *protocol.MusicThumb) *pro
 	if !s.inMusicCall() && !s.seesVideo(ctx, req.VideoId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
+	if !s.music.IsCachedThumb(req.VideoId) && !s.guard.thumbFetches.Allow(s.user.Id) {
+		return tooManyRequests()
+	}
 	data, mime, err := s.music.Thumbnail(ctx, req.VideoId)
 	if err != nil {
 		return failed(err)

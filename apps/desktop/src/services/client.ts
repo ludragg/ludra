@@ -44,7 +44,7 @@ type ReplyCase = Exclude<keyof Replies, "error">;
 type Settle = (reply: Reply | null) => void;
 
 const pingEvery = 10_000;
-const pingTimeout = 20_000;
+const pingTimeout = 30_000;
 const uploadChunk = 512 * 1024;
 
 export type Account = {
@@ -99,6 +99,7 @@ export class Client {
   #nextId = 1;
   #pending = new Map<number, Settle>();
   #heartbeat: number;
+  #heardAt = Date.now();
 
   static connect(url: string): Promise<Client> {
     return new Promise((resolve, reject) => {
@@ -603,7 +604,10 @@ export class Client {
   async #ping() {
     let timer = 0;
     const arm = () => {
-      timer = window.setTimeout(() => (this.#socket.bufferedAmount > 0 ? arm() : this.#drop()), pingTimeout);
+      timer = window.setTimeout(
+        () => (this.#socket.bufferedAmount > 0 || Date.now() - this.#heardAt < pingTimeout ? arm() : this.#drop()),
+        pingTimeout,
+      );
     };
     arm();
     await this.#send({ case: "ping", value: {} }).catch(() => undefined);
@@ -678,6 +682,7 @@ export class Client {
   }
 
   #receive(data: ArrayBuffer) {
+    this.#heardAt = Date.now();
     const frame = fromBinary(ServerFrameSchema, new Uint8Array(data));
     restoreAway(frame.payload);
 

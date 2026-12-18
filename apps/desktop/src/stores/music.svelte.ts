@@ -18,7 +18,7 @@ class MusicStore extends MediaRoom {
   lyrics = $state.raw<Lyrics | null>(null);
 
   constructor() {
-    super("music", new YouTubePlayer());
+    super("music", new YouTubePlayer({ params: { ludra: "music" } }));
     this.player.setVolume(preferences.values.musicVolume);
   }
 

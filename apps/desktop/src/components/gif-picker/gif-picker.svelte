@@ -14,6 +14,8 @@
   let urls = $state<Record<string, string>>({});
   let generation = 0;
 
+  $effect(() => () => chat.releaseGifPreviews());
+
   $effect(() => {
     const text = query.trim();
     const timer = window.setTimeout(() => void load(text, true), text ? 350 : 0);

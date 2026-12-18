@@ -1,13 +1,19 @@
 use tauri::webview::{PermissionKind, PermissionResponse};
-use tauri::{Manager, Runtime, Webview, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, Webview, WebviewWindow};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, COREWEBVIEW2_PERMISSION_KIND,
+    COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PERMISSION_KIND,
     COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY, COREWEBVIEW2_PERMISSION_KIND_CAMERA,
     COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
     COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS, COREWEBVIEW2_PERMISSION_STATE_ALLOW,
-    ICoreWebView2_13, ICoreWebView2Profile2, ICoreWebView2Profile4, ICoreWebView2Settings3,
+    COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2_13, ICoreWebView2_19,
+    ICoreWebView2Profile2, ICoreWebView2Profile4, ICoreWebView2Settings3,
 };
-use webview2_com::{ClearBrowsingDataCompletedHandler, SetPermissionStateCompletedHandler};
+use webview2_com::{
+    ClearBrowsingDataCompletedHandler, ProcessFailedEventHandler,
+    SetPermissionStateCompletedHandler,
+};
 use windows::core::{HSTRING, Interface};
 
 const GRANTED: [COREWEBVIEW2_PERMISSION_KIND; 5] = [
@@ -50,10 +56,66 @@ pub fn disable_browser_keys<R: Runtime>(webview: &Webview<R>) {
     });
 }
 
+pub const RECOVERED_HIDDEN: &str = "LUDRA_RECOVERED_HIDDEN";
+
 pub fn setup<R: Runtime, M: Manager<R>>(manager: &M) {
     if let Some(window) = manager.get_webview_window("main") {
         save_permissions(&window);
+        recover_failures(&window);
     }
+}
+
+fn restart<R: Runtime>(app: &AppHandle<R>, hidden: bool) {
+    if hidden {
+        unsafe { std::env::set_var(RECOVERED_HIDDEN, "1") };
+    } else {
+        unsafe { std::env::remove_var(RECOVERED_HIDDEN) };
+    }
+    app.restart();
+}
+
+fn recover_failures<R: Runtime>(window: &WebviewWindow<R>) {
+    let app = window.app_handle().clone();
+    let target = window.clone();
+    let _ = window.with_webview(move |platform| unsafe {
+        let Ok(webview) = platform.controller().CoreWebView2() else {
+            return;
+        };
+        let handler = ProcessFailedEventHandler::create(Box::new(move |webview, args| {
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            if let Some(args) = args {
+                let _ = args.ProcessFailedKind(&mut kind);
+            }
+            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                if let Some(webview) = webview {
+                    let _ = webview.Reload();
+                }
+            } else if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
+                restart(&app, !target.is_visible().unwrap_or(true));
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        let _ = webview.add_ProcessFailed(&handler, &mut token);
+    });
+}
+
+#[tauri::command]
+pub fn webview_memory<R: Runtime>(window: WebviewWindow<R>, low: bool) {
+    let level = if low {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    };
+    let _ = window.with_webview(move |platform| unsafe {
+        if let Ok(webview) = platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|webview| webview.cast::<ICoreWebView2_19>())
+        {
+            let _ = webview.SetMemoryUsageTargetLevel(level);
+        }
+    });
 }
 
 #[tauri::command]

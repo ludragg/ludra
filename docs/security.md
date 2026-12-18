@@ -70,7 +70,8 @@ files.
 - No audio plugin is shipped, so it opens no microphone.
 - It belongs to a Windows job object that ends it when Ludra exits or crashes, so it can't keep capturing on its own.
 - Ludra and the plugin talk over a named pipe of that Ludra process. Only the same Windows user can open it, remote
-  clients are refused, and Ludra checks that the process serving the pipe is the OBS it started.
+  clients are refused, the plugin only answers the Ludra process that started its OBS, and Ludra checks that the
+  process serving the pipe is the OBS it started.
 - The logs of earlier runs are deleted at each launch.
 
 **Outside the install folder.** As an installed OBS does, its capture module copies the game hook to
@@ -105,3 +106,17 @@ but the pinned Tauri CLI. Details, required repository settings and how to verif
 - `LUDRA_STEAM_KEY` is only used server-side with redirects disabled and URL error redaction so it never reaches the
   desktop app or logs. Profile reads enforce `connections_visibility` on the server before querying or returning Steam
   links and CS2 stats.
+
+## Files and images from other people
+
+Photos, videos and files sent by others are untrusted, and small photos download on their own.
+
+- Thumbnails are made in the app's main process, outside the WebView2 sandbox, so `src-tauri/src/rendition/` picks the
+  decoder from the file's first bytes and only uses Windows' built-in JPEG, PNG and BMP decoders. Never let Windows
+  choose the codec from the file: any installed codec could then parse it. Huge dimensions are refused before decoding.
+- Video covers are a frame drawn by the webview, inside its sandbox.
+- File names lose control and invisible characters (bidirectional overrides, zero-width characters) on the server and
+  in the app, so a name can't pretend to have another extension.
+- The app only reads files the user picked or downloaded; page code can't ask for any other path.
+- Images served by the server (`/avatars`, `/animations`, `/banners`, `/group-avatars`) are sent with
+  `Content-Security-Policy: default-src 'none'; sandbox`, so an image opened directly can't run anything.

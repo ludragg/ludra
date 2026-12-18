@@ -1,3 +1,5 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+
 export type Locale = "pt" | "en";
 
 export type ShortcutAction = "mute" | "deafen";
@@ -47,6 +49,10 @@ export type Preferences = {
 };
 
 const storageKey = "ludra.preferences";
+const fileDelay = 400;
+const main = !/\/(toast|tray)\.html$/.test(window.location.pathname);
+
+type Saved = Partial<Record<keyof Preferences, unknown>> & { savedAt?: number };
 
 const defaults: Preferences = {
   language: "pt",
@@ -93,22 +99,69 @@ const defaults: Preferences = {
 class PreferencesStore {
   values = $state<Preferences>(load());
 
-  set<K extends keyof Preferences>(key: K, value: Preferences[K]) {
-    this.values[key] = value;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(this.values));
-    } catch {
-      return;
+  #timer: number | undefined;
+
+  constructor() {
+    if (main && !fromFile()) {
+      this.#persist();
     }
   }
+
+  set<K extends keyof Preferences>(key: K, value: Preferences[K]) {
+    this.values[key] = value;
+    this.#persist();
+  }
+
+  #persist() {
+    const text = JSON.stringify({ ...this.values, savedAt: Date.now() });
+    store(text);
+    if (!isTauri() || !main) {
+      return;
+    }
+    window.clearTimeout(this.#timer);
+    this.#timer = window.setTimeout(() => {
+      invoke("save_preferences", { values: text }).catch(() => undefined);
+    }, fileDelay);
+  }
+}
+
+function store(text: string) {
+  try {
+    localStorage.setItem(storageKey, text);
+  } catch {
+    return;
+  }
+}
+
+function fromFile(): Saved | null {
+  const saved = (window as unknown as { __LUDRA_PREFERENCES__?: Saved | null }).__LUDRA_PREFERENCES__;
+  return saved && typeof saved === "object" ? saved : null;
+}
+
+function fromStorage(): Saved | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    return saved && typeof saved === "object" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function newest(): Saved {
+  const file = fromFile();
+  const stored = fromStorage();
+  if (file && stored) {
+    return (stored.savedAt ?? 0) > (file.savedAt ?? 0) ? stored : file;
+  }
+  return file ?? stored ?? {};
 }
 
 function load(): Preferences {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    const saved = newest();
     const values = { ...defaults };
     for (const key of Object.keys(defaults) as (keyof Preferences)[]) {
-      if (saved[key] !== null && typeof saved[key] === typeof defaults[key]) {
+      if (saved[key] != null && typeof saved[key] === typeof defaults[key]) {
         Object.assign(values, { [key]: saved[key] });
       }
     }

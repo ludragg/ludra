@@ -13,6 +13,7 @@ mod front;
 #[cfg(windows)]
 mod mixer;
 mod popup;
+mod preferences;
 mod registry;
 #[cfg(windows)]
 mod rendition;
@@ -28,14 +29,44 @@ mod tray;
 #[cfg(windows)]
 mod webview;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::{Manager, WebviewWindowBuilder};
 use tauri_plugin_autostart::MacosLauncher;
 
 const AUTOSTART_FLAG: &str = "--autostart";
 
-#[tauri::command]
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+#[derive(serde::Serialize)]
+struct Startup {
+    first: bool,
+    autostart: bool,
+    hidden: bool,
+}
+
+fn recovered_hidden() -> bool {
+    #[cfg(windows)]
+    {
+        std::env::var_os(webview::RECOVERED_HIDDEN).is_some()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 fn launched_by_autostart() -> bool {
     std::env::args().any(|arg| arg == AUTOSTART_FLAG)
+}
+
+#[tauri::command]
+fn startup() -> Startup {
+    Startup {
+        first: !STARTED.swap(true, Ordering::AcqRel),
+        autostart: launched_by_autostart(),
+        hidden: recovered_hidden(),
+    }
 }
 
 fn main() {
@@ -69,10 +100,11 @@ fn main() {
             rendition::prune();
             if let Some(config) = app.config().app.windows.first() {
                 storage::webview(WebviewWindowBuilder::from_config(app, config)?)
+                    .initialization_script(preferences::script())
                     .initialization_script_for_all_frames(include_str!("watch_frame.js"))
                     .build()?;
             }
-            if launched_by_autostart()
+            if (launched_by_autostart() || recovered_hidden())
                 && let Some(window) = app.get_webview_window("main")
             {
                 let _ = window.hide();
@@ -112,7 +144,9 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            launched_by_autostart,
+            startup,
+            preferences::save_preferences,
+            webview::webview_memory,
             activity::detect_game_activity,
             dev::dev_profile,
             files::pick_files,
@@ -139,6 +173,7 @@ fn main() {
             files::abort_download,
             webview::reload_app,
             screen::screen_sources,
+            screen::screen_prepare,
             screen::screen_start,
             screen::screen_stop,
             screen::screen_watched,

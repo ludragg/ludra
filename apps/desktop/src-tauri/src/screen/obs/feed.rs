@@ -15,7 +15,7 @@ use crate::screen::desktop::Desktop;
 
 const FAILED_EVENT: &str = "screen-obs-failed";
 const ENDED_EVENT: &str = "screen-ended";
-const STARTING: Duration = Duration::from_secs(40);
+const STARTING: Duration = Duration::from_secs(75);
 const LAUNCHES: u32 = 2;
 const RETRY: Duration = Duration::from_millis(250);
 const IDLE: Duration = Duration::from_millis(20);
@@ -39,10 +39,14 @@ impl Feed {
     ) -> Option<Self> {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
+        slot.enter();
+        let entered = slot.clone();
         let thread = thread::Builder::new()
             .name("screen-obs".to_owned())
             .spawn(move || {
-                if let Err(code) = run(&slot, target, &flags, fps, &stopped) {
+                let result = run(&slot, target, &flags, fps, &stopped);
+                slot.leave();
+                if let Err(code) = result {
                     slot.clear();
                     if !stopped.load(Ordering::Acquire) {
                         let _ = flags.app.emit(FAILED_EVENT, code);
@@ -51,8 +55,11 @@ impl Feed {
                 if !stopped.load(Ordering::Acquire) && desktop.resume().is_err() {
                     let _ = flags.app.emit(ENDED_EVENT, ());
                 }
-            })
-            .ok()?;
+            });
+        let Ok(thread) = thread else {
+            entered.leave();
+            return None;
+        };
         Some(Self {
             stop,
             thread: Some(thread),
@@ -69,27 +76,28 @@ impl Drop for Feed {
     }
 }
 
-fn connect(slot: &Slot, stop: &AtomicBool) -> Result<Arc<Link>, &'static str> {
+fn connect(slot: &Slot, stop: &AtomicBool, fps: u32) -> Result<Arc<Link>, &'static str> {
     if let Some(link) = slot.get() {
         return Ok(link);
     }
-    let opened = open(slot, stop);
+    let opened = open(slot, stop, fps);
     if opened.is_err() {
         slot.kill();
     }
     opened
 }
 
-fn open(slot: &Slot, stop: &AtomicBool) -> Result<Arc<Link>, &'static str> {
-    let since = Instant::now();
-    let mut launches = 0;
+fn open(slot: &Slot, stop: &AtomicBool, fps: u32) -> Result<Arc<Link>, &'static str> {
+    let mut since = Instant::now();
+    let mut launches = u32::from(slot.running());
     while !stop.load(Ordering::Acquire) {
         if !slot.running() {
             if launches == LAUNCHES {
                 return Err("blocked");
             }
-            slot.launch()?;
+            slot.launch(fps)?;
             launches += 1;
+            since = Instant::now();
         }
         if let Some(link) = slot.id().and_then(Link::open) {
             let link = Arc::new(link);
@@ -97,7 +105,10 @@ fn open(slot: &Slot, stop: &AtomicBool) -> Result<Arc<Link>, &'static str> {
             return Ok(link);
         }
         if since.elapsed() >= STARTING {
-            return Err("blocked");
+            if launches >= LAUNCHES {
+                return Err("blocked");
+            }
+            slot.kill();
         }
         thread::sleep(RETRY);
     }
@@ -118,6 +129,24 @@ fn minimized(target: Target) -> bool {
     }
 }
 
+fn beside_encoder(
+    flags: &Flags,
+    handle: usize,
+    size: (u32, u32),
+) -> windows::core::Result<(Frames, Capture)> {
+    let handoff = flags
+        .handoff
+        .as_ref()
+        .ok_or_else(windows::core::Error::empty)?;
+    let (device, context) = handoff
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .device();
+    let frames = Frames::open(&device, &context, handle, size)?;
+    let capture = Capture::new(flags.clone(), device, context).unpaced();
+    Ok((frames, capture))
+}
+
 fn run(
     slot: &Slot,
     target: Target,
@@ -129,10 +158,10 @@ fn run(
         slot.clear();
         return Ok(());
     };
-    let mut link = connect(slot, stop)?;
+    let mut link = connect(slot, stop, fps)?;
     if link.send(&start).is_err() {
         slot.clear();
-        link = connect(slot, stop)?;
+        link = connect(slot, stop, fps)?;
         link.send(&start).map_err(|_| "closed")?;
     }
 
@@ -183,10 +212,12 @@ fn run(
         }) = latest
         {
             drop(source.take());
-            let opened = frames::device(adapter).and_then(|(device, context)| {
-                let frames = Frames::open(&device, &context, handle, size)?;
-                let capture = Capture::new(flags.clone(), device, context).unpaced();
-                Ok((frames, capture))
+            let opened = beside_encoder(flags, handle, size).or_else(|_| {
+                frames::device(adapter).and_then(|(device, context)| {
+                    let frames = Frames::open(&device, &context, handle, size)?;
+                    let capture = Capture::new(flags.clone(), device, context).unpaced();
+                    Ok((frames, capture))
+                })
             });
             match opened {
                 Ok(opened) => {

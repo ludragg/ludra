@@ -29,11 +29,11 @@ import (
 const (
 	maxFrameSize          = 64 << 10
 	signedInFrameSize     = 1 << 20
-	sendBuffer            = 64
+	sendBuffer            = 1024
 	maxTrailerConcurrency = 6
-	writeTimeout          = 5 * time.Second
+	writeTimeout          = 15 * time.Second
 	pingInterval          = 10 * time.Second
-	pingTimeout           = 10 * time.Second
+	pingTimeout           = 20 * time.Second
 )
 
 type session struct {

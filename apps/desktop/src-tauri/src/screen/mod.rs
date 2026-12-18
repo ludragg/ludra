@@ -185,6 +185,13 @@ pub async fn screen_start(
 }
 
 #[tauri::command]
+pub async fn screen_prepare(state: State<'_, ScreenState>, fps: u32) -> Result<(), ()> {
+    let slot = state.obs.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || slot.prepare(fps)).await;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn screen_stop(app: AppHandle, state: State<'_, ScreenState>) {
     stop(&state);
     state.obs.clear();

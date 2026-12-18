@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.8.1",
+    "notes": {
+      "pt": {
+        "features": [
+          "O Ludra usa bem menos memória, principalmente em conversas com vídeos e durante chamadas.",
+          "Música e vídeo pesam menos enquanto você joga, e a música não carrega mais imagem de vídeo.",
+          "O OBS começa a se preparar assim que você abre a escolha de tela, então a transmissão inicia mais rápido, e ele ficou mais leve."
+        ],
+        "fixes": [
+          "Suas configurações, como as de notificações, não voltam mais ao padrão depois de uma atualização.",
+          "Menos quedas de chamada e de conexão sem motivo.",
+          "A transmissão com OBS não falha mais em começar nem pisca ao alternar entre o jogo e a área de trabalho.",
+          "Vídeos e lives que ficavam pretos ou carregando para sempre agora tocam.",
+          "A música não corta mais o áudio das outras pessoas na chamada.",
+          "Downloads e envios de arquivos não falham mais quando a pasta Documentos está bloqueada.",
+          "O Ludra não fecha mais sozinho e não aparece na tela sem você pedir.",
+          "O texto de criptografia de ponta a ponta ficou alinhado com o cadeado."
+        ]
+      },
+      "en": {
+        "features": [
+          "Ludra uses much less memory, especially in conversations with videos and during calls.",
+          "Music and video weigh less while you play, and music no longer loads the video picture.",
+          "OBS starts getting ready as soon as you open the screen picker, so sharing starts faster, and it is lighter."
+        ],
+        "fixes": [
+          "Your settings, such as notifications, no longer go back to the defaults after an update.",
+          "Fewer call and connection drops for no reason.",
+          "Sharing with OBS no longer fails to start or flickers when switching between the game and the desktop.",
+          "Videos and lives that stayed black or loading forever now play.",
+          "Music no longer cuts other people's audio in a call.",
+          "File downloads and sends no longer fail when the Documents folder is blocked.",
+          "Ludra no longer closes on its own or shows up on screen without you asking.",
+          "The end-to-end encryption label is now aligned with the lock."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.0",
     "notes": {
       "pt": {

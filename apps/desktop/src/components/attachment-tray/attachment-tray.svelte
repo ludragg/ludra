@@ -2,6 +2,7 @@
   import { convertFileSrc, invoke } from "@tauri-apps/api/core";
   import { mimeFor, playableTypes, viewableTypes, type Picked } from "@/helpers/files";
   import { rendition } from "@/helpers/rendition.svelte";
+  import { videoPoster } from "@/helpers/video-poster.svelte";
   import { t } from "@/i18n";
 
   let {
@@ -28,7 +29,9 @@
       void invoke<string | null>("stage_preview", { path: item.path })
         .then(async (allowed) => {
           if (allowed) {
-            previews[item.path] = viewableTypes.has(mime) ? await rendition(allowed) : convertFileSrc(allowed);
+            previews[item.path] = viewableTypes.has(mime)
+              ? await rendition(allowed)
+              : ((await videoPoster(convertFileSrc(allowed)))?.url ?? "");
           }
         })
         .catch(() => undefined);
@@ -50,13 +53,13 @@
             draggable="false"
           />
         {:else if previews[item.path] && playableTypes.has(mime)}
-          <video
+          <img
             class="attachment-tray__media"
             class:attachment-tray__media--blurred={item.censored}
-            src="{previews[item.path]}#t=0.1"
-            preload="metadata"
-            muted
-          ></video>
+            src={previews[item.path]}
+            alt=""
+            draggable="false"
+          />
         {:else}
           <svg
             class="attachment-tray__icon"

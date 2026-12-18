@@ -35,6 +35,8 @@ pub fn prepare(app: &AppHandle) -> tauri::Result<&'static Path> {
     Ok(DIRECTORY.get_or_init(|| directory))
 }
 
+const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess --autoplay-policy=no-user-gesture-required";
+
 pub fn directory() -> Option<&'static Path> {
     DIRECTORY.get().map(PathBuf::as_path)
 }
@@ -42,6 +44,7 @@ pub fn directory() -> Option<&'static Path> {
 pub fn webview<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
+    let builder = builder.additional_browser_args(BROWSER_ARGUMENTS);
     match directory() {
         Some(directory) => builder.data_directory(directory.to_path_buf()),
         None => builder,

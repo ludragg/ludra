@@ -14,8 +14,8 @@ use windows::Win32::Storage::FileSystem::{
     ReadFile, WriteFile,
 };
 use windows::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_MESSAGE,
-    PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_MESSAGE, PIPE_WAIT, PeekNamedPipe,
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
+    PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_MESSAGE, PIPE_WAIT, PeekNamedPipe,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{HSTRING, PWSTR};
@@ -91,6 +91,12 @@ impl Pipe {
             Ok(()) => true,
             Err(error) => error.code() == ERROR_PIPE_CONNECTED.to_hresult(),
         }
+    }
+
+    pub fn client(&self) -> Option<u32> {
+        let mut process = 0;
+        unsafe { GetNamedPipeClientProcessId(self.0, &mut process) }.ok()?;
+        Some(process)
     }
 
     pub fn wake(name: &HSTRING) {

@@ -1,11 +1,16 @@
 <script lang="ts">
   import CensorCover from "@/components/censor-cover/censor-cover.svelte";
+  import { trackPoster } from "@/helpers/video-poster.svelte";
 
   let { source, onuncensor }: { source: string; onuncensor: () => void } = $props();
+
+  const poster = trackPoster(() => source);
 </script>
 
 <div class="censored-video">
-  <video class="censored-video__media" src="{source}#t=0.1" preload="metadata" muted></video>
+  {#if poster.current}
+    <img class="censored-video__media" src={poster.current.url} alt="" draggable="false" />
+  {/if}
   <CensorCover {onuncensor} />
 </div>
 

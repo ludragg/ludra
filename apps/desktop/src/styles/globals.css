@@ -240,3 +240,17 @@ input::-ms-clear {
     scale: 0.96;
   }
 }
+
+:root[data-background]
+  :is(
+    .marquee__track,
+    .sidebar-call__signal--connecting,
+    .call-panel__avatar--ringing,
+    .call-ringing__avatar,
+    .group-media-search__skeleton,
+    .group-music-lyrics__skeleton,
+    .reconnecting__spinner .logo
+  ),
+:root[data-background] .reconnecting__spinner::before {
+  animation-play-state: paused !important;
+}

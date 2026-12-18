@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -22,6 +22,9 @@ pub const APP_FOLDER: &str = "Ludra";
 const VOICE_FOLDER: &str = "Voice";
 const FOLDER_FILE: &str = "download-folder.txt";
 const MAX_VOICE: usize = 32 << 20;
+const PROBE_FILE: &str = ".ludra-write-check";
+
+static WRITABLE: OnceLock<PathBuf> = OnceLock::new();
 
 pub struct FilesState {
     picked: Mutex<HashSet<PathBuf>>,
@@ -192,7 +195,7 @@ pub fn stash_file(
     let folder = documents_folder(&app)?;
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
     let path = unused_path_where(&folder, &name, |path| {
-        path.exists() || claimed(&state, path)
+        path.exists() || in_progress(path) || claimed(&state, path)
     });
     std::fs::write(&path, data).map_err(|error| error.to_string())?;
     state.picked.lock().unwrap().insert(path.clone());
@@ -231,7 +234,7 @@ pub fn stash_voice(
     let folder = documents_folder(&app)?.join(VOICE_FOLDER);
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
     let path = unused_path_where(&folder, &name, |path| {
-        path.exists() || claimed(&state, path)
+        path.exists() || in_progress(path) || claimed(&state, path)
     });
     std::fs::write(&path, data).map_err(|error| error.to_string())?;
     state.picked.lock().unwrap().insert(path.clone());
@@ -247,9 +250,13 @@ pub fn unused_path_where(folder: &Path, name: &str, taken: impl Fn(&Path) -> boo
     if !taken(&path) {
         return path;
     }
-    let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
+    let (stem, extension) = name
+        .rsplit_once('.')
+        .map_or((name, String::new()), |(stem, extension)| {
+            (stem, format!(".{extension}"))
+        });
     (1..)
-        .map(|number| folder.join(format!("{stem} ({number}).{extension}")))
+        .map(|number| folder.join(format!("{stem} ({number}){extension}")))
         .find(|candidate| !taken(candidate))
         .unwrap_or(path)
 }
@@ -330,12 +337,33 @@ pub async fn save_target(
     }))
 }
 
+fn writable(folder: &Path) -> bool {
+    let probe = folder.join(PROBE_FILE);
+    let written = std::fs::create_dir_all(folder).is_ok() && std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(probe);
+    written
+}
+
 pub fn documents_folder(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app
-        .path()
-        .document_dir()
-        .map_err(|error| error.to_string())?
-        .join(APP_FOLDER))
+    if let Some(folder) = WRITABLE.get() {
+        return Ok(folder.clone());
+    }
+    let path = app.path();
+    let candidates = [path.document_dir(), path.download_dir(), path.home_dir()];
+    let chosen = candidates
+        .into_iter()
+        .flatten()
+        .map(|folder| folder.join(APP_FOLDER))
+        .chain(storage::directory().map(|folder| folder.join("files")))
+        .find(|folder| writable(folder))
+        .ok_or("no writable folder")?;
+    Ok(WRITABLE.get_or_init(|| chosen).clone())
+}
+
+fn in_progress(path: &Path) -> bool {
+    let mut part = path.as_os_str().to_owned();
+    part.push(".part");
+    Path::new(&part).exists()
 }
 
 fn download_folder_of(app: &AppHandle) -> Result<PathBuf, String> {
@@ -344,8 +372,8 @@ fn download_folder_of(app: &AppHandle) -> Result<PathBuf, String> {
         .map(|text| PathBuf::from(text.trim()))
         .filter(|path| path.is_absolute());
     match configured {
-        Some(path) => Ok(path),
-        None => documents_folder(app),
+        Some(path) if writable(&path) => Ok(path),
+        _ => documents_folder(app),
     }
 }
 
@@ -385,6 +413,21 @@ pub fn reset_download_folder(app: AppHandle) -> Result<String, String> {
     Ok(documents_folder(&app)?.to_string_lossy().into_owned())
 }
 
+fn invisible(char: char) -> bool {
+    matches!(
+        char,
+        '\u{00AD}'
+            | '\u{061C}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+    )
+}
+
 fn clean_file_name(name: &str) -> String {
     let name: String = Path::new(name)
         .file_name()
@@ -393,6 +436,7 @@ fn clean_file_name(name: &str) -> String {
         .chars()
         .filter(|char| {
             !char.is_control()
+                && !invisible(*char)
                 && !matches!(char, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
         })
         .collect();
@@ -441,7 +485,7 @@ fn folder_target_for(
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
     let mut targets = state.targets.lock().unwrap();
     let path = unused_path_where(&folder, &name, |path| {
-        path.exists() || targets.contains(path) || claimed(state, path)
+        path.exists() || in_progress(path) || targets.contains(path) || claimed(state, path)
     });
     targets.insert(path.clone());
     Ok(path.to_string_lossy().into_owned())

@@ -27,9 +27,14 @@
 - [x] Files of any type up to 2 GB, sent straight from your PC (nothing stored on the server), with drag and drop and
       photos and videos playing inside the chat
 - [x] GIFs, link previews (YouTube videos play inside the chat) and mentions
-- [x] Friends, blocking, and Online, Away, Busy and Invisible status
-- [x] Voice and video calls in direct messages and groups, with noise suppression
-- [x] Screen sharing up to 1440p at 120 FPS, with system audio, switching screens without stopping
+- [x] Friends, blocking, and Online, Away, Busy and Invisible status, with the game you are playing shown to friends
+      if you want
+- [x] Profiles with a banner, animated photos, a bio and badges earned by contributing to Ludra
+- [x] Voice and video calls in direct messages and groups that anyone can join or leave at any time, with noise
+      suppression and keyboard shortcuts to mute and deafen
+- [x] Screen sharing up to 1440p at 120 FPS with system audio, encoded on the GPU, and capture of games in exclusive
+      fullscreen through a bundled copy of OBS Studio
+- [x] Music and YouTube videos played together in calls, with a shared queue, playlists and synced lyrics
 - [x] Call verification with signed signaling and a safety code
 - [x] Optional direct connection between friends for lower latency
 - [x] Automatic updates

@@ -12,12 +12,13 @@ class VideoStore extends MediaRoom {
   watching = $state(false);
   closing = $state(false);
   feedback = $state.raw<{ name: string; action: MusicAction; seconds: number } | null>(null);
-  area = $state.raw<HTMLElement | null>(null);
+  rolling = $state(false);
   levels = $state.raw<string[]>([]);
   captions = $state.raw<CaptionTrack[]>([]);
   caption = $state("");
   storyboard = $state("");
 
+  #area = $state.raw<HTMLElement | null>(null);
   #itemId = "";
   #configured = false;
   #wanted = "";
@@ -25,6 +26,17 @@ class VideoStore extends MediaRoom {
   constructor() {
     super("video", new YouTubePlayer({ host: () => stage.element, params: { ludra: "watch" } }));
     this.player.onFrame = (report) => this.#report(report);
+    this.player.onPlaying = (playing) => (this.rolling = playing);
+    document.addEventListener("visibilitychange", () => this.#applyQuality());
+  }
+
+  get area(): HTMLElement | null {
+    return this.#area;
+  }
+
+  set area(element: HTMLElement | null) {
+    this.#area = element;
+    this.#applyQuality();
   }
 
   get listening(): boolean {
@@ -97,7 +109,15 @@ class VideoStore extends MediaRoom {
 
   setQuality(level: string) {
     preferences.set("videoQuality", level);
-    this.player.send({ type: "quality", value: level });
+    this.#applyQuality();
+  }
+
+  #applyQuality() {
+    if (!this.#configured) {
+      return;
+    }
+    const shown = this.#area !== null && !document.hidden;
+    this.player.send({ type: "quality", value: shown ? preferences.values.videoQuality : "tiny" });
   }
 
   setCaption(id: string) {
@@ -202,7 +222,7 @@ class VideoStore extends MediaRoom {
     }
     if (!this.#configured) {
       this.#configured = true;
-      this.player.send({ type: "quality", value: preferences.values.videoQuality });
+      this.#applyQuality();
       this.player.send({ type: "captions", value: this.caption });
     }
     this.levels = report.levels;

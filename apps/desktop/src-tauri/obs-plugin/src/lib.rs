@@ -27,7 +27,7 @@ fn run(api: &'static obs::Api, owner: u32) {
         let Ok(pipe) = Pipe::listen(&name) else {
             return;
         };
-        if !pipe.accept() || STOP.load(Ordering::Acquire) {
+        if !pipe.accept() || STOP.load(Ordering::Acquire) || pipe.client() != Some(owner) {
             continue;
         }
         host::hide_tray();
