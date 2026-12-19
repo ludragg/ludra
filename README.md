@@ -91,6 +91,13 @@ and the bug hunter badge for an issue you opened that has the `valid bug` label.
 **Enable Device Flow** and set `LUDRA_GITHUB_CLIENT_ID` to its client ID. No client secret is used. The repository
 checked is `ludragg/ludra`, or `LUDRA_GITHUB_REPO` if set.
 
+Linking a Steam account uses Steam OpenID 2.0 in the browser and fetches Counter-Strike 2 lifetime stats (AppID `730`)
+on the server. Set `LUDRA_STEAM_KEY` to a [Steam Web API key](https://steamcommunity.com/dev/apikey) and
+`LUDRA_PUBLIC_URL` to the server's public HTTP/HTTPS base URL (for example `http://127.0.0.1:8080` locally or
+`https://api.example.com` in production, where Steam redirects back to `/auth/steam/callback`). Without `LUDRA_STEAM_KEY`
+and `LUDRA_PUBLIC_URL`, Steam appears as unavailable in Settings. The key stays strictly on the server and is never sent
+to the desktop app or written to logs.
+
 ## Project layout
 
 - `apps/desktop`: the desktop app (Svelte in `src`, Rust in `src-tauri`)

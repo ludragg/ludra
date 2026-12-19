@@ -17,12 +17,14 @@ import (
 	"ludra/internal/config"
 	"ludra/internal/database"
 	"ludra/internal/friends"
+	"ludra/internal/games"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/history"
 	"ludra/internal/mail"
 	"ludra/internal/music"
 	"ludra/internal/realtime"
+	"ludra/internal/steam"
 	"ludra/internal/unfurl"
 	"ludra/internal/updates"
 	"ludra/internal/voice"
@@ -65,10 +67,15 @@ func run() error {
 
 	fetcher := unfurl.New()
 	links := github.NewService(database.New(pool), github.NewClient(cfg.GitHubID, cfg.GitHubRepo))
+	steamClient := steam.NewClient(cfg.SteamKey, cfg.PublicURL)
+	steamLinks := steam.NewService(database.New(pool), steamClient)
+	defer steamLinks.Close()
+	gameCatalog := games.NewService(database.New(pool), steamClient)
 	tracks := music.New(cfg.YouTubeKey, fetcher)
 	tracks.UseTwitch(cfg.TwitchID, cfg.TwitchKey)
 	gateway := realtime.NewGateway(
 		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), tracks, history.NewService(pool), links,
+		steamLinks, gameCatalog,
 		cfg.Origins, cfg.Proxies,
 	)
 	go links.Run(ctx)
@@ -83,7 +90,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           api.NewHandler(pool, accounts, chats, feed, gateway),
+		Handler:           api.NewHandler(pool, accounts, chats, feed, steamLinks, gameCatalog, cfg.Proxies, gateway),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 		MaxHeaderBytes:    16 << 10,

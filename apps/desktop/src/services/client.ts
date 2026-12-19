@@ -10,6 +10,9 @@ import {
   type Conversation,
   type FileSignal,
   type Friend,
+  type GameDetails,
+  type GameEntry,
+  type GameWallSchema,
   type GroupCall,
   type Message,
   type MusicAction,
@@ -25,8 +28,10 @@ import {
 } from "@/protocol/ludra/v1/models_pb";
 import {
   ErrorCode,
+  GameLibraryStatus,
   ServerFrameSchema,
   type Connections,
+  type GameTrailerData,
   type GroupCallJoined,
   type ServerFrame,
 } from "@/protocol/ludra/v1/server_pb";
@@ -350,6 +355,25 @@ export class Client {
     return profile!;
   }
 
+  async searchGames(query: string): Promise<{ games: GameEntry[]; status: GameLibraryStatus }> {
+    const reply = await this.#request({ case: "searchGames", value: { query } }, "gameResults");
+    return { games: reply.games, status: reply.status };
+  }
+
+  async setGameWall(wall: MessageInitShape<typeof GameWallSchema>): Promise<Profile> {
+    const { profile } = await this.#request({ case: "setGameWall", value: { wall } }, "profileData");
+    return profile!;
+  }
+
+  async getGameDetails(id: string, locale: string): Promise<GameDetails> {
+    const { details } = await this.#request({ case: "getGameDetails", value: { id, locale } }, "gameDetailsData");
+    return details!;
+  }
+
+  async getGameTrailer(id: string, index: number, track = "", segment = 0): Promise<GameTrailerData> {
+    return this.#request({ case: "getGameTrailer", value: { id, index, track, segment } }, "gameTrailerData");
+  }
+
   async uploadProfileImage(
     kind: ProfileImageKind,
     data: Uint8Array,
@@ -417,6 +441,18 @@ export class Client {
 
   disconnectGithub() {
     return this.#request({ case: "disconnectGithub", value: {} }, "connections");
+  }
+
+  connectSteam() {
+    return this.#request({ case: "connectSteam", value: {} }, "connections");
+  }
+
+  cancelSteam() {
+    return this.#request({ case: "cancelSteam", value: {} }, "connections");
+  }
+
+  disconnectSteam() {
+    return this.#request({ case: "disconnectSteam", value: {} }, "connections");
   }
 
   async sendSignal(callId: string, kind: SignalKind, payload: string, peerId: string) {

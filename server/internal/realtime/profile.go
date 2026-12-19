@@ -118,14 +118,8 @@ func (s *session) profile(ctx context.Context, userID string) *protocol.ServerFr
 		Banner:    row.Banner,
 		Animation: row.Animation,
 	}
-	if row.GithubLogin != "" {
-		shown, err := s.allowedBy(ctx, row.ID, row.ConnectionsVisibility)
-		if err != nil {
-			return failed(err)
-		}
-		if shown {
-			profile.Github = row.GithubLogin
-		}
+	if err := s.applyConnections(ctx, profile, row.ID, row.ConnectionsVisibility, row.GithubLogin); err != nil {
+		return failed(err)
 	}
 	for _, entry := range badgeOrder {
 		if slices.Contains(row.Badges, entry.name) {
@@ -135,6 +129,49 @@ func (s *session) profile(ctx context.Context, userID string) *protocol.ServerFr
 	return &protocol.ServerFrame{
 		Payload: &protocol.ServerFrame_ProfileData{ProfileData: &protocol.ProfileData{Profile: profile}},
 	}
+}
+
+func (s *session) applyConnections(
+	ctx context.Context,
+	profile *protocol.Profile,
+	ownerID string,
+	visibility string,
+	githubLogin string,
+) error {
+	if githubLogin == "" && s.steam == nil {
+		return nil
+	}
+	shown, err := s.allowedBy(ctx, ownerID, visibility)
+	if err != nil || !shown {
+		return err
+	}
+	if githubLogin != "" {
+		profile.Github = githubLogin
+	}
+	if s.steam != nil {
+		steamProfile, err := s.steam.Profile(ctx, ownerID)
+		if err != nil {
+			return err
+		}
+		profile.Steam = toSteamProfile(steamProfile)
+		if profile.Steam != nil && s.games != nil {
+			wall, err := s.games.Wall(ctx, ownerID)
+			if err != nil {
+				return err
+			}
+			if wall != nil && ownerID != s.user.Id {
+				if slices.Contains(wall.HiddenStatsGames, "730") {
+					profile.Steam.Cs2 = nil
+				}
+				publicWall := *wall
+				publicWall.HiddenStatsGames = nil
+				profile.GameWall = toProtoGameWall(&publicWall)
+			} else {
+				profile.GameWall = toProtoGameWall(wall)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *session) seesPresence(ctx context.Context, ownerID string) (bool, error) {

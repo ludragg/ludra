@@ -31,8 +31,9 @@
   const profile = $derived(fetched && chat.user ? { ...fetched, user: chat.user } : undefined);
 
   const link = $derived(connections.current?.github);
+  const steam = $derived(connections.current?.steam);
   const linked = $derived(
-    `${link?.login ?? ""} ${link?.developer ?? false} ${link?.bugHunter ?? false} ${link?.pioneer ?? false}`,
+    `${link?.login ?? ""} ${link?.developer ?? false} ${link?.bugHunter ?? false} ${link?.pioneer ?? false} ${steam?.personaName ?? ""} ${steam?.profileUrl ?? ""} ${steam?.statsStatus ?? 0}`,
   );
 
   $effect(() => {

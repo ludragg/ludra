@@ -58,6 +58,72 @@ message Profile {
   string animation = 4;
   repeated Badge badges = 5;
   string github = 6;
+  SteamProfile steam = 7;
+  GameWall game_wall = 8;
+}
+
+message GameEntry {
+  string id = 1;
+  string name = 2;
+  uint64 playtime_minutes = 3;
+}
+
+message FavoriteGame {
+  string id = 1;
+  string name = 2;
+  string note = 3;
+  repeated string tags = 4;
+}
+
+message GameWall {
+  FavoriteGame favorite = 1;
+  repeated GameEntry liked = 2;
+  repeated string hidden_stats_games = 3;
+}
+
+message GameReviewSummary {
+  string label = 1;
+  uint32 count = 2;
+  uint32 percent_positive = 3;
+  uint32 score = 4;
+}
+
+message GameLink {
+  string kind = 1;
+  string url = 2;
+}
+
+message GameTrailer {
+  string name = 1;
+}
+
+message GameDetails {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string genres = 4;
+  repeated string developers = 5;
+  repeated string publishers = 6;
+  string release_date = 7;
+  bool windows = 8;
+  bool mac = 9;
+  bool linux = 10;
+  string website = 11;
+  string store_url = 12;
+  uint32 current_players = 13;
+  uint32 metacritic_score = 14;
+  GameReviewSummary reviews_all = 15;
+  GameReviewSummary reviews_language = 16;
+  string review_language = 17;
+  bool has_hero = 18;
+  uint32 screenshot_count = 19;
+  repeated GameEntry similar = 20;
+  string about = 21;
+  repeated GameLink links = 22;
+  bool playstation = 23;
+  bool xbox = 24;
+  bool nintendo_switch = 25;
+  repeated GameTrailer trailers = 26;
 }
 
 message GitHubConnection {
@@ -65,6 +131,67 @@ message GitHubConnection {
   bool developer = 2;
   bool bug_hunter = 3;
   bool pioneer = 4;
+}
+
+enum SteamStatsStatus {
+  STEAM_STATS_STATUS_UNSPECIFIED = 0;
+  STEAM_STATS_STATUS_LOADING = 1;
+  STEAM_STATS_STATUS_OK = 2;
+  STEAM_STATS_STATUS_PRIVATE = 3;
+  STEAM_STATS_STATUS_NO_GAME = 4;
+  STEAM_STATS_STATUS_NO_STATS = 5;
+  STEAM_STATS_STATUS_UNAVAILABLE = 6;
+}
+
+message SteamWeaponStat {
+  string id = 1;
+  string name = 2;
+  uint64 kills = 3;
+  optional double accuracy_percent = 4;
+}
+
+message SteamMapStat {
+  string id = 1;
+  string name = 2;
+  uint64 rounds = 3;
+  uint64 wins = 4;
+  double win_percent = 5;
+}
+
+message SteamStats {
+  SteamStatsStatus status = 1;
+  optional double kd = 2;
+  optional double headshot_percent = 3;
+  optional uint64 matches = 4;
+  optional double win_percent = 5;
+  optional double hours = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  bool stale = 8;
+  optional uint64 kills = 9;
+  optional uint64 deaths = 10;
+  optional uint64 headshots = 11;
+  optional uint64 matches_won = 12;
+  optional uint64 matches_lost = 13;
+  optional uint64 damage = 14;
+  optional uint64 rounds = 15;
+  optional uint64 rounds_won = 16;
+  optional double adr = 17;
+  optional double accuracy_percent = 18;
+  optional uint64 mvps = 19;
+  repeated SteamWeaponStat weapons = 20;
+  repeated SteamMapStat maps = 21;
+}
+
+message SteamConnection {
+  string persona_name = 1;
+  string profile_url = 2;
+  SteamStatsStatus stats_status = 3;
+}
+
+message SteamProfile {
+  string persona_name = 1;
+  string profile_url = 2;
+  SteamStats cs2 = 3;
 }
 
 enum MessageKind {

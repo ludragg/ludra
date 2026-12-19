@@ -3,10 +3,16 @@ import { chat } from "@/stores/chat.svelte";
 
 export type Person = { id: string; username: string; avatar?: string };
 
+export type GamesTab = "wall" | "stats";
+
 type Anchor = { element: Element | null; left: number; right: number; top: number };
 
 class ProfileStore {
   open = $state<{ person: Person; anchor: Anchor } | null>(null);
+  statsFor = $state<Person | null>(null);
+  gamesTab = $state<GamesTab>("wall");
+  gamesStatsId = $state<string | null>(null);
+  gamesEditing = $state(false);
   loaded = $state<Record<string, Profile>>({});
   failed = $state<string | null>(null);
 
@@ -25,6 +31,28 @@ class ProfileStore {
 
   showAt(person: Person, x: number, y: number) {
     this.#show(person, { element: null, left: x, right: x, top: y });
+  }
+
+  openGames(person: Person, tab: GamesTab = "wall", edit = false, statsGameId: string | null = null) {
+    if (!person.id || person.username === "?") {
+      return;
+    }
+    this.open = null;
+    this.gamesTab = tab;
+    this.gamesStatsId = statsGameId;
+    this.gamesEditing = edit;
+    this.statsFor = person;
+    void this.refresh(person.id);
+  }
+
+  openStats(person: Person, statsGameId: string | null = null) {
+    this.openGames(person, "stats", false, statsGameId);
+  }
+
+  closeStats() {
+    this.statsFor = null;
+    this.gamesStatsId = null;
+    this.gamesEditing = false;
   }
 
   close() {
@@ -46,6 +74,9 @@ class ProfileStore {
 
   reset() {
     this.open = null;
+    this.statsFor = null;
+    this.gamesStatsId = null;
+    this.gamesEditing = false;
     this.loaded = {};
     this.failed = null;
   }

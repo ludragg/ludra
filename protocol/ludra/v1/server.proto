@@ -55,6 +55,9 @@ message ServerFrame {
     MusicLyricsData music_lyrics_data = 50;
     MusicState video_state = 51;
     MusicHistoryData music_history_data = 52;
+    GameResults game_results = 53;
+    GameDetailsData game_details_data = 54;
+    GameTrailerData game_trailer_data = 55;
   }
   reserved 19, 20, 21, 22;
 }
@@ -194,11 +197,27 @@ enum GitHubError {
   GIT_HUB_ERROR_FAILED = 4;
 }
 
+message SteamPending {
+  string auth_url = 1;
+}
+
+enum SteamError {
+  STEAM_ERROR_UNSPECIFIED = 0;
+  STEAM_ERROR_EXPIRED = 1;
+  STEAM_ERROR_DENIED = 2;
+  STEAM_ERROR_ALREADY_LINKED = 3;
+  STEAM_ERROR_FAILED = 4;
+}
+
 message Connections {
   bool github_available = 1;
   GitHubConnection github = 2;
   GitHubCode github_code = 3;
   GitHubError github_error = 4;
+  bool steam_available = 5;
+  SteamConnection steam = 6;
+  SteamPending steam_pending = 7;
+  SteamError steam_error = 8;
 }
 
 message FileTransfer {
@@ -300,4 +319,31 @@ message MusicLyricsData {
 message MusicLyricsLine {
   uint32 start_ms = 1;
   string text = 2;
+}
+
+enum GameLibraryStatus {
+  GAME_LIBRARY_STATUS_UNSPECIFIED = 0;
+  GAME_LIBRARY_STATUS_OK = 1;
+  GAME_LIBRARY_STATUS_NOT_LINKED = 2;
+  GAME_LIBRARY_STATUS_PRIVATE = 3;
+  GAME_LIBRARY_STATUS_UNAVAILABLE = 4;
+}
+
+message GameResults {
+  repeated GameEntry games = 1;
+  GameLibraryStatus status = 2;
+}
+
+message GameDetailsData {
+  GameDetails details = 1;
+}
+
+message GameTrailerData {
+  string video_mime = 1;
+  string audio_mime = 2;
+  uint32 duration_ms = 3;
+  uint32 segment_ms = 4;
+  uint32 segment_count = 5;
+  bool fallback_mp4 = 6;
+  bytes data = 7;
 }
