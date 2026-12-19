@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { levelOf, loudness } from "@/helpers/loudness";
+  import { valueTip } from "@/helpers/value-tip";
   import { clock } from "@/helpers/time";
   import { t } from "@/i18n";
   import { claimPlayback } from "@/services/exclusive-audio";
@@ -54,7 +56,7 @@
     if (audio) {
       playing = !audio.paused;
       position = audio.currentTime;
-      volume = audio.volume;
+      volume = levelOf(audio.volume);
       muted = audio.muted;
       duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     }
@@ -68,8 +70,9 @@
 
   function changeVolume(event: Event) {
     if (audio) {
-      audio.volume = Number((event.currentTarget as HTMLInputElement).value);
-      audio.muted = audio.volume === 0;
+      const level = Number((event.currentTarget as HTMLInputElement).value);
+      audio.volume = loudness(level);
+      audio.muted = level === 0;
     }
   }
 
@@ -77,7 +80,7 @@
     if (audio) {
       audio.muted = !audio.muted;
       if (!audio.muted && audio.volume === 0) {
-        audio.volume = 0.5;
+        audio.volume = loudness(0.5);
       }
     }
   }
@@ -173,10 +176,11 @@
         type="range"
         min="0"
         max="1"
-        step="0.05"
+        step="0.01"
         value={muted ? 0 : volume}
         style:--fill="{(muted ? 0 : volume) * 100}%"
         aria-label={t("chat.mute")}
+        {@attach valueTip(100)}
         oninput={changeVolume}
       />
     </div>

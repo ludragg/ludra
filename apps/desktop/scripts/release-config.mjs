@@ -13,7 +13,7 @@ const ws = `${socket.protocol}//${socket.host}`;
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
-  `connect-src 'self' ipc: http://ipc.localhost ${ws}`,
+  `connect-src 'self' ipc: http://ipc.localhost blob: https://*.ttvnw.net https://*.live-video.net ${ws}`,
   "style-src 'self'",
   "font-src 'self'",
   `img-src 'self' data: blob: http://asset.localhost https://i.ytimg.com ${web}`,

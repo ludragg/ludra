@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Spinner from "@/components/spinner/spinner.svelte";
   import PlayerVolume from "@/components/player-volume/player-volume.svelte";
   import ViewerBadge from "@/components/viewer-badge/viewer-badge.svelte";
   import { followPointerArea } from "@/helpers/pointer-area";
@@ -119,7 +120,7 @@
     <track kind="captions" />
   </video>
   {#if !stream || !framed}
-    <span class="screen-view__loading">{t("screen.loading")}</span>
+    <span class="screen-view__loading"><Spinner label={t("screen.loading")} /></span>
   {/if}
   <div class="screen-view__labels">
     <span class="screen-view__name">{name}</span>
@@ -233,8 +234,7 @@
 
   .screen-view__loading {
     position: relative;
-    font-size: var(--hint-font-size);
-    color: var(--subtle-color);
+    display: flex;
   }
 
   .screen-view__labels {

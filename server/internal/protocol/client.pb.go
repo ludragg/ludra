@@ -5009,6 +5009,7 @@ type MusicRemove struct {
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	ItemId         string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
 	Media          MusicMedia             `protobuf:"varint,3,opt,name=media,proto3,enum=ludra.v1.MusicMedia" json:"media,omitempty"`
+	All            bool                   `protobuf:"varint,4,opt,name=all,proto3" json:"all,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -5062,6 +5063,13 @@ func (x *MusicRemove) GetMedia() MusicMedia {
 		return x.Media
 	}
 	return MusicMedia_MUSIC_MEDIA_UNSPECIFIED
+}
+
+func (x *MusicRemove) GetAll() bool {
+	if x != nil {
+		return x.All
+	}
+	return false
 }
 
 type MusicControl struct {
@@ -5704,11 +5712,12 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\fMusicAddList\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x12\n" +
 	"\x04link\x18\x02 \x01(\tR\x04link\x12*\n" +
-	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"{\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"\x8d\x01\n" +
 	"\vMusicRemove\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12*\n" +
-	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"\xc7\x01\n" +
+	"\x05media\x18\x03 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\x12\x10\n" +
+	"\x03all\x18\x04 \x01(\bR\x03all\"\xc7\x01\n" +
 	"\fMusicControl\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12-\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x15.ludra.v1.MusicActionR\x06action\x12\x17\n" +

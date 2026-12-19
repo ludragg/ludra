@@ -5,6 +5,7 @@
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
   import { formatMediaTime, type MediaRoom } from "@/stores/media-room.svelte";
+  import { fade } from "svelte/transition";
 
   let { media, queue }: { media: MediaRoom; queue: MusicTrack[] } = $props();
 
@@ -26,6 +27,23 @@
   let drag = $state<Drag | null>(null);
   let grip: Grip | null = null;
   let hovered = $state("");
+  let confirming = $state(false);
+  let clearButton = $state<HTMLButtonElement>();
+
+  function clearAll() {
+    if (!confirming) {
+      confirming = true;
+      return;
+    }
+    confirming = false;
+    void media.clear();
+  }
+
+  function forget(event: PointerEvent) {
+    if (confirming && !clearButton?.contains(event.target as Node)) {
+      confirming = false;
+    }
+  }
 
   const order = $derived(queue.map((track) => track.itemId).join());
 
@@ -132,11 +150,22 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} />
+<svelte:window onkeydowncapture={onkeydown} onpointerdowncapture={forget} />
 
 <section class="group-media-queue" aria-label={t(`${media.kind}.queue`)}>
   <div class="group-media-queue__head">
     <span>{t(`${media.kind}.queue`)}</span>
+    <button
+      type="button"
+      class="group-media-queue__clear"
+      class:group-media-queue__clear--confirm={confirming}
+      bind:this={clearButton}
+      onclick={clearAll}
+    >
+      {#key confirming}
+        <span in:fade={{ duration: 150 }}>{confirming ? t("common.sure") : t(`${media.kind}.removeAll`)}</span>
+      {/key}
+    </button>
   </div>
   <div
     class="group-media-queue__list"
@@ -219,6 +248,36 @@
     text-transform: uppercase;
     color: var(--subtle-color);
     flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .group-media-queue__clear {
+    height: 24px;
+    padding: 1px 10px 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted-color);
+    font-size: var(--tiny-font-size);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    transition:
+      background ease 0.1s,
+      color ease 0.15s,
+      border-color ease 0.15s;
+  }
+
+  .group-media-queue__clear:hover {
+    background: var(--active-color);
+  }
+
+  .group-media-queue__clear--confirm {
+    color: var(--notice-color);
+    border-color: color-mix(in srgb, var(--notice-color) 45%, transparent);
   }
 
   .group-media-queue__list {

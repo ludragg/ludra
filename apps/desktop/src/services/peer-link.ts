@@ -3,7 +3,7 @@ import { SignalKind } from "@/protocol/ludra/v1/models_pb";
 import { onDeviceChange, route } from "@/services/audio-devices";
 import { acquireOutput, releaseOutput, useOutputDevice } from "@/services/audio-output";
 import { BitrateGuard } from "@/services/bitrate-guard";
-import { cameraCarrier, cameraEncoding } from "@/services/camera";
+import { cameraCarrier, cameraEncoding, cameraScale } from "@/services/camera";
 import {
   applyScreenEncoding,
   preferScreenCodecs,
@@ -334,6 +334,9 @@ export class PeerLink {
   async setCamera(track: MediaStreamTrack | null) {
     if (this.#cameraSender) {
       await this.#cameraSender.replaceTrack(track).catch(() => undefined);
+      if (track) {
+        await this.#scaleCamera(this.#cameraSender, cameraScale(track));
+      }
       return;
     }
     if (!track || this.#connection.connectionState === "closed") {
@@ -342,9 +345,19 @@ export class PeerLink {
     const transceiver = this.#connection.addTransceiver(track, {
       direction: "sendrecv",
       streams: [cameraCarrier],
-      sendEncodings: [{ ...cameraEncoding }],
+      sendEncodings: [{ ...cameraEncoding, scaleResolutionDownBy: cameraScale(track) }],
     });
     this.#cameraSender = transceiver.sender;
+  }
+
+  async #scaleCamera(sender: RTCRtpSender, scale: number) {
+    const parameters = sender.getParameters();
+    const [encoding] = parameters.encodings ?? [];
+    if (!encoding || encoding.scaleResolutionDownBy === scale) {
+      return;
+    }
+    encoding.scaleResolutionDownBy = scale;
+    await sender.setParameters(parameters).catch(() => undefined);
   }
 
   setRemoteCamera(streamId: string) {

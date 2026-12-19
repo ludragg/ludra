@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
+  import Spinner from "@/components/spinner/spinner.svelte";
   import ViewerBadge from "@/components/viewer-badge/viewer-badge.svelte";
   import { followPointerArea } from "@/helpers/pointer-area";
   import { stageTransition } from "@/helpers/transition";
@@ -80,6 +81,7 @@
   class="watch-player"
   class:watch-player--idle={hidden}
   class:watch-player--staged={!!video.area}
+  class:watch-player--pending={!video.shown}
   role="presentation"
   onpointermove={wake}
   onpointerdown={wake}
@@ -97,7 +99,7 @@
     }}
   ></div>
   {#if video.buffering || (video.playing && !video.rolling)}
-    <span class="watch-player__loading">{t("video.loading")}</span>
+    <span class="watch-player__loading"><Spinner label={t("video.loading")} /></span>
   {/if}
   {#key video.feedback}
     {#if video.feedback}
@@ -196,6 +198,13 @@
     container-type: size;
   }
 
+  .watch-player--pending {
+    left: 0;
+    top: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .watch-player:fullscreen {
     border-radius: 0;
   }
@@ -215,8 +224,7 @@
     left: 50%;
     top: 50%;
     translate: -50% -50%;
-    font-size: var(--hint-font-size);
-    color: var(--subtle-color);
+    display: flex;
     pointer-events: none;
   }
 

@@ -6,6 +6,7 @@
   import { t } from "@/i18n";
   import type { MusicTrack } from "@/protocol/ludra/v1/models_pb";
   import { formatMediaTime, type MediaRoom } from "@/stores/media-room.svelte";
+  import { fade } from "svelte/transition";
 
   let {
     media,
@@ -33,7 +34,21 @@
     window.clearTimeout(queuePulseTimer);
   });
 
+  let confirming = $state(false);
+  let allButton = $state<HTMLButtonElement>();
+
+  function forget(event: PointerEvent) {
+    if (confirming && !allButton?.contains(event.target as Node)) {
+      confirming = false;
+    }
+  }
+
   async function addAll() {
+    if (!confirming) {
+      confirming = true;
+      return;
+    }
+    confirming = false;
     if (await media.addList()) {
       onclear();
     }
@@ -59,6 +74,8 @@
     });
   }
 </script>
+
+<svelte:window onpointerdowncapture={forget} />
 
 <div class="group-media-search">
   {#if media.searching}
@@ -90,8 +107,17 @@
           : t(`${media.kind}.results`)}</span
       >
       {#if media.playlistLink}
-        <button type="button" class="group-media-search__all" disabled={media.addingList} onclick={() => void addAll()}>
-          {t(`${media.kind}.addAll`)}
+        <button
+          type="button"
+          class="group-media-search__all"
+          class:group-media-search__all--confirm={confirming}
+          disabled={media.addingList}
+          bind:this={allButton}
+          onclick={() => void addAll()}
+        >
+          {#key confirming}
+            <span in:fade={{ duration: 150 }}>{confirming ? t("common.sure") : t(`${media.kind}.addAll`)}</span>
+          {/key}
         </button>
       {:else if current}
         <button
@@ -202,6 +228,15 @@
     font-weight: 600;
     text-transform: none;
     letter-spacing: 0;
+    transition:
+      background ease 0.1s,
+      color ease 0.15s,
+      border-color ease 0.15s;
+  }
+
+  .group-media-search__all--confirm {
+    color: var(--notice-color);
+    border-color: color-mix(in srgb, var(--notice-color) 45%, transparent);
   }
 
   .group-media-search__all:hover:not(:disabled) {

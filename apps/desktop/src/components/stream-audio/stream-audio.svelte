@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loudness } from "@/helpers/loudness";
   import { acquireOutput, releaseOutput, useOutputDevice } from "@/services/audio-output";
   import { createLimiter, volumeGain } from "@/services/volume-boost";
   import { preferences } from "@/stores/preferences.svelte";
@@ -47,7 +48,8 @@
       return;
     }
     const { gain, limiter } = output;
-    const level = (preferences.values.outputVolume / 100) * volumeGain(volume);
+    const level =
+      (preferences.values.outputVolume / 100) * (volume <= 100 ? loudness(volume / 100) : volumeGain(volume));
     gain.gain.value = level;
     gain.disconnect();
     gain.connect(level > 1 ? limiter : gain.context.destination);

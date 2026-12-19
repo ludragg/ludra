@@ -219,6 +219,32 @@ func (f *Fetcher) PostJSON(ctx context.Context, address string, payload []byte, 
 	return body, err
 }
 
+func (f *Fetcher) Send(ctx context.Context, method, address string, header http.Header, payload []byte, limit int64) ([]byte, error) {
+	target, err := url.Parse(address)
+	if err != nil || !allowedScheme(target) {
+		return nil, errors.New("invalid url")
+	}
+	var body io.Reader
+	if payload != nil {
+		body = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target.String(), body)
+	if err != nil {
+		return nil, err
+	}
+	for key, values := range header {
+		for _, value := range values {
+			req.Header.Add(key, value)
+		}
+	}
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", userAgent)
+	}
+	req.Header.Set("Accept", "application/json")
+	data, _, err := f.read(req, limit, "application/json")
+	return data, err
+}
+
 func (f *Fetcher) cached(key string) (cached, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

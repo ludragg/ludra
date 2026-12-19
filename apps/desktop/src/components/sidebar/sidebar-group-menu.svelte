@@ -2,6 +2,7 @@
   import { t } from "@/i18n";
   import type { Conversation } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
+  import { bellIcon, bellOffIcon, muted } from "@/stores/muted.svelte";
 
   type Action = "leave" | "delete";
 
@@ -27,8 +28,14 @@
   const owner = $derived(group.ownerId === chat.user?.id);
   const width = 200;
   const left = $derived(Math.min(x, window.innerWidth - width - 8));
-  const count = $derived(owner ? (group.avatar ? 5 : 4) : 1);
+  const count = $derived(owner ? (group.avatar ? 6 : 5) : 2);
+  const silenced = $derived(muted.has(group.id));
   const top = $derived(Math.min(y, window.innerHeight - count * 36 - 20));
+
+  function toggleMute() {
+    muted.toggle(group.id);
+    onclose();
+  }
 
   function photo() {
     onphoto();
@@ -79,13 +86,29 @@
   style:width="{width}px"
   bind:this={menu}
 >
-  {#if owner}
-    <button
-      class="sidebar-group-menu__item sidebar-group-menu__item--neutral"
-      role="menuitem"
-      onclick={rename}
-      {@attach (button) => button.focus()}
+  <button
+    class="sidebar-group-menu__item sidebar-group-menu__item--neutral"
+    role="menuitem"
+    onclick={toggleMute}
+    {@attach (button) => button.focus()}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
     >
+      {#each silenced ? bellIcon : bellOffIcon as path (path)}
+        <path d={path} />
+      {/each}
+    </svg>
+    {silenced ? t("sidebar.unmute") : t("sidebar.mute")}
+  </button>
+  {#if owner}
+    <button class="sidebar-group-menu__item sidebar-group-menu__item--neutral" role="menuitem" onclick={rename}>
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -132,16 +155,7 @@
       </button>
     {/if}
   {/if}
-  <button
-    class="sidebar-group-menu__item"
-    role="menuitem"
-    onclick={() => choose("leave")}
-    {@attach (button) => {
-      if (!owner) {
-        button.focus();
-      }
-    }}
-  >
+  <button class="sidebar-group-menu__item" role="menuitem" onclick={() => choose("leave")}>
     <svg
       viewBox="0 0 24 24"
       fill="none"

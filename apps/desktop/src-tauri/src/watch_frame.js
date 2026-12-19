@@ -9,6 +9,38 @@
     return;
   }
 
+  const volume = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "volume");
+  const asked = new WeakMap();
+  let volumeScale = 1;
+  Object.defineProperty(HTMLMediaElement.prototype, "volume", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return asked.has(this) ? asked.get(this) : volume.get.call(this);
+    },
+    set(value) {
+      asked.set(this, value);
+      volume.set.call(this, Math.min(1, Math.max(0, value * volumeScale)));
+    },
+  });
+
+  function scaleVolume(value) {
+    if (!Number.isFinite(value) || value <= 0 || value > 1) {
+      return;
+    }
+    volumeScale = value;
+    for (const element of document.querySelectorAll("video, audio")) {
+      element.volume = asked.has(element) ? asked.get(element) : 1;
+    }
+  }
+
+  addEventListener("message", (event) => {
+    const data = event.data;
+    if (event.source === window.parent && data?.source === "ludra" && data.type === "volume") {
+      scaleVolume(Number(data.value));
+    }
+  });
+
   if (mode === "music") {
     const quiet = () => {
       const node = document.createElement("style");
@@ -77,6 +109,30 @@
   }
 
   const player = () => document.getElementById("movie_player");
+
+  let judged = "";
+  function judge() {
+    const target = player();
+    const id = target?.getVideoData?.().video_id;
+    if (!id || id === judged) {
+      return;
+    }
+    const response = target.getPlayerResponse?.();
+    const status = response?.playabilityStatus;
+    if (!status?.status || response.videoDetails?.videoId !== id) {
+      return;
+    }
+    judged = id;
+    parent.postMessage(
+      {
+        source: "ludra-playability",
+        videoId: id,
+        playable: status.status === "OK" && status.playableInEmbed !== false,
+      },
+      "*",
+    );
+  }
+  setInterval(judge, 250);
 
   function applyQuality(target) {
     const available = target.getAvailableQualityLevels();

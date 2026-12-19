@@ -47,6 +47,7 @@ import { files } from "@/stores/files.svelte";
 import { focus } from "@/stores/focus";
 import { groupCall } from "@/stores/group-call.svelte";
 import { attachCallMedia, detachCallMedia } from "@/stores/call-media";
+import { muted } from "@/stores/muted.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
 import { updates } from "@/stores/updates.svelte";
@@ -977,7 +978,8 @@ class ChatStore {
       focus.busy ||
       this.isBlocked(message.senderId) ||
       isCall(message) ||
-      message.kind === MessageKind.EVENT
+      message.kind === MessageKind.EVENT ||
+      muted.has(message.conversationId)
     ) {
       return;
     }

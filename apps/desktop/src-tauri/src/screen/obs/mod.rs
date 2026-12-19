@@ -15,6 +15,7 @@ pub use target::Target;
 use link::Link;
 
 const UNUSED: Duration = Duration::from_secs(180);
+const LINGER: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Default)]
 pub struct Slot {
@@ -68,12 +69,23 @@ impl Slot {
         if !self.running() && self.launch(fps).is_err() {
             return;
         }
+        self.expire(UNUSED);
+    }
+
+    pub fn release(&self) {
+        self.clear();
+        if self.running() {
+            self.expire(LINGER);
+        }
+    }
+
+    fn expire(&self, after: Duration) {
         let round = self.prepared.fetch_add(1, Ordering::AcqRel) + 1;
         let slot = self.clone();
         let _ = std::thread::Builder::new()
             .name("screen-obs-idle".to_owned())
             .spawn(move || {
-                std::thread::sleep(UNUSED);
+                std::thread::sleep(after);
                 if slot.prepared.load(Ordering::Acquire) == round
                     && slot.feeds.load(Ordering::Acquire) == 0
                     && slot.get().is_none()

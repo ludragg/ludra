@@ -71,11 +71,15 @@ func run() error {
 	steamLinks := steam.NewService(database.New(pool), steamClient)
 	defer steamLinks.Close()
 	gameCatalog := games.NewService(database.New(pool), steamClient)
+	tracks := music.New(cfg.YouTubeKey, fetcher)
+	tracks.UseTwitch(cfg.TwitchID, cfg.TwitchKey)
 	gateway := realtime.NewGateway(
-		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), music.New(cfg.YouTubeKey, fetcher), history.NewService(pool), links, steamLinks, gameCatalog,
+		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), tracks, history.NewService(pool), links,
+		steamLinks, gameCatalog,
 		cfg.Origins, cfg.Proxies,
 	)
 	go links.Run(ctx)
+	go gateway.WatchStreams(ctx)
 	feed := updates.NewFeed(cfg.UpdatesRepo)
 	go feed.Run(ctx, gateway.AnnounceUpdate)
 	go cleanup(ctx, accounts, chats)

@@ -429,6 +429,7 @@ message MusicRemove {
   string conversation_id = 1;
   string item_id = 2;
   MusicMedia media = 3;
+  bool all = 4;
 }
 
 message MusicControl {

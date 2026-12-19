@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { valueTip } from "@/helpers/value-tip";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
   import { music } from "@/stores/music.svelte";
@@ -16,6 +17,7 @@
     max="100"
     value={volume}
     aria-label={t("music.volume")}
+    {@attach valueTip()}
     style:--fill="{volume}%"
     oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
     onchange={() => music.keepVolume()}

@@ -1,5 +1,48 @@
 [
   {
+    "version": "0.8.2",
+    "notes": {
+      "pt": {
+        "features": [
+          "As barras de volume de vídeos, lives, músicas, transmissões e áudios mostram a porcentagem enquanto você ajusta, e seguem o ouvido: o começo da barra é bem baixinho e o fim é alto de verdade. Seus volumes salvos continuam soando igual.",
+          "Silencie um grupo ou conversa pelo botão direito na barra lateral: param as notificações e os sons de mensagens e de chamadas dela, e os sons de dentro da chamada continuam.",
+          "Amplie a câmera de alguém em tela cheia pelo botão no canto dela.",
+          "Assista lives da Twitch e da Kick junto na chamada: cole o link do canal no popup de vídeo.",
+          "Cole links de músicas, álbuns e playlists do Spotify no popup de música: o Ludra encontra cada faixa e toca pelo player de sempre.",
+          "Playlists do Spotify e do YouTube trazem até 100 faixas, e a fila de músicas e vídeos aceita 100.",
+          "Botão Remover todas na fila de músicas e de vídeos; adicionar e remover todas pedem confirmação."
+        ],
+        "fixes": [
+          "Quando o YouTube não deixa um vídeo ou live tocar fora do site, o Ludra agora avisa o motivo, sem abrir e fechar o quadrado do vídeo.",
+          "A câmera ficou mais leve, principalmente em chamadas em grupo.",
+          "Vídeos, lives e transmissões mostram uma roda girando enquanto carregam, e o ícone de vídeo sem miniatura ficou centralizado.",
+          "Quem cai da chamada e volta sozinho continua mutado ou surdo, como estava, e os outros veem isso na hora.",
+          "O OBS usado na captura agora fecha sozinho logo depois que a transmissão termina.",
+          "Ao assistir um vídeo ou transmissão, as fotos e câmeras ao lado ficam sempre do mesmo tamanho e no mesmo lugar."
+        ]
+      },
+      "en": {
+        "features": [
+          "Volume bars for videos, lives, music, streams and audio show the percentage while you adjust them and follow how we hear: the start of the bar is really quiet and the end is really loud. Your saved volumes still sound the same.",
+          "Mute a group or conversation by right-clicking it in the sidebar: its notifications and message and call sounds stop, while sounds inside the call keep playing.",
+          "Enlarge someone's camera to full screen with the button in its corner.",
+          "Watch Twitch and Kick lives together in the call: paste the channel link in the video popup.",
+          "Paste Spotify song, album and playlist links in the music popup: Ludra finds each track and plays it with the usual player.",
+          "Spotify and YouTube playlists bring up to 100 tracks, and the music and video queues hold 100.",
+          "Remove all button in the music and video queues, and Add all and Remove all ask for confirmation."
+        ],
+        "fixes": [
+          "When YouTube does not let a video or live play outside its site, Ludra now says why, without opening and closing the video square.",
+          "The camera is lighter, especially in group calls.",
+          "Videos, lives and streams show a spinner while loading, and the video icon without a thumbnail is centered.",
+          "Someone who drops from a call and rejoins automatically stays muted or deafened as before, and everyone sees it right away.",
+          "The OBS used for capture now closes by itself right after the stream ends.",
+          "While watching a video or stream, the photos and cameras beside it keep the same size and place."
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.1",
     "notes": {
       "pt": {

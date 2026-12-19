@@ -2,6 +2,7 @@
   import { onDestroy } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import CallTile from "@/components/call-tile/call-tile.svelte";
+  import CameraFullscreen from "@/components/camera-fullscreen/camera-fullscreen.svelte";
   import CallSecurity from "@/components/call-security/call-security.svelte";
   import ScreenPicker from "@/components/screen-picker/screen-picker.svelte";
   import ResizeHandle from "@/components/resize-handle/resize-handle.svelte";
@@ -30,6 +31,7 @@
   const direct = $derived(conversation.kind !== ConversationKind.GROUP);
 
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
+  let enlargedId = $state<string | null>(null);
   let picking = $state(false);
 
   const elapsed = new Elapsed();
@@ -78,7 +80,7 @@
       : null,
   );
   const sharers = $derived(people.filter(({ live, self, id }) => live && !self && id !== groupCall.watchingId));
-  const watchingVideo = $derived(!!call && video.watching);
+  const watchingVideo = $derived(!!call && video.shown);
   const clip = $derived.by(() => {
     if (!call) {
       return conversation.call?.video ?? null;
@@ -148,6 +150,14 @@
       menu = { user, x: box.left, y: box.bottom + 8 };
     }
   }
+
+  const enlarged = $derived(enlargedId ? (people.find(({ id, camera }) => id === enlargedId && camera) ?? null) : null);
+
+  $effect(() => {
+    if (enlargedId && !enlarged) {
+      enlargedId = null;
+    }
+  });
 
   const watchMinimum = 320;
   const stage = new Stage(
@@ -250,6 +260,7 @@
           class:call-panel__avatar--speaking={person.speaking && !person.muted}
           class:call-panel__avatar--ringing={person.ringing}
           class:call-panel__avatar--camera={!!person.camera}
+          class:call-panel__avatar--live={person.live}
         >
           <button
             class="call-panel__adjust"
@@ -261,6 +272,27 @@
           >
             <CallTile user={person.user} stream={person.camera} speaking={person.speaking && !person.muted} />
           </button>
+          {#if person.camera}
+            <button
+              type="button"
+              class="call-panel__enlarge"
+              aria-label={t("call.enlargeCamera", { name: person.user.username })}
+              data-tooltip={t("call.enlargeCamera", { name: person.user.username })}
+              onclick={() => (enlargedId = person.id)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+              </svg>
+            </button>
+          {/if}
           {#if person.deafened || person.muted}
             <span
               class="call-panel__badge"
@@ -449,6 +481,10 @@
   <CallVolumeMenu user={menu.user} x={menu.x} y={menu.y} onclose={() => (menu = null)} />
 {/if}
 
+{#if enlarged?.camera}
+  <CameraFullscreen stream={enlarged.camera} name={enlarged.user.username} onclose={() => (enlargedId = null)} />
+{/if}
+
 <style>
   .call-panel {
     position: relative;
@@ -554,6 +590,44 @@
     border: 0;
     border-radius: inherit;
     background: transparent;
+  }
+
+  .call-panel__enlarge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 24px;
+    height: 24px;
+    padding: 5px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity ease 0.15s;
+  }
+
+  .call-panel__avatar:hover .call-panel__enlarge,
+  .call-panel__enlarge:focus-visible {
+    opacity: 1;
+  }
+
+  .call-panel__avatar--live .call-panel__enlarge {
+    right: auto;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+  }
+
+  .call-panel__enlarge:hover {
+    background: rgba(30, 30, 30, 0.9);
+  }
+
+  .call-panel__enlarge svg {
+    width: 14px;
+    height: 14px;
   }
 
   .call-panel__badge {
@@ -758,7 +832,7 @@
     top: 16px;
     right: var(--page-gutter);
     bottom: 120px;
-    width: var(--side);
+    width: 76px;
     padding: 6px 0;
     flex-direction: column;
     flex-wrap: nowrap;
@@ -773,7 +847,26 @@
 
   .call-panel--watching .call-panel__people {
     --photo: 52px;
-    --tile: calc(var(--side) - 12px);
+    --tile: 52px;
+  }
+
+  .call-panel--watching .call-panel__enlarge {
+    right: 3px;
+    bottom: 3px;
+    width: 18px;
+    height: 18px;
+    padding: 3px;
+    border-radius: 5px;
+  }
+
+  .call-panel--watching .call-panel__avatar--live .call-panel__enlarge {
+    right: auto;
+    bottom: 13px;
+  }
+
+  .call-panel--watching .call-panel__enlarge svg {
+    width: 12px;
+    height: 12px;
   }
 
   .call-panel--watching .call-panel__avatar--camera {

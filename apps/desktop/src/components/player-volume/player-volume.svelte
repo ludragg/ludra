@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { valueTip } from "@/helpers/value-tip";
   let {
     value,
     max = 100,
@@ -26,6 +27,7 @@
     {value}
     style:--fill="{(value / max) * 100}%"
     aria-label={label}
+    {@attach valueTip()}
     oninput={(event) => onchange(Number(event.currentTarget.value))}
   />
   <button type="button" class="player-volume__button" aria-label={toggleLabel} onclick={ontoggle}>

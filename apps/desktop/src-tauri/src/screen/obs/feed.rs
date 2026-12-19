@@ -47,7 +47,7 @@ impl Feed {
                 let result = run(&slot, target, &flags, fps, &stopped);
                 slot.leave();
                 if let Err(code) = result {
-                    slot.clear();
+                    slot.release();
                     if !stopped.load(Ordering::Acquire) {
                         let _ = flags.app.emit(FAILED_EVENT, code);
                     }

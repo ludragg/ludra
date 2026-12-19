@@ -52,6 +52,16 @@ func (s *session) musicSearch(ctx context.Context, req *protocol.MusicSearch) *p
 		return musicResultsFrame(nil, false)
 	}
 	musicOnly := !isVideo(req.Media)
+	if link, ok := music.ExtractSpotify(query); ok {
+		if !musicOnly {
+			return musicResultsFrame(nil, false)
+		}
+		tracks, rejected := s.spotifyTracks(ctx, link)
+		if rejected != nil {
+			return rejected
+		}
+		return musicResultsFrame(searchResults(tracks), link.List())
+	}
 	if link, ok := music.ExtractPlaylist(query); ok {
 		tracks, rejected := s.playlistTracks(ctx, link, musicOnly)
 		if rejected == nil {
@@ -61,7 +71,11 @@ func (s *session) musicSearch(ctx context.Context, req *protocol.MusicSearch) *p
 			return rejected
 		}
 	}
-	if videoID := music.ExtractVideoID(query); videoID != "" {
+	if music.ExtractStream(query) != "" {
+		if !s.guard.allowMusicResolve(s.user.Id) {
+			return tooManyRequests()
+		}
+	} else if videoID := music.ExtractVideoID(query); videoID != "" {
 		if !s.music.IsCachedTrack(videoID) && !s.guard.allowMusicResolve(s.user.Id) {
 			return tooManyRequests()
 		}
@@ -108,17 +122,32 @@ func (s *session) playlistTracks(ctx context.Context, link music.PlaylistLink, m
 	return tracks, nil
 }
 
+func (s *session) spotifyTracks(ctx context.Context, link music.SpotifyLink) ([]music.TrackInfo, *protocol.ServerFrame) {
+	if !s.music.IsCachedSpotify(link) && (!s.guard.allowMusicResolve(s.user.Id) || !s.guard.allowMusicSearch(s.user.Id)) {
+		return nil, tooManyRequests()
+	}
+	tracks, err := s.music.Spotify(ctx, link)
+	if err != nil {
+		return nil, failed(err)
+	}
+	return tracks, nil
+}
+
 func (s *session) musicAddList(ctx context.Context, req *protocol.MusicAddList) *protocol.ServerFrame {
 	if !s.hearsMusic(req.ConversationId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
-	link, ok := music.ExtractPlaylist(req.Link)
-	if !ok {
-		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid playlist link")
-	}
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
-	tracks, rejected := s.playlistTracks(ctx, link, !isVideo(req.Media))
+	var tracks []music.TrackInfo
+	var rejected *protocol.ServerFrame
+	if spotify, ok := music.ExtractSpotify(req.Link); ok && !isVideo(req.Media) {
+		tracks, rejected = s.spotifyTracks(ctx, spotify)
+	} else if link, ok := music.ExtractPlaylist(req.Link); ok {
+		tracks, rejected = s.playlistTracks(ctx, link, !isVideo(req.Media))
+	} else {
+		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid playlist link")
+	}
 	if rejected != nil {
 		return rejected
 	}
@@ -183,7 +212,8 @@ func (s *session) musicAdd(ctx context.Context, req *protocol.MusicAdd) *protoco
 	if !s.hearsMusic(req.ConversationId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
-	if !music.ValidVideoID(req.VideoId) {
+	stream := music.IsStreamID(req.VideoId)
+	if !music.ValidVideoID(req.VideoId) && !(stream && isVideo(req.Media)) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid video id")
 	}
 	if !s.music.IsCachedTrack(req.VideoId) && !s.guard.allowMusicResolve(s.user.Id) {
@@ -216,7 +246,14 @@ func (s *session) musicRemove(req *protocol.MusicRemove) *protocol.ServerFrame {
 	if !s.hearsMusic(req.ConversationId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
-	state, changed := s.mediaRooms(req.Media).remove(req.ConversationId, req.ItemId)
+	rooms := s.mediaRooms(req.Media)
+	var state *protocol.MusicRoomState
+	var changed bool
+	if req.All {
+		state, changed = rooms.clear(req.ConversationId)
+	} else {
+		state, changed = rooms.remove(req.ConversationId, req.ItemId)
+	}
 	if changed {
 		s.broadcastMedia(req.Media, req.ConversationId, state)
 	}
@@ -238,6 +275,11 @@ func (s *session) musicControl(req *protocol.MusicControl) *protocol.ServerFrame
 			return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "music cannot be sought")
 		}
 		state, changed = rooms.seek(req.ConversationId, req.ItemId, req.Position)
+	case protocol.MusicAction_MUSIC_ACTION_UNPLAYABLE:
+		if track, ok := rooms.currentTrack(req.ConversationId, req.ItemId); ok && music.IsStreamID(track.VideoID) {
+			go s.recheckStream(rooms, req.ConversationId, req.ItemId, track.VideoID)
+		}
+		state, changed = rooms.control(req.ConversationId, req.Action, req.ItemId)
 	default:
 		state, changed = rooms.control(req.ConversationId, req.Action, req.ItemId)
 	}
@@ -250,6 +292,14 @@ func (s *session) musicControl(req *protocol.MusicControl) *protocol.ServerFrame
 		s.broadcastMedia(req.Media, req.ConversationId, state)
 	}
 	return mediaFrame(req.Media, state)
+}
+
+func (s *session) recheckStream(rooms *musicRooms, conversationID, itemID, videoID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), streamCheckTimeout)
+	defer cancel()
+	if s.music.StreamOffline(ctx, videoID) {
+		rooms.endStream(conversationID, itemID)
+	}
 }
 
 func (s *session) musicListen(req *protocol.MusicListen) *protocol.ServerFrame {

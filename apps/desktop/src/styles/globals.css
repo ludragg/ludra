@@ -241,6 +241,45 @@ input::-ms-clear {
   }
 }
 
+.value-tip {
+  position: fixed;
+  z-index: 100;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1f1f1f;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  color: var(--muted-color);
+  font-size: var(--small-font-size);
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  animation: value-tip-in 0.12s ease-out;
+}
+
+.value-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  transform: rotate(45deg);
+  background: #1f1f1f;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+@keyframes value-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
 :root[data-background]
   :is(
     .marquee__track,
@@ -249,7 +288,8 @@ input::-ms-clear {
     .call-ringing__avatar,
     .group-media-search__skeleton,
     .group-music-lyrics__skeleton,
-    .reconnecting__spinner .logo
+    .reconnecting__spinner .logo,
+    .spinner
   ),
 :root[data-background] .reconnecting__spinner::before {
   animation-play-state: paused !important;

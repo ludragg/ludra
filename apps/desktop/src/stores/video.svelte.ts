@@ -1,15 +1,19 @@
 import { stageTransition } from "@/helpers/transition";
 import { MusicAction, MusicPhase, type MusicRoomState } from "@/protocol/ludra/v1/models_pb";
 import type { Client } from "@/services/client";
-import { YouTubePlayer, type CaptionTrack, type FrameReport } from "@/services/youtube-player";
+import { isStreamId } from "@/services/stream-player";
+import { WatchPlayer } from "@/services/watch-player";
+import type { CaptionTrack, FrameReport } from "@/services/youtube-player";
 import { groupCall } from "@/stores/group-call.svelte";
 import { MediaRoom } from "@/stores/media-room.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 
 const stage: { element: HTMLElement | null } = { element: null };
+const showAnywayMs = 6000;
 
 class VideoStore extends MediaRoom {
   watching = $state(false);
+  shown = $state(false);
   closing = $state(false);
   feedback = $state.raw<{ name: string; action: MusicAction; seconds: number } | null>(null);
   rolling = $state(false);
@@ -22,11 +26,19 @@ class VideoStore extends MediaRoom {
   #itemId = "";
   #configured = false;
   #wanted = "";
+  #closePopupWhenShown = false;
+  #showTimer: number | undefined;
 
   constructor() {
-    super("video", new YouTubePlayer({ host: () => stage.element, params: { ludra: "watch" } }));
+    super("video", new WatchPlayer(() => stage.element));
     this.player.onFrame = (report) => this.#report(report);
     this.player.onPlaying = (playing) => (this.rolling = playing);
+    this.player.onPlayable = () => this.#show();
+    const unplayable = this.player.onUnplayable;
+    this.player.onUnplayable = (itemId) => {
+      window.clearTimeout(this.#showTimer);
+      unplayable(itemId);
+    };
     document.addEventListener("visibilitychange", () => this.#applyQuality());
   }
 
@@ -39,6 +51,10 @@ class VideoStore extends MediaRoom {
     this.#applyQuality();
   }
 
+  get streaming(): boolean {
+    return isStreamId(this.room?.current?.videoId ?? "");
+  }
+
   get listening(): boolean {
     return this.watching;
   }
@@ -48,12 +64,17 @@ class VideoStore extends MediaRoom {
     client.onVideoState = (state) => this.apply(state);
   }
 
-  watch() {
+  watch(verify = false) {
     const conversationId = this.callId;
     if (!conversationId || !this.active || this.watching) {
       return;
     }
     this.watching = true;
+    if (verify) {
+      this.#showTimer = window.setTimeout(() => this.#show(), showAnywayMs);
+    } else {
+      this.shown = true;
+    }
     void this.listen(conversationId, true);
   }
 
@@ -125,6 +146,12 @@ class VideoStore extends MediaRoom {
     this.player.send({ type: "captions", value: id });
   }
 
+  protected skipped() {
+    if (this.watching && !this.popupOpen) {
+      this.openPopup();
+    }
+  }
+
   protected applied(state: MusicRoomState) {
     const itemId = state.current?.itemId ?? "";
     if (itemId !== this.#itemId) {
@@ -148,8 +175,12 @@ class VideoStore extends MediaRoom {
   }
 
   protected startedByMe() {
-    this.closePopup();
-    this.watch();
+    this.#closePopupWhenShown = true;
+    this.watch(!this.streaming);
+    if (this.streaming) {
+      this.#closePopupWhenShown = false;
+      this.closePopup();
+    }
   }
 
   protected syncPlayer() {
@@ -188,8 +219,24 @@ class VideoStore extends MediaRoom {
     }
   }
 
+  #show() {
+    window.clearTimeout(this.#showTimer);
+    if (!this.watching || this.shown) {
+      return;
+    }
+    this.shown = true;
+    if (this.#closePopupWhenShown) {
+      this.#closePopupWhenShown = false;
+      this.closePopup();
+    }
+  }
+
   #close() {
     if (this.closing) {
+      return;
+    }
+    if (!this.shown) {
+      this.unwatch();
       return;
     }
     this.closing = true;
@@ -203,6 +250,9 @@ class VideoStore extends MediaRoom {
   #stop() {
     this.closing = false;
     this.watching = false;
+    this.shown = false;
+    this.#closePopupWhenShown = false;
+    window.clearTimeout(this.#showTimer);
     this.feedback = null;
     this.#forgetFrame();
     this.#configured = false;

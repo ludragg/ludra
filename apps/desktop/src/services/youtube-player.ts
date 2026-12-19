@@ -1,6 +1,7 @@
+import { youtubeVolume } from "@/helpers/loudness";
 import { MusicPhase } from "@/protocol/ludra/v1/models_pb";
 
-type PlaybackTarget = {
+export type PlaybackTarget = {
   itemId: string;
   videoId: string;
   durationSeconds: number;
@@ -72,6 +73,7 @@ export class YouTubePlayer {
   onLive: (itemId: string) => void = () => {};
   onFrame: (report: FrameReport) => void = () => {};
   onPlaying: (playing: boolean) => void = () => {};
+  onPlayable: () => void = () => {};
 
   #frame: HTMLIFrameElement | null = null;
   #target: PlaybackTarget | null = null;
@@ -83,6 +85,7 @@ export class YouTubePlayer {
   #playerState = -1;
   #heard: { seconds: number; at: number } | null = null;
   #volume = 50;
+  #volumeScale = 1;
   #playerId = 1;
   #readyReportedItem = "";
   #errorReportedItem = "";
@@ -141,7 +144,9 @@ export class YouTubePlayer {
   }
 
   setVolume(volume: number) {
-    this.#volume = Math.min(Math.max(Math.round(volume), 0), 100);
+    const { volume: whole, scale } = youtubeVolume(volume);
+    this.#volume = whole;
+    this.#volumeScale = scale;
     this.#applyVolume();
   }
 
@@ -309,6 +314,7 @@ export class YouTubePlayer {
     if (this.#volume <= 0) {
       this.#command("mute");
     } else {
+      this.send({ type: "volume", value: String(this.#volumeScale) });
       this.#command("unMute");
       this.#command("setVolume", [this.#volume]);
     }
@@ -522,6 +528,14 @@ export class YouTubePlayer {
       return;
     }
 
+    const playability = event.data as { source?: string; videoId?: string; playable?: boolean } | null;
+    if (typeof playability === "object" && playability?.source === "ludra-playability") {
+      if (playability.playable && playability.videoId === this.#target?.videoId) {
+        this.onPlayable();
+      }
+      return;
+    }
+
     if (typeof event.data === "object" && (event.data as FrameReport | null)?.source === "ludra-frame") {
       this.onFrame(event.data as FrameReport);
       return;
@@ -630,6 +644,9 @@ export class YouTubePlayer {
     this.#playerState = state;
     if ((state === 1) !== (prevState === 1)) {
       this.onPlaying(state === 1);
+    }
+    if ((state === 1 || state === 2) && this.#target) {
+      this.onPlayable();
     }
     if (this.#heard && state !== prevState) {
       const now = Date.now();
