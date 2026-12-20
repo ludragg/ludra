@@ -173,6 +173,12 @@ func (c *Client) streamThumbnail(ctx context.Context, id string) ([]byte, string
 }
 
 func (c *Client) twitch(ctx context.Context, login string) (TrackInfo, error) {
+	info, err := c.twitchInfo(ctx, login)
+	info.Unplayable = true
+	return info, err
+}
+
+func (c *Client) twitchInfo(ctx context.Context, login string) (TrackInfo, error) {
 	c.mu.Lock()
 	official := c.twitchID != "" && c.twitchSecret != ""
 	c.mu.Unlock()

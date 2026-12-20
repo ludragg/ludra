@@ -4,7 +4,13 @@
   import { encoderOptions } from "@/helpers/encoder-options";
   import { pop } from "@/helpers/pop";
   import { t } from "@/i18n";
-  import { listScreenSources, prepareObs, type ScreenSource } from "@/services/native-screen";
+  import {
+    dismissObs,
+    listScreenSources,
+    otherObsRunning,
+    prepareObs,
+    type ScreenSource,
+  } from "@/services/native-screen";
   import {
     allowedFrameRate,
     allowedMode,
@@ -56,6 +62,7 @@
   );
   let detected = $state<DetectedEncoder[] | null>(null);
   let obs = $state(initial?.quality.obs ?? preferences.values.shareObs);
+  let rival = $state<boolean | null>(null);
   let modeChosen = false;
 
   const encoders = $derived(encoderOptions(detected ?? []));
@@ -74,11 +81,18 @@
 
   hardwareEncoders().then((list) => (detected = list));
 
+  const blocked = $derived(obs && rival !== false);
+
   $effect(() => {
-    if (obs) {
+    if (obs && rival === false) {
       prepareObs(untrack(() => shownFps));
+      return dismissObs;
     }
   });
+
+  function checkObs() {
+    otherObsRunning().then((running) => (rival = running));
+  }
 
   const available = $derived((sources ?? []).filter(({ minimized }) => obs || !minimized));
   const visible = $derived(available.filter(({ kind }) => kind === tab));
@@ -122,12 +136,16 @@
   }
 
   $effect(() => {
-    untrack(load);
-    const timer = window.setInterval(load, refreshEvery);
-    window.addEventListener("focus", load);
+    const refresh = () => {
+      load();
+      checkObs();
+    };
+    untrack(refresh);
+    const timer = window.setInterval(refresh, refreshEvery);
+    window.addEventListener("focus", refresh);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("focus", load);
+      window.removeEventListener("focus", refresh);
     };
   });
 
@@ -137,7 +155,7 @@
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!picked) {
+    if (!picked || blocked) {
       return;
     }
     if (direct) {
@@ -376,7 +394,14 @@
           </button>
         {/if}
         <button type="button" class="screen-picker__button" onclick={onclose}>{t("screen.cancel")}</button>
-        <button type="submit" class="screen-picker__button screen-picker__button--primary" disabled={!picked}>
+        <button
+          type="submit"
+          class="screen-picker__button screen-picker__button--primary"
+          disabled={!picked}
+          aria-disabled={blocked}
+          data-tooltip={blocked && rival ? t("screen.obsOpen") : undefined}
+          data-tooltip-instant
+        >
           {initial ? t("screen.update") : t("screen.start")}
         </button>
       </div>
@@ -649,7 +674,8 @@
     color: var(--on-brand-color);
   }
 
-  .screen-picker__button--primary:disabled {
+  .screen-picker__button--primary:disabled,
+  .screen-picker__button--primary[aria-disabled="true"] {
     opacity: 0.45;
     cursor: default;
   }

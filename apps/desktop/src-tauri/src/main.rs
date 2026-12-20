@@ -176,6 +176,8 @@ fn main() {
             webview::reload_app,
             screen::screen_sources,
             screen::screen_prepare,
+            screen::screen_unprepare,
+            screen::screen_obs_rival,
             screen::screen_start,
             screen::screen_stop,
             screen::screen_watched,

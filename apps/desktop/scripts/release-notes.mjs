@@ -10,18 +10,26 @@ if (!release) {
   process.exit(1);
 }
 
-const section = (title, items) =>
-  items.length ? `### ${title}\n${items.map((item) => `- ${item}`).join("\n")}\n` : "";
+const line = (item) => {
+  if (typeof item === "string") {
+    return `- ${item}`;
+  }
+  return item.text ? `- **${item.title}**: ${item.text}` : `- **${item.title}**`;
+};
+const section = (title, items = []) => (items.length ? `### ${title}\n${items.map(line).join("\n")}\n` : "");
+const summary = (notes) => (notes.summary ? `${notes.summary}\n` : "");
 const { pt, en } = release.notes;
 
 const body = [
   "## Novidades da versão",
+  summary(pt),
   section("Novidades", pt.features),
   section("Correções", pt.fixes),
   "## What's new",
+  summary(en),
   section("New", en.features),
   section("Fixes", en.fixes),
-  "Baixe o instalador **ludra-installer.exe** abaixo.",
+  "Baixe o instalador **ludra-setup.exe** abaixo. / Download **ludra-setup.exe** below.",
 ]
   .filter(Boolean)
   .join("\n");

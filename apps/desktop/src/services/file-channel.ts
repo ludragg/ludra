@@ -48,6 +48,10 @@ export class FileChannel {
     this.#connection.setConfiguration(this.#configuration);
   }
 
+  stats(): Promise<RTCStatsReport> {
+    return this.#connection.getStats();
+  }
+
   open(): Promise<RTCDataChannel> {
     return this.#channel;
   }

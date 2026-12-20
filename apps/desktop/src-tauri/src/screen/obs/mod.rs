@@ -2,14 +2,16 @@ mod engine;
 mod feed;
 mod frames;
 mod link;
+mod rival;
 mod target;
 
 use std::process::Child;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub use feed::Feed;
+pub use rival::running as rival_running;
 pub use target::Target;
 
 use link::Link;
@@ -23,6 +25,7 @@ pub struct Slot {
     engine: Arc<Mutex<Option<Child>>>,
     feeds: Arc<AtomicUsize>,
     prepared: Arc<AtomicUsize>,
+    turn: Arc<AtomicU64>,
 }
 
 impl Slot {
@@ -72,7 +75,18 @@ impl Slot {
         self.expire(UNUSED);
     }
 
+    pub fn dismiss(&self) {
+        if self.get().is_none() && self.feeds.load(Ordering::Acquire) == 0 && self.running() {
+            self.expire(LINGER);
+        }
+    }
+
     pub fn release(&self) {
+        self.claim();
+        self.idle();
+    }
+
+    fn idle(&self) {
         self.clear();
         if self.running() {
             self.expire(LINGER);
@@ -93,6 +107,14 @@ impl Slot {
                     slot.kill();
                 }
             });
+    }
+
+    fn claim(&self) -> u64 {
+        self.turn.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    fn holds(&self, ticket: u64) -> bool {
+        self.turn.load(Ordering::Acquire) == ticket
     }
 
     fn enter(&self) {

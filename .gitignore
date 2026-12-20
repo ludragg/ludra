@@ -10,5 +10,6 @@ apps/desktop/src-tauri/tauri.release.conf.json
 *.key
 deploy/data/
 apps/desktop/devkit/window/gen/
+apps/installer/gen/
 apps/desktop/src-tauri/obs-runtime/
 apps/desktop/src-tauri/obs-plugin/target/

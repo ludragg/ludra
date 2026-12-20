@@ -34,7 +34,7 @@
   function onpointerover(event: PointerEvent) {
     const element = owner(event.target);
     if (!event.buttons && element !== target) {
-      schedule(element, delay);
+      schedule(element, element?.hasAttribute("data-tooltip-instant") ? 0 : delay);
     }
   }
 

@@ -110,6 +110,8 @@ export function obsError(code: string): string {
   switch (code) {
     case "closed":
       return t("screen.obsClosed");
+    case "conflict":
+      return t("screen.obsConflict");
     default:
       return t("screen.obsFailed");
   }

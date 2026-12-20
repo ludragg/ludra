@@ -2,6 +2,10 @@ export const serverUrl: string = import.meta.env.VITE_LUDRA_SERVER ?? "ws://127.
 
 const httpBase = serverUrl.replace(/^ws/, "http").replace(/\/ws$/, "");
 
+export function changelogUrl(): string {
+  return `${httpBase}/changelog`;
+}
+
 export function groupAvatarUrl(groupId: string, avatar: string): string {
   return `${httpBase}/group-avatars/${groupId}?v=${avatar}`;
 }

@@ -20,6 +20,7 @@ func NewHandler(pool *pgxpool.Pool, accounts *account.Service, chats *chat.Servi
 	mux.HandleFunc("GET /banners/{id}", profileImages(accounts, account.BannerImage))
 	mux.HandleFunc("GET /group-avatars/{id}", groupAvatars(chats))
 	mux.HandleFunc("GET /update", latestUpdate(feed))
+	mux.HandleFunc("GET /changelog", changelog(feed))
 	mux.Handle("GET /ws", realtime)
 	return mux
 }

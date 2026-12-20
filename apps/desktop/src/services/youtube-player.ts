@@ -1,4 +1,5 @@
 import { youtubeVolume } from "@/helpers/loudness";
+import { volumeGain } from "@/services/volume-boost";
 import { MusicPhase } from "@/protocol/ludra/v1/models_pb";
 
 export type PlaybackTarget = {
@@ -86,6 +87,7 @@ export class YouTubePlayer {
   #heard: { seconds: number; at: number } | null = null;
   #volume = 50;
   #volumeScale = 1;
+  #volumeBoost = 1;
   #playerId = 1;
   #readyReportedItem = "";
   #errorReportedItem = "";
@@ -144,9 +146,10 @@ export class YouTubePlayer {
   }
 
   setVolume(volume: number) {
-    const { volume: whole, scale } = youtubeVolume(volume);
+    const { volume: whole, scale } = youtubeVolume(Math.min(volume, 100));
     this.#volume = whole;
     this.#volumeScale = scale;
+    this.#volumeBoost = volume > 100 ? volumeGain(volume) : 1;
     this.#applyVolume();
   }
 
@@ -314,7 +317,7 @@ export class YouTubePlayer {
     if (this.#volume <= 0) {
       this.#command("mute");
     } else {
-      this.send({ type: "volume", value: String(this.#volumeScale) });
+      this.send({ type: "volume", value: String(this.#volumeScale), boost: String(this.#volumeBoost) });
       this.#command("unMute");
       this.#command("setVolume", [this.#volume]);
     }

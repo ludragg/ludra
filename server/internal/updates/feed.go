@@ -14,23 +14,26 @@ import (
 )
 
 const (
-	manifestName = "latest.json"
-	pollEvery    = 30 * time.Second
-	maxWait      = time.Hour
-	maxBody      = 1 << 20
+	manifestName  = "latest.json"
+	changelogPath = "apps/desktop/src/changelog.json"
+	pollEvery     = 30 * time.Second
+	maxWait       = time.Hour
+	maxBody       = 1 << 20
 )
 
 var ErrNoRelease = errors.New("no published release with an update manifest")
 
 type Feed struct {
-	repo    string
-	client  *http.Client
-	mu      sync.RWMutex
-	body    []byte
-	version string
-	asset   string
-	etag    string
-	wait    time.Duration
+	repo      string
+	client    *http.Client
+	mu        sync.RWMutex
+	body      []byte
+	changelog []byte
+	version   string
+	asset     string
+	tag       string
+	etag      string
+	wait      time.Duration
 }
 
 func NewFeed(repo string) *Feed {
@@ -48,6 +51,16 @@ func (f *Feed) Latest() ([]byte, error) {
 		return nil, ErrNoRelease
 	}
 	return f.body, nil
+}
+
+func (f *Feed) Changelog() ([]byte, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	if f.changelog == nil {
+		return nil, ErrNoRelease
+	}
+	return f.changelog, nil
 }
 
 func (f *Feed) Run(ctx context.Context, released func(version string)) {
@@ -114,7 +127,8 @@ func (f *Feed) currentVersion() string {
 }
 
 type release struct {
-	Draft  bool `json:"draft"`
+	Draft  bool   `json:"draft"`
+	Tag    string `json:"tag_name"`
 	Assets []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
@@ -132,6 +146,7 @@ func (f *Feed) refresh(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if body == nil {
+		f.keepChangelog(ctx)
 		return version, nil
 	}
 
@@ -140,12 +155,13 @@ func (f *Feed) refresh(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	asset := newestManifest(releases)
+	asset, tag := newestManifest(releases)
 	if asset == "" {
 		return "", ErrNoRelease
 	}
 	if asset == current {
 		f.setETag(newETag)
+		f.keepChangelog(ctx)
 		return version, nil
 	}
 
@@ -161,9 +177,37 @@ func (f *Feed) refresh(ctx context.Context) (string, error) {
 	}
 
 	f.mu.Lock()
-	f.body, f.version, f.asset, f.etag = manifest, parsed.Version, asset, newETag
+	f.body, f.version, f.asset, f.tag, f.etag, f.changelog = manifest, parsed.Version, asset, tag, newETag, nil
 	f.mu.Unlock()
+	f.keepChangelog(ctx)
 	return parsed.Version, nil
+}
+
+func (f *Feed) keepChangelog(ctx context.Context) {
+	f.mu.RLock()
+	tag, missing := f.tag, f.changelog == nil
+	f.mu.RUnlock()
+	if !missing || tag == "" {
+		return
+	}
+
+	url := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s", f.repo, tag, changelogPath)
+	body, _, err := f.get(ctx, url, "application/json", "", nil)
+	if err != nil {
+		slog.Warn("release notes unavailable", "tag", tag, "error", err)
+		return
+	}
+	var entries []json.RawMessage
+	if err := json.Unmarshal(body, &entries); err != nil || len(entries) == 0 {
+		slog.Warn("release notes unreadable", "tag", tag)
+		return
+	}
+
+	f.mu.Lock()
+	if f.tag == tag {
+		f.changelog = body
+	}
+	f.mu.Unlock()
 }
 
 func (f *Feed) setETag(etag string) {
@@ -172,18 +216,18 @@ func (f *Feed) setETag(etag string) {
 	f.mu.Unlock()
 }
 
-func newestManifest(releases []release) string {
+func newestManifest(releases []release) (string, string) {
 	for _, release := range releases {
 		if release.Draft {
 			continue
 		}
 		for _, asset := range release.Assets {
 			if asset.Name == manifestName {
-				return asset.URL
+				return asset.URL, release.Tag
 			}
 		}
 	}
-	return ""
+	return "", ""
 }
 
 func (f *Feed) get(ctx context.Context, url, accept, etag string, limits func(http.Header)) ([]byte, string, error) {

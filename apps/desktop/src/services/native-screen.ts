@@ -94,6 +94,14 @@ export function prepareObs(fps: number) {
   invoke("screen_prepare", { fps }).catch(() => undefined);
 }
 
+export function dismissObs() {
+  invoke("screen_unprepare").catch(() => undefined);
+}
+
+export function otherObsRunning(): Promise<boolean> {
+  return invoke<boolean>("screen_obs_rival").catch(() => false);
+}
+
 export function listScreenSources(): Promise<ScreenSource[]> {
   return invoke<ScreenSource[]>("screen_sources");
 }

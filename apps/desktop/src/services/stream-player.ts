@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type Hls from "hls.js/light";
-import { loudness } from "@/helpers/loudness";
 import { MusicPhase } from "@/protocol/ludra/v1/models_pb";
+import { releaseMedia, setMediaLevel } from "@/services/media-boost";
 import type { FrameReport, PlaybackTarget } from "@/services/youtube-player";
 
 const streamPattern = /^(twitch|kick):[a-z0-9_-]{3,25}$/;
@@ -53,7 +53,7 @@ export class StreamPlayer {
   #movedAt = 0;
   #stalledSince = 0;
   #reportedAt = 0;
-  #volume = 1;
+  #volume = 100;
   #levels = new Map<string, number>();
   #wanted = "auto";
   #timer: number | undefined;
@@ -87,7 +87,7 @@ export class StreamPlayer {
     video.setAttribute("aria-hidden", "true");
     video.style.cssText =
       "width:100%;height:100%;display:block;object-fit:contain;background:#000;pointer-events:none;opacity:0";
-    video.volume = this.#volume;
+    setMediaLevel(video, this.#volume);
     host.appendChild(video);
     this.#video = video;
     this.#movedAt = Date.now();
@@ -107,9 +107,9 @@ export class StreamPlayer {
   }
 
   setVolume(volume: number) {
-    this.#volume = loudness(volume / 100);
+    this.#volume = volume;
     if (this.#video) {
-      this.#video.volume = this.#volume;
+      setMediaLevel(this.#video, volume);
     }
   }
 
@@ -118,6 +118,9 @@ export class StreamPlayer {
     window.clearInterval(this.#timer);
     window.clearTimeout(this.#retry);
     this.#detach();
+    if (this.#video) {
+      releaseMedia(this.#video);
+    }
     this.#video?.removeAttribute("src");
     this.#video?.load();
     this.#video?.remove();

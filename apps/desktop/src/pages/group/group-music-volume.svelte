@@ -14,11 +14,11 @@
     class="group-music-volume__slider"
     type="range"
     min="0"
-    max="100"
+    max="200"
     value={volume}
     aria-label={t("music.volume")}
     {@attach valueTip()}
-    style:--fill="{volume}%"
+    style:--fill="{volume / 2}%"
     oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
     onchange={() => music.keepVolume()}
   />

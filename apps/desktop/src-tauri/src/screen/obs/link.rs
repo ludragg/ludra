@@ -14,21 +14,27 @@ pub struct Texture {
     pub adapter: i64,
 }
 
+pub enum Message {
+    Texture(Texture),
+    Conflict,
+}
+
 pub struct Link(HANDLE);
 
 unsafe impl Send for Link {}
 unsafe impl Sync for Link {}
 
-fn parse(text: &str) -> Option<Texture> {
+fn parse(text: &str) -> Option<Message> {
     let mut parts = text.split('\t');
-    if parts.next()? != "texture" {
-        return None;
+    match parts.next()? {
+        "conflict" => Some(Message::Conflict),
+        "texture" => Some(Message::Texture(Texture {
+            handle: parts.next()?.parse().ok()?,
+            size: (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?),
+            adapter: parts.next()?.parse().ok()?,
+        })),
+        _ => None,
     }
-    Some(Texture {
-        handle: parts.next()?.parse().ok()?,
-        size: (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?),
-        adapter: parts.next()?.parse().ok()?,
-    })
 }
 
 impl Link {
@@ -63,7 +69,7 @@ impl Link {
         unsafe { WriteFile(self.0, Some(command.as_bytes()), None, None) }
     }
 
-    pub fn receive(&self) -> Result<Option<Texture>> {
+    pub fn receive(&self) -> Result<Option<Message>> {
         let mut available = 0;
         unsafe { PeekNamedPipe(self.0, None, 0, None, Some(&mut available), None)? };
         if available == 0 {

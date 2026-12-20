@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { loudness } from "@/helpers/loudness";
   import { valueTip } from "@/helpers/value-tip";
   import FolderButton from "@/components/folder-button/folder-button.svelte";
   import { audioDuration } from "@/helpers/audio-duration";
   import { clock } from "@/helpers/time";
   import { t } from "@/i18n";
   import { claimPlayback } from "@/services/exclusive-audio";
+  import { releaseMedia, setMediaLevel } from "@/services/media-boost";
 
   let {
     source,
@@ -37,7 +37,7 @@
   let position = $state(0);
   let measured = $state(0);
   let muted = $state(false);
-  let volume = $state(1);
+  let volume = $state(100);
   let speed = $state(0);
   let failed = $state(false);
   let waveWidth = $state(0);
@@ -70,8 +70,17 @@
 
   $effect(() => {
     if (audio) {
-      audio.volume = loudness(volume);
+      setMediaLevel(audio, volume);
     }
+  });
+
+  $effect(() => {
+    const element = audio;
+    return () => {
+      if (element) {
+        releaseMedia(element);
+      }
+    };
   });
 
   function shape(text: string): number[] {
@@ -129,7 +138,6 @@
   function changeVolume(event: Event) {
     volume = Number((event.currentTarget as HTMLInputElement).value);
     if (audio) {
-      audio.volume = loudness(volume);
       audio.muted = volume === 0;
     }
   }
@@ -138,7 +146,7 @@
     if (audio) {
       audio.muted = !audio.muted;
       if (!audio.muted && volume === 0) {
-        volume = 0.5;
+        volume = 50;
       }
     }
   }
@@ -149,6 +157,7 @@
     <audio
       bind:this={audio}
       src={source}
+      crossorigin="anonymous"
       preload="metadata"
       onplay={() => {
         claimPlayback(audio);
@@ -252,13 +261,13 @@
       class="voice-note__range"
       type="range"
       min="0"
-      max="1"
-      step="0.01"
+      max="200"
+      step="1"
       value={muted ? 0 : volume}
-      style:--fill="{(muted ? 0 : volume) * 100}%"
+      style:--fill="{(muted ? 0 : volume) / 2}%"
       disabled={!source}
       aria-label={t("chat.volume")}
-      {@attach valueTip(100)}
+      {@attach valueTip()}
       oninput={changeVolume}
     />
   </div>

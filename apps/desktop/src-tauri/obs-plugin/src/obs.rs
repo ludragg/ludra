@@ -1,4 +1,4 @@
-use std::ffi::{CStr, c_char, c_int, c_void};
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::sync::OnceLock;
 
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
@@ -18,6 +18,7 @@ pub const BLEND_ONE: c_int = 1;
 pub const DEVICE_D3D11: c_int = 2;
 pub const FRONTEND_EXIT: c_int = 17;
 pub const FRONTEND_LOADED: c_int = 26;
+const LOG_INFO: c_int = 300;
 
 #[repr(C)]
 pub struct Calldata {
@@ -91,6 +92,25 @@ api! {
 }
 
 static API: OnceLock<Option<Api>> = OnceLock::new();
+
+type Blog = unsafe extern "C" fn(c_int, *const c_char, ...);
+
+static BLOG: OnceLock<Option<Blog>> = OnceLock::new();
+
+fn blog() -> Option<Blog> {
+    *BLOG.get_or_init(|| {
+        let module = unsafe { GetModuleHandleW(w!("obs.dll")) }.ok()?;
+        let found = unsafe { GetProcAddress(module, PCSTR(c"blog".as_ptr().cast())) }?;
+        Some(unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Blog>(found) })
+    })
+}
+
+pub fn log(message: &str) {
+    let (Some(blog), Ok(message)) = (blog(), CString::new(message)) else {
+        return;
+    };
+    unsafe { blog(LOG_INFO, c"[ludra-capture] %s".as_ptr(), message.as_ptr()) };
+}
 
 pub fn api() -> Option<&'static Api> {
     API.get_or_init(load).as_ref()

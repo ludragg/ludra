@@ -1,3 +1,28 @@
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.LudraUninstaller
+
+Function un.LudraUninstaller
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    Return
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $R0 "/P" $R1
+  ${IfNot} ${Errors}
+    Return
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $R0 "/NATIVE" $R1
+  ${IfNot} ${Errors}
+    Return
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\ludra-setup.exe"
+    Exec '"$INSTDIR\ludra-setup.exe" --uninstall'
+    Quit
+  ${EndIf}
+FunctionEnd
+
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     RmDir /r "$INSTDIR\obs"

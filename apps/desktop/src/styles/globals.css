@@ -289,7 +289,9 @@ input::-ms-clear {
     .group-media-search__skeleton,
     .group-music-lyrics__skeleton,
     .reconnecting__spinner .logo,
-    .spinner
+    .spinner,
+    .update-emblem__ring,
+    .update-emblem__dragon
   ),
 :root[data-background] .reconnecting__spinner::before {
   animation-play-state: paused !important;

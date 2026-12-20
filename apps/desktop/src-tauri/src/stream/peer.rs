@@ -112,8 +112,8 @@ impl Peer {
         on_state: impl Fn(LinkState) + Send + Sync + 'static,
     ) -> Result<(Self, String), String> {
         let address = local_address(&servers).ok_or("no route to the relay")?;
-        let (initial, minimum, maximum) = publisher.quality().limits();
-        let estimate = Arc::new(AtomicU32::new(initial));
+        let limits = publisher.quality().limits();
+        let estimate = Arc::new(AtomicU32::new(limits.initial));
         let (frames, queue) = mpsc::channel(QUEUE);
         let gathered = Arc::new(Notify::new());
 
@@ -151,13 +151,7 @@ impl Peer {
         let congestion = Registry::new()
             .with(
                 Slot::CongestionControl,
-                CongestionControlBuilder::new(Estimator::new(
-                    initial,
-                    minimum,
-                    maximum,
-                    estimate.clone(),
-                ))
-                .build(),
+                CongestionControlBuilder::new(Estimator::new(limits, estimate.clone())).build(),
             )
             .with(Slot::TwccSender, TwccSenderBuilder::new().build())
             .with(Slot::TwccReceiver, TwccReceiverBuilder::new().build());

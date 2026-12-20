@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { levelOf, loudness } from "@/helpers/loudness";
   import { valueTip } from "@/helpers/value-tip";
   import { clock } from "@/helpers/time";
   import { t } from "@/i18n";
   import { claimPlayback } from "@/services/exclusive-audio";
+  import { releaseMedia, setMediaLevel } from "@/services/media-boost";
 
   let {
     source,
@@ -23,7 +23,7 @@
   let playing = $state(false);
   let position = $state(0);
   let duration = $state(0);
-  let volume = $state(1);
+  let volume = $state(100);
   let muted = $state(false);
   let failed = $state(false);
 
@@ -56,7 +56,6 @@
     if (audio) {
       playing = !audio.paused;
       position = audio.currentTime;
-      volume = levelOf(audio.volume);
       muted = audio.muted;
       duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     }
@@ -70,17 +69,30 @@
 
   function changeVolume(event: Event) {
     if (audio) {
-      const level = Number((event.currentTarget as HTMLInputElement).value);
-      audio.volume = loudness(level);
-      audio.muted = level === 0;
+      volume = Number((event.currentTarget as HTMLInputElement).value);
+      audio.muted = volume === 0;
     }
   }
+  $effect(() => {
+    if (audio) {
+      setMediaLevel(audio, volume);
+    }
+  });
+
+  $effect(() => {
+    const element = audio;
+    return () => {
+      if (element) {
+        releaseMedia(element);
+      }
+    };
+  });
 
   function toggleMute() {
     if (audio) {
       audio.muted = !audio.muted;
-      if (!audio.muted && audio.volume === 0) {
-        audio.volume = loudness(0.5);
+      if (!audio.muted && volume === 0) {
+        volume = 50;
       }
     }
   }
@@ -99,6 +111,7 @@
       <audio
         bind:this={audio}
         src={source}
+        crossorigin="anonymous"
         preload="metadata"
         onplay={() => {
           started();
@@ -175,12 +188,12 @@
         class="audio-player__range audio-player__range--volume"
         type="range"
         min="0"
-        max="1"
-        step="0.01"
+        max="200"
+        step="1"
         value={muted ? 0 : volume}
-        style:--fill="{(muted ? 0 : volume) * 100}%"
+        style:--fill="{(muted ? 0 : volume) / 2}%"
         aria-label={t("chat.mute")}
-        {@attach valueTip(100)}
+        {@attach valueTip()}
         oninput={changeVolume}
       />
     </div>

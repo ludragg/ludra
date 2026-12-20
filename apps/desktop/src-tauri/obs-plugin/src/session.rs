@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use crate::base::Base;
 use crate::frame::Canvas;
 use crate::game::Game;
-use crate::obs::Api;
+use crate::obs::{self, Api};
 use crate::pipe::Pipe;
 use crate::private::Private;
 
@@ -17,7 +17,6 @@ struct Capture {
     api: &'static Api,
     origin: Base,
     base: Option<Private>,
-    game: Game,
     canvas: Canvas,
     fixed: Option<(u32, u32)>,
     interval: Duration,
@@ -39,7 +38,6 @@ impl Capture {
             api,
             origin,
             base: Some(base),
-            game: Game::new(api),
             canvas: Canvas::new(api),
             fixed: (width > 0 && height > 0).then_some((width, height)),
             interval: Duration::from_secs_f64(1.0 / f64::from(fps)),
@@ -49,11 +47,14 @@ impl Capture {
         })
     }
 
-    fn step(&mut self, pipe: &Pipe) -> windows::core::Result<()> {
+    fn step(&mut self, game: &mut Game, pipe: &Pipe) -> windows::core::Result<()> {
         let canvas = &mut self.canvas;
         let fixed = self.fixed;
         let now = Instant::now();
-        let drawn = self.game.draw(|source| canvas.draw(source, fixed));
+        if game.contested() {
+            pipe.send("conflict")?;
+        }
+        let drawn = game.draw(|source| canvas.draw(source, fixed));
         let created = match drawn {
             Some(created) => {
                 self.hidden_at = None;
@@ -97,18 +98,21 @@ impl Capture {
     }
 }
 
-fn obey(api: &'static Api, message: &str, capture: &mut Option<Capture>) {
+fn obey(api: &'static Api, message: &str, capture: &mut Option<Capture>, game: &mut Game) {
     let mut parts = message.split('\t');
     match parts.next() {
         Some("start") => {
             drop(capture.take());
             *capture = Capture::parse(api, parts);
+            obs::log(if capture.is_some() {
+                "capture started"
+            } else {
+                "capture could not start"
+            });
         }
         Some("game") => {
-            if let Some(capture) = capture {
-                let executable = parts.next().filter(|name| !name.is_empty());
-                capture.game.want(executable.map(str::to_owned));
-            }
+            let executable = parts.next().filter(|name| !name.is_empty());
+            game.want(executable.map(str::to_owned));
         }
         _ => {}
     }
@@ -116,10 +120,11 @@ fn obey(api: &'static Api, message: &str, capture: &mut Option<Capture>) {
 
 pub fn serve(api: &'static Api, pipe: &Pipe, stop: &AtomicBool) {
     let mut capture: Option<Capture> = None;
+    let mut game = Game::new(api);
     while !stop.load(Ordering::Acquire) {
         match pipe.receive() {
             Ok(Some(message)) => {
-                obey(api, &message, &mut capture);
+                obey(api, &message, &mut capture, &mut game);
                 continue;
             }
             Ok(None) => {}
@@ -127,7 +132,7 @@ pub fn serve(api: &'static Api, pipe: &Pipe, stop: &AtomicBool) {
         }
         match capture.as_mut() {
             Some(capture) => {
-                if capture.step(pipe).is_err() {
+                if capture.step(&mut game, pipe).is_err() {
                     return;
                 }
                 capture.wait();

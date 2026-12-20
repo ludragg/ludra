@@ -11,8 +11,9 @@
   import VerifyEmail from "@/pages/auth/verify-email.svelte";
   import Chat from "@/pages/chat/chat.svelte";
   import Reconnecting from "@/pages/reconnecting/reconnecting.svelte";
-  import UpdateGate from "@/pages/updates/update-gate.svelte";
-  import WhatsNew from "@/pages/updates/whats-new.svelte";
+  import UpdateNotes from "@/pages/updates/update-notes.svelte";
+  import UpdateScreen from "@/pages/updates/update-screen.svelte";
+  import UpdateStrip from "@/pages/updates/update-strip.svelte";
   import { Visibility } from "@/protocol/ludra/v1/models_pb";
   import { gameActivity } from "@/services/game-activity";
   import { chat } from "@/stores/chat.svelte";
@@ -23,14 +24,13 @@
   let screen = $state<Screen>({ name: "login" });
 
   const inCall = $derived(groupCall.current !== null || groupCall.joining);
-  const gated = $derived(updates.phase !== "idle" && (!inCall || updates.critical));
 
   $effect(() => {
     updates.start();
   });
 
   $effect(() => {
-    if (updates.critical && inCall) {
+    if (updates.mandatory && updates.phase !== "idle" && inCall) {
       void groupCall.leave();
     }
   });
@@ -62,6 +62,9 @@
 
 <div class="app">
   <TitleBar />
+  {#if updates.strip}
+    <UpdateStrip />
+  {/if}
   <div class="app__content">
     {#if chat.user}
       <Chat />
@@ -89,10 +92,12 @@
 <Tooltip />
 <ImageMenu />
 
-{#if gated}
-  <UpdateGate />
-{:else if updates.release && updates.phase === "idle"}
-  <WhatsNew release={updates.release} />
+{#if updates.view === "notes" && updates.upcoming}
+  <UpdateNotes release={updates.upcoming} installed={false} />
+{:else if updates.view !== "none" && updates.phase !== "idle"}
+  <UpdateScreen />
+{:else if updates.release}
+  <UpdateNotes release={updates.release} installed={true} />
 {/if}
 
 <style>

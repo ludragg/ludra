@@ -8,7 +8,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindow};
 
 use super::frames::{self, Frames};
-use super::link::{Link, Texture};
+use super::link::{Link, Message, Texture};
 use super::{Slot, Target};
 use crate::screen::capture::{Capture, Flags};
 use crate::screen::desktop::Desktop;
@@ -39,20 +39,27 @@ impl Feed {
     ) -> Option<Self> {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
+        let ticket = slot.claim();
         slot.enter();
         let entered = slot.clone();
         let thread = thread::Builder::new()
             .name("screen-obs".to_owned())
             .spawn(move || {
-                let result = run(&slot, target, &flags, fps, &stopped);
+                let turn = Turn {
+                    slot: &slot,
+                    ticket,
+                    stop: &stopped,
+                };
+                let result = run(&turn, target, &flags, fps);
                 slot.leave();
+                if !turn.live() {
+                    return;
+                }
                 if let Err(code) = result {
                     slot.release();
-                    if !stopped.load(Ordering::Acquire) {
-                        let _ = flags.app.emit(FAILED_EVENT, code);
-                    }
+                    let _ = flags.app.emit(FAILED_EVENT, code);
                 }
-                if !stopped.load(Ordering::Acquire) && desktop.resume().is_err() {
+                if desktop.resume().is_err() {
                     let _ = flags.app.emit(ENDED_EVENT, ());
                 }
             });
@@ -67,6 +74,18 @@ impl Feed {
     }
 }
 
+struct Turn<'a> {
+    slot: &'a Slot,
+    ticket: u64,
+    stop: &'a AtomicBool,
+}
+
+impl Turn<'_> {
+    fn live(&self) -> bool {
+        !self.stop.load(Ordering::Acquire) && self.slot.holds(self.ticket)
+    }
+}
+
 impl Drop for Feed {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
@@ -76,21 +95,23 @@ impl Drop for Feed {
     }
 }
 
-fn connect(slot: &Slot, stop: &AtomicBool, fps: u32) -> Result<Arc<Link>, &'static str> {
+fn connect(turn: &Turn, fps: u32) -> Result<Arc<Link>, &'static str> {
+    let slot = turn.slot;
     if let Some(link) = slot.get() {
         return Ok(link);
     }
-    let opened = open(slot, stop, fps);
-    if opened.is_err() {
+    let opened = open(turn, fps);
+    if opened.is_err() && turn.live() {
         slot.kill();
     }
     opened
 }
 
-fn open(slot: &Slot, stop: &AtomicBool, fps: u32) -> Result<Arc<Link>, &'static str> {
+fn open(turn: &Turn, fps: u32) -> Result<Arc<Link>, &'static str> {
+    let slot = turn.slot;
     let mut since = Instant::now();
     let mut launches = u32::from(slot.running());
-    while !stop.load(Ordering::Acquire) {
+    while turn.live() {
         if !slot.running() {
             if launches == LAUNCHES {
                 return Err("blocked");
@@ -147,21 +168,19 @@ fn beside_encoder(
     Ok((frames, capture))
 }
 
-fn run(
-    slot: &Slot,
-    target: Target,
-    flags: &Flags,
-    fps: u32,
-    stop: &AtomicBool,
-) -> Result<(), &'static str> {
+fn run(turn: &Turn, target: Target, flags: &Flags, fps: u32) -> Result<(), &'static str> {
+    let slot = turn.slot;
     let Some(start) = target.start(fps) else {
-        slot.clear();
+        slot.idle();
         return Ok(());
     };
-    let mut link = connect(slot, stop, fps)?;
+    let mut link = connect(turn, fps)?;
+    if !turn.live() {
+        return Ok(());
+    }
     if link.send(&start).is_err() {
         slot.clear();
-        link = connect(slot, stop, fps)?;
+        link = connect(turn, fps)?;
         link.send(&start).map_err(|_| "closed")?;
     }
 
@@ -173,7 +192,7 @@ fn run(
     let mut silences = 0;
     let mut failures = 0;
 
-    while !stop.load(Ordering::Acquire) {
+    while turn.live() {
         if looked.is_none_or(|looked| looked.elapsed() >= LOOK) {
             looked = Some(Instant::now());
             if closed(target) {
@@ -202,8 +221,13 @@ fn run(
             }
         }
         let mut latest = None;
-        while let Some(texture) = link.receive().map_err(|_| "closed")? {
-            latest = Some(texture);
+        while let Some(message) = link.receive().map_err(|_| "closed")? {
+            match message {
+                Message::Texture(texture) => latest = Some(texture),
+                Message::Conflict => {
+                    let _ = flags.app.emit(FAILED_EVENT, "conflict");
+                }
+            }
         }
         if let Some(Texture {
             handle,

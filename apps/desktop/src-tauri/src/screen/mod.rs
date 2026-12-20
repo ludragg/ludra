@@ -192,6 +192,20 @@ pub async fn screen_prepare(state: State<'_, ScreenState>, fps: u32) -> Result<(
 }
 
 #[tauri::command]
+pub async fn screen_unprepare(state: State<'_, ScreenState>) -> Result<(), ()> {
+    let slot = state.obs.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || slot.dismiss()).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn screen_obs_rival() -> bool {
+    tauri::async_runtime::spawn_blocking(obs::rival_running)
+        .await
+        .unwrap_or(false)
+}
+
+#[tauri::command]
 pub fn screen_stop(app: AppHandle, state: State<'_, ScreenState>) {
     stop(&state);
     state.obs.release();

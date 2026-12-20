@@ -103,3 +103,9 @@ jobs:
         run: cargo check --locked
       - name: Check the OBS plugin
         run: cargo check --locked --manifest-path obs-plugin/Cargo.toml
+      - name: Format the setup
+        working-directory: apps/installer
+        run: cargo fmt --check
+      - name: Check the setup
+        working-directory: apps/installer
+        run: cargo check --locked

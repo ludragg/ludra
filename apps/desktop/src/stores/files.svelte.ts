@@ -4,6 +4,7 @@ import { FileSignalKind, SignalKind, type FileSignal, type Message } from "@/pro
 import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
 import { ServerError, type Client } from "@/services/client";
 import { FileChannel } from "@/services/file-channel";
+import { uploadPace } from "@/services/upload-pace";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
 
@@ -520,6 +521,7 @@ class FileStore {
       await channel.accept(await trust.open(signed(transferId), peerId, SignalKind.ANSWER, answer.payload));
       const open = await channel.open();
       open.bufferedAmountLowThreshold = lowWater;
+      uploadPace.attach(channel);
 
       const read = (offset: number) =>
         offset < end
@@ -542,7 +544,12 @@ class FileStore {
           if (open.bufferedAmount > highWater) {
             await drained(open);
           }
-          open.send(buffer.slice(start, start + sendSize));
+          const chunk = buffer.slice(start, start + sendSize);
+          await uploadPace.take(chunk.byteLength);
+          if (this.#canceled.has(transferId) || open.readyState !== "open") {
+            return;
+          }
+          open.send(chunk);
         }
       }
       open.send("done");
@@ -550,6 +557,7 @@ class FileStore {
     } catch {
       return;
     } finally {
+      uploadPace.detach(channel);
       channel.close();
       this.#waiting.delete(transferId);
       this.#canceled.delete(transferId);

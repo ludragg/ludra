@@ -1,5 +1,84 @@
 [
   {
+    "version": "0.8.3",
+    "notes": {
+      "pt": {
+        "summary": "Volume até 200% em todo lugar, transmissões e envios de arquivos que não derrubam mais a internet e uma tela nova para as atualizações.",
+        "features": [
+          {
+            "icon": "volume",
+            "title": "Volume até 200% em tudo",
+            "brief": "Música, vídeos, lives e áudios do chat agora vão até 200%.",
+            "text": "Todas as barras de volume do Ludra vão até 200%: música da chamada, vídeos e lives assistidos juntos, vídeos, áudios e mensagens de voz do chat. Acima de 100% o som é reforçado sem estourar."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Atualizações mais claras",
+            "brief": "Uma tela nova mostra o que mudou antes de você atualizar.",
+            "text": "Quando sai uma versão nova, o Ludra mostra o que mudou de verdade antes de atualizar. Se a atualização não for obrigatória, você pode deixar para depois e uma faixa discreta embaixo da barra de cima lembra que ela está pronta."
+          },
+          {
+            "icon": "shield",
+            "title": "Instalador e desinstalador novos",
+            "brief": "Instale o Ludra com o novo ludra-setup.exe, sempre na versão mais recente.",
+            "text": "O ludra-setup.exe baixa sempre a versão mais recente do Ludra, confere a assinatura do arquivo antes de instalar e abre o app no final. Desinstalar também ficou mais simples, com a opção de apagar tudo o que o Ludra guardou no PC."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Internet caindo durante transmissões e downloads",
+            "text": "Compartilhar a tela ou mandar arquivos em uma conexão lenta podia lotar o envio da internet e derrubar a conexão de quem enviava. Agora o Ludra percebe quando a conexão está sofrendo e diminui o ritmo na hora."
+          },
+          {
+            "title": "Captura com OBS congelando",
+            "text": "A transmissão de jogos em tela cheia com OBS às vezes ficava congelada até reiniciar o Ludra. A captura agora se mantém entre transmissões e tenta de novo sozinha quando o jogo não é capturado."
+          },
+          {
+            "title": "Aviso quando outro OBS está aberto",
+            "text": "Com a opção OBS em Sim, o botão Compartilhar fica bloqueado enquanto outro OBS estiver aberto no PC, e passar o mouse explica o motivo: dois OBS não conseguem capturar o mesmo jogo."
+          }
+        ]
+      },
+      "en": {
+        "summary": "Volume up to 200% everywhere, streams and file transfers that no longer take the internet down, and a new update screen.",
+        "features": [
+          {
+            "icon": "volume",
+            "title": "Volume up to 200% everywhere",
+            "brief": "Music, videos, lives and chat audio now go up to 200%.",
+            "text": "Every volume bar in Ludra goes up to 200%: call music, videos and lives watched together, and chat videos, audio and voice messages. Above 100% the sound is boosted without clipping."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Clearer updates",
+            "brief": "A new screen shows what changed before you update.",
+            "text": "When a new version is out, Ludra shows what really changed before updating. If the update is not mandatory you can leave it for later, and a discreet strip under the title bar reminds you it is ready."
+          },
+          {
+            "icon": "shield",
+            "title": "New installer and uninstaller",
+            "brief": "Install Ludra with the new ludra-setup.exe, always on the latest version.",
+            "text": "ludra-setup.exe always downloads the latest Ludra, checks the file's signature before installing and opens the app at the end. Uninstalling is simpler too, with an option to erase everything Ludra kept on the PC."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Internet dropping during streams and downloads",
+            "text": "Sharing the screen or sending files on a slow connection could fill the upload and take the sender's connection down. Ludra now notices when the connection is struggling and slows down right away."
+          },
+          {
+            "title": "OBS capture freezing",
+            "text": "Full-screen game streams with OBS sometimes stayed frozen until Ludra was restarted. The capture now carries over between streams and retries by itself when the game is not captured."
+          },
+          {
+            "title": "Notice when another OBS is open",
+            "text": "With OBS set to Yes, the Share button is locked while another OBS is open on the PC, and hovering it explains why: two OBS cannot capture the same game."
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.2",
     "notes": {
       "pt": {
