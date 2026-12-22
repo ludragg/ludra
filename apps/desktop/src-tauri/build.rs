@@ -13,7 +13,7 @@ fn main() {
     .expect("failed to run tauri build");
 }
 
-const COMMANDS: [&str; 53] = [
+const COMMANDS: [&str; 54] = [
     "startup",
     "save_preferences",
     "live_master",
@@ -60,6 +60,7 @@ const COMMANDS: [&str; 53] = [
     "stream_close",
     "toast_push",
     "toast_take",
+    "toast_hovered",
     "toast_layout",
     "toast_open",
     "tray_menu",

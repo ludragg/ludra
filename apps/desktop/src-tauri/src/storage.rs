@@ -35,7 +35,7 @@ pub fn prepare(app: &AppHandle) -> tauri::Result<&'static Path> {
     Ok(DIRECTORY.get_or_init(|| directory))
 }
 
-const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess --autoplay-policy=no-user-gesture-required --disk-cache-size=100663296";
+const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess --autoplay-policy=no-user-gesture-required --disk-cache-size=100663296 --disable-direct-composition-video-overlays";
 
 pub fn directory() -> Option<&'static Path> {
     DIRECTORY.get().map(PathBuf::as_path)

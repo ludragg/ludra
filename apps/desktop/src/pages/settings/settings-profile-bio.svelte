@@ -7,7 +7,7 @@
 
   let { bio }: { bio: string } = $props();
 
-  const limit = 100;
+  const limit = 300;
 
   let editing = $state(false);
   let draft = $state("");
@@ -18,6 +18,47 @@
     draft = bio;
     error = "";
     editing = true;
+  }
+
+  function overflows(input: HTMLTextAreaElement): boolean {
+    return input.scrollHeight > input.clientHeight;
+  }
+
+  function fit(event: Event) {
+    const input = event.currentTarget as HTMLTextAreaElement;
+    const { inputType = "", isComposing } = event as InputEvent;
+    if (isComposing) {
+      return;
+    }
+    if (!inputType.startsWith("delete") && overflows(input)) {
+      trim(input, draft);
+    }
+    draft = input.value;
+  }
+
+  function trim(input: HTMLTextAreaElement, before: string) {
+    const value = input.value;
+    let start = 0;
+    while (start < before.length && value[start] === before[start]) {
+      start++;
+    }
+    const shortest = Math.min(before.length, value.length) - start;
+    let end = 0;
+    while (end < shortest && value[value.length - 1 - end] === before[before.length - 1 - end]) {
+      end++;
+    }
+    const head = value.slice(0, start);
+    const tail = value.slice(value.length - end);
+    const added = Array.from(value.slice(start, value.length - end));
+    while (added.length > 0 && overflows(input)) {
+      added.pop();
+      input.value = head + added.join("") + tail;
+    }
+    if (overflows(input)) {
+      input.value = before;
+    }
+    const caret = head.length + added.join("").length;
+    input.setSelectionRange(caret, caret);
   }
 
   async function save() {
@@ -57,19 +98,10 @@
 
 {#if editing}
   <form class="profile-bio" onsubmit={submit}>
-    <textarea
-      class="profile-bio__input"
-      rows="3"
-      maxlength={limit}
-      aria-label={t("profile.bio")}
-      placeholder={t("profile.bioPlaceholder")}
-      bind:value={draft}
-      {onkeydown}
-      {@attach (input) => input.focus()}></textarea>
     <div class="profile-bio__actions">
-      <span class="profile-bio__count" class:profile-bio__count--error={!!error} role={error ? "alert" : undefined}>
-        {error || t("profile.bioCount", { count: draft.length, max: limit })}
-      </span>
+      {#if error}
+        <span class="profile-bio__error" role="alert">{error}</span>
+      {/if}
       <button
         type="submit"
         class="profile-bio__icon profile-bio__icon--save"
@@ -108,80 +140,77 @@
         </svg>
       </button>
     </div>
+    <textarea
+      class="profile-bio__input"
+      class:profile-bio__input--changed={draft !== bio}
+      rows="3"
+      maxlength={limit}
+      aria-label={t("profile.bio")}
+      placeholder={t("profile.bioPlaceholder")}
+      value={draft}
+      oninput={fit}
+      oncompositionend={fit}
+      {onkeydown}
+      {@attach (input) => input.focus()}></textarea>
   </form>
 {:else}
   <button type="button" class="profile-bio__view" aria-label={t("profile.editBio")} onclick={start}>
     <span class="profile-bio__text" class:profile-bio__text--empty={!bio}>{bio || t("profile.bioPlaceholder")}</span>
-    <span class="profile-bio__mark" aria-hidden="true">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M4 20h4L19 9l-4-4L4 16z" />
-        <path d="m13.5 6.5 4 4" />
-      </svg>
-    </span>
   </button>
 {/if}
 
 <style>
   .profile-bio {
+    position: relative;
+    margin: 0 -8px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
   }
 
   .profile-bio__view {
-    position: relative;
-    width: 100%;
-    padding: 5px 7px;
-    display: block;
-    border: 1px dashed rgba(255, 255, 255, 0.16);
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    min-height: 26px;
+    padding: 4px 7px;
+    display: flex;
+    align-items: flex-start;
+    border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 8px;
-    background: transparent;
+    background: var(--dark-background-color);
+    color: var(--muted-color);
     font-size: var(--small-font-size);
     line-height: 16px;
     text-align: left;
     cursor: text;
-    transition: all ease 0.1s;
+    transition: border-color ease 0.1s;
   }
 
   .profile-bio__view:hover {
     border-color: color-mix(in srgb, var(--brand-color) 60%, transparent);
-    background: var(--surface-color);
   }
 
   .profile-bio__text {
-    display: block;
+    min-width: 0;
+    display: -webkit-box;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   .profile-bio__text--empty {
     color: var(--subtle-color);
   }
 
-  .profile-bio__mark {
-    position: absolute;
-    right: -7px;
-    bottom: -8px;
-    width: 20px;
-    height: 20px;
-    padding: 4px;
-    display: flex;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 6px;
-    background: #1a1a1a;
-    color: var(--subtle-color);
-  }
-
   .profile-bio__input {
     width: 100%;
-    height: 58px;
+    min-height: 26px;
+    max-height: 58px;
+    field-sizing: content;
     padding: 4px 7px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     resize: none;
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 8px;
@@ -193,28 +222,34 @@
     line-height: 16px;
   }
 
+  .profile-bio__input--changed {
+    border-color: var(--brand-color);
+  }
+
   .profile-bio__actions {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 1px);
+    left: 86px;
     display: flex;
+    justify-content: flex-end;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
   }
 
-  .profile-bio__count {
+  .profile-bio__error {
     min-width: 0;
-    flex-grow: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--tiny-font-size);
-    line-height: 13px;
-    color: var(--subtle-color);
-  }
-
-  .profile-bio__count--error {
     color: var(--error-color);
   }
 
   .profile-bio__icon {
-    width: 24px;
-    height: 24px;
-    padding: 4px;
+    width: 20px;
+    height: 20px;
+    padding: 3px;
     flex: none;
     display: grid;
     place-items: center;

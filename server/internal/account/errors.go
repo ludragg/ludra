@@ -20,7 +20,7 @@ var (
 	ErrAvatarNotFound     = failure.New(failure.NotFound, "avatar not found")
 	ErrSameUsername       = failure.New(failure.Invalid, "new username must be different")
 	ErrProfileNotFound    = failure.New(failure.NotFound, "profile not found")
-	ErrInvalidBio         = failure.New(failure.Invalid, "bio must be at most 100 characters")
+	ErrInvalidBio         = failure.New(failure.Invalid, "bio must be at most 300 characters")
 	ErrInvalidBanner      = failure.New(failure.Invalid, "invalid banner")
 	ErrUsernameCooldown   = failure.New(failure.Forbidden, "username can be changed once every 30 days")
 )

@@ -88,7 +88,7 @@
       {#if callStart !== null}
         <span class="sidebar-conversation__live">
           <span class="sidebar-conversation__live-icon"><CallIcon name="phone" /></span>
-          {elapsed.format(callStart)}
+          <span class="sidebar-conversation__live-time">{elapsed.format(callStart)}</span>
         </span>
       {:else if playing}
         <span class="sidebar-conversation__activity">
@@ -137,7 +137,8 @@
 
   .sidebar-conversation--active,
   .sidebar-conversation--active:hover {
-    background: var(--active-color);
+    background: var(--selected-background);
+    box-shadow: var(--sheen);
   }
 
   .sidebar-conversation__body {
@@ -166,7 +167,7 @@
     flex: none;
     margin-left: -4px;
     color: var(--subtle-color);
-    translate: 0 1px;
+    translate: 0 0.5px;
   }
 
   .sidebar-conversation__time {
@@ -185,6 +186,10 @@
     font-weight: 600;
     color: var(--success-color);
     font-variant-numeric: tabular-nums;
+  }
+
+  .sidebar-conversation__live-time {
+    translate: 0 0.5px;
   }
 
   .sidebar-conversation__live-icon {
@@ -240,18 +245,18 @@
     font-size: 15px;
     font-weight: 800;
     line-height: 1;
-    text-shadow: 0 0 3px color-mix(in srgb, var(--neon-color) 45%, transparent);
+    translate: 0 0.5px;
   }
 
   .sidebar-conversation__badge {
     min-width: 18px;
     height: 18px;
-    padding: 0 5px 1px;
+    padding: 2px 5px 0;
     flex: none;
     display: grid;
     place-items: center;
     border-radius: 6px;
-    background: var(--brand-color);
+    background: var(--brand-gradient);
     color: var(--dark-background-color);
     font-size: var(--tiny-font-size);
     font-weight: 700;

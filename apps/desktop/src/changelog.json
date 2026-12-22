@@ -1,12 +1,111 @@
 [
   {
+    "version": "0.8.5",
+    "notes": {
+      "pt": {
+        "summary": "Perfil redesenhado, câmera na qualidade total e um acabamento novo no visual.",
+        "features": [
+          {
+            "icon": "profile",
+            "title": "Perfil de cara nova",
+            "brief": "Foto ao lado do nick, moldura mais redonda e biografia de até três linhas.",
+            "text": "O card de perfil foi reorganizado: a foto fica ao lado do nome, nomes e jogos compridos deslizam para aparecer inteiros e a biografia agora vai até onde couber em três linhas. Em Configurações, passe o mouse na foto ou no banner para trocar ou remover, e a prévia mostra o card como os outros veem."
+          },
+          {
+            "icon": "video",
+            "title": "Câmera na qualidade total",
+            "brief": "Sua câmera vai no maior formato que a webcam oferece.",
+            "text": "A câmera deixou de ser enviada em resolução reduzida e agora usa o máximo da sua webcam. Isso gasta mais internet: se a sua conexão for fraca, desligar a câmera ajuda."
+          },
+          {
+            "icon": "chat",
+            "title": "Menções mais visíveis",
+            "brief": "A mensagem que cita você é destacada por inteiro, com foto e nome.",
+            "text": "Quando alguém menciona você ou responde uma mensagem sua, o bloco inteiro ganha o destaque roxo."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Acabamento novo",
+            "brief": "Detalhes mais suaves no visual e brasas na chamada e no login.",
+            "text": "Botões, listas e telas ganharam um acabamento discreto, e o fundo da chamada e das telas de entrada agora tem brasas subindo. A animação para quando o Ludra não está em foco."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Notificações paradas",
+            "text": "Os avisos no canto da tela agora saem sozinhos."
+          },
+          {
+            "title": "Vídeo travado",
+            "text": "Vídeos e transmissões não devem mais congelar a imagem enquanto o áudio continua."
+          },
+          {
+            "title": "Câmera piscando",
+            "text": "A câmera em tela cheia não pisca mais em preto quando alguém fala."
+          },
+          {
+            "title": "Carregando sobre os controles",
+            "text": "O ícone de carregando não aparece mais atrás do símbolo de pausar ou de avançar o vídeo."
+          }
+        ]
+      },
+      "en": {
+        "summary": "A redesigned profile, full quality camera and a new finish on the interface.",
+        "features": [
+          {
+            "icon": "profile",
+            "title": "A new profile card",
+            "brief": "Photo beside the nickname, a rounder frame and a bio of up to three lines.",
+            "text": "The profile card was rearranged: the photo sits beside the name, long names and games slide to show in full and the bio now holds whatever fits in three lines. In Settings, hover the photo or the banner to change or remove it, and the preview shows the card as others see it."
+          },
+          {
+            "icon": "video",
+            "title": "Full quality camera",
+            "brief": "Your camera is sent in the largest format your webcam offers.",
+            "text": "The camera is no longer sent at a reduced resolution and now uses everything your webcam has. This takes more internet: if your connection is slow, turning the camera off helps."
+          },
+          {
+            "icon": "chat",
+            "title": "Mentions that stand out",
+            "brief": "A message that mentions you is highlighted whole, photo and name included.",
+            "text": "When someone mentions you or replies to one of your messages, the whole block gets the purple highlight."
+          },
+          {
+            "icon": "sparkle",
+            "title": "A new finish",
+            "brief": "Softer details and embers in calls and on the sign-in screen.",
+            "text": "Buttons, lists and screens got a subtle finish, and the call and sign-in backgrounds now have rising embers. The animation stops while Ludra is not focused."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Stuck notifications",
+            "text": "The notices in the corner of the screen now leave on their own."
+          },
+          {
+            "title": "Frozen video",
+            "text": "Videos and streams should no longer freeze the picture while the sound goes on."
+          },
+          {
+            "title": "Flickering camera",
+            "text": "The full screen camera no longer flashes black when someone speaks."
+          },
+          {
+            "title": "Loading over the controls",
+            "text": "The loading icon no longer shows behind the pause or seek symbol of a video."
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.4",
     "notes": {
       "pt": {
         "summary": "Uma versão de faxina: o Ludra ficou mais leve em memória, processador e placa de vídeo, mais seguro e com muitos bugs corrigidos.",
         "features": [
           {
-            "icon": "sparkle",
+            "icon": "bolt",
             "title": "Mais leve no dia a dia",
             "brief": "Menos memória, menos processador e um app menor.",
             "text": "O Ludra agora guarda menos imagens na memória, carrega as Configurações e o seletor de GIFs só quando você abre, para relógios e animações quando a janela está escondida e ocupa bem menos espaço no disco. O cache do navegador interno e o de prévias de fotos ganharam limite."
@@ -30,7 +129,7 @@
             "text": "Trocar o e-mail agora desconecta as outras sessões, os códigos de verificação não podem mais ser testados em paralelo, a cota de GIFs não é mais burlada apagando mensagens, e o app só aceita comandos internos da própria janela que deve usá-los."
           },
           {
-            "icon": "sparkle",
+            "icon": "bug",
             "title": "Reportar um bug e GitHub",
             "brief": "Dois botões novos na barra de cima: reportar um bug e abrir o projeto no GitHub.",
             "text": "Ao lado do minimizar há um botão com o símbolo de inseto, que abre no seu navegador a página para contar o que deu errado, e outro com o símbolo do GitHub, que abre o repositório do Ludra."
@@ -63,7 +162,7 @@
         "summary": "A cleanup release: Ludra is lighter on memory, CPU and GPU, safer, and has many bugs fixed.",
         "features": [
           {
-            "icon": "sparkle",
+            "icon": "bolt",
             "title": "Lighter every day",
             "brief": "Less memory, less CPU and a smaller app.",
             "text": "Ludra now keeps fewer images in memory, loads Settings and the GIF picker only when you open them, stops clocks and animations while the window is hidden and uses much less disk space. The built-in browser cache and the photo preview cache now have a limit."
@@ -87,7 +186,7 @@
             "text": "Changing your e-mail now signs out your other sessions, verification codes can no longer be tried in parallel, deleting messages no longer gets around the GIF limit, and the app only accepts internal commands from the window meant to use them."
           },
           {
-            "icon": "sparkle",
+            "icon": "bug",
             "title": "Report a bug and GitHub",
             "brief": "Two new buttons in the top bar: report a bug and open the project on GitHub.",
             "text": "Next to minimize there is a bug button, which opens the page in your browser to tell us what went wrong, and a GitHub button, which opens Ludra's repository."

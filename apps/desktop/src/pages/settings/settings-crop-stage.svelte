@@ -179,7 +179,7 @@
   }
 
   .crop-stage__hole--photo {
-    border-radius: 66px;
+    border-radius: 113px;
   }
 
   .crop-stage__hole--banner {

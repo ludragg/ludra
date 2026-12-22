@@ -107,7 +107,8 @@
     place-items: center;
     border: 0;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control-background);
+    box-shadow: var(--sheen);
     color: var(--muted-color);
     transition:
       background ease 0.1s,
@@ -115,7 +116,7 @@
   }
 
   .group-media-button__trigger:hover {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--control-hover-background);
   }
 
   .group-media-button__trigger:active {

@@ -166,7 +166,7 @@
         {#if callStart !== null}
           <span class="sidebar-group__live">
             <span class="sidebar-group__live-icon"><CallIcon name="phone" /></span>
-            {elapsed.format(callStart)}
+            <span class="sidebar-group__live-time">{elapsed.format(callStart)}</span>
           </span>
         {:else}
           <span class="sidebar-group__preview"><MentionText text={preview} {names} /></span>
@@ -215,7 +215,8 @@
 
   .sidebar-group--active,
   .sidebar-group--active:hover {
-    background: var(--active-color);
+    background: var(--selected-background);
+    box-shadow: var(--sheen);
   }
 
   .sidebar-group--renaming,
@@ -276,6 +277,10 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .sidebar-group__live-time {
+    translate: 0 0.5px;
+  }
+
   .sidebar-group__live-icon {
     width: 12px;
     height: 12px;
@@ -288,7 +293,7 @@
     flex: none;
     margin-left: -2px;
     color: var(--subtle-color);
-    translate: 0 1px;
+    translate: 0 0.5px;
   }
 
   .sidebar-group__time {
@@ -329,18 +334,18 @@
     font-size: 15px;
     font-weight: 800;
     line-height: 1;
-    text-shadow: 0 0 3px color-mix(in srgb, var(--neon-color) 45%, transparent);
+    translate: 0 0.5px;
   }
 
   .sidebar-group__badge {
     min-width: 18px;
     height: 18px;
-    padding: 0 5px 1px;
+    padding: 2px 5px 0;
     flex: none;
     display: grid;
     place-items: center;
     border-radius: 6px;
-    background: var(--brand-color);
+    background: var(--brand-gradient);
     color: var(--dark-background-color);
     font-size: var(--tiny-font-size);
     font-weight: 700;

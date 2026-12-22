@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import Avatar from "@/components/avatar/avatar.svelte";
   import GithubMark from "@/components/github-mark/github-mark.svelte";
+  import Marquee from "@/components/marquee/marquee.svelte";
   import Status from "@/components/status/status.svelte";
   import { openExternal } from "@/helpers/external";
   import { Hover } from "@/helpers/hover.svelte";
@@ -23,6 +24,8 @@
     footer,
     art,
     photo,
+    bannerAction,
+    photoAction,
   }: {
     person: Person;
     profile?: Profile;
@@ -35,6 +38,8 @@
     footer?: Snippet;
     art?: Snippet;
     photo?: Snippet;
+    bannerAction?: Snippet;
+    photoAction?: Snippet;
   } = $props();
 
   let broken = $state<string[]>([]);
@@ -51,7 +56,7 @@
 
 {#snippet status()}
   {#if presence !== null}
-    <Status {presence} {activity} {activityIcon} hovered={hover.is()} hint={false} />
+    <Status {presence} {activity} {activityIcon} hovered={hover.is()} hint={false} scroll />
   {/if}
 {/snippet}
 
@@ -63,39 +68,45 @@
       <img src={banner} alt="" onerror={() => broken.push(banner)} />
     {/if}
   </div>
+  {#if bannerAction}
+    <div class="profile-card__art-action">{@render bannerAction()}</div>
+  {/if}
   <ProfileBadges badges={profile?.badges ?? []} />
-  <div class="profile-card__content">
-    <div class="profile-card__photo">
-      {#if photo}
-        {@render photo()}
-      {:else if animation && !broken.includes(animation)}
-        <img src={animation} alt="" onerror={() => broken.push(animation)} />
-      {:else}
-        <Avatar {user} size="fill" />
-      {/if}
-    </div>
-    <div class="profile-card__heading" class:profile-card__heading--linked={!!profile?.github}>
-      {#if name}
-        {@render name(status)}
-      {:else}
-        <div class="profile-card__identity">
-          <h2 class="profile-card__name">{user.username}</h2>
-          {@render status()}
-        </div>
-      {/if}
-      {#if profile?.github}
-        <a
-          class="profile-card__github"
-          href="https://github.com/{encodeURIComponent(profile.github)}"
-          target="_blank"
-          rel="noreferrer"
-          aria-label={t("profile.github", { name: user.username })}
-          data-tooltip="github.com/{profile.github}"
-          onclick={openExternal}
-        >
-          <GithubMark />
-        </a>
-      {/if}
+  <div class="profile-card__content" class:profile-card__content--through={!!bannerAction}>
+    <div class="profile-card__header">
+      <div class="profile-card__photo">
+        {#if photo}
+          {@render photo()}
+        {:else if animation && !broken.includes(animation)}
+          <img src={animation} alt="" onerror={() => broken.push(animation)} />
+        {:else}
+          <Avatar {user} size="fill" />
+        {/if}
+        {@render photoAction?.()}
+      </div>
+      <div class="profile-card__heading">
+        {#if name}
+          {@render name(status)}
+        {:else}
+          <div class="profile-card__identity">
+            <h2 class="profile-card__name"><Marquee text={user.username} active bounce /></h2>
+            {@render status()}
+          </div>
+        {/if}
+        {#if profile?.github}
+          <a
+            class="profile-card__github"
+            href="https://github.com/{encodeURIComponent(profile.github)}"
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("profile.github", { name: user.username })}
+            data-tooltip="github.com/{profile.github}"
+            onclick={openExternal}
+          >
+            <GithubMark />
+          </a>
+        {/if}
+      </div>
     </div>
     {#if failed && !profile}
       <p class="profile-card__bio profile-card__bio--failed" role="alert">{t("profile.loadFailed")}</p>
@@ -134,6 +145,14 @@
     background: #1b1b1b;
   }
 
+  .profile-card__art-action {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 170px;
+  }
+
   .profile-card__art img {
     width: 100%;
     height: 100%;
@@ -159,23 +178,38 @@
     position: relative;
     min-height: 0;
     flex-grow: 1;
-    padding: 20px 16px 0;
+    padding: 66px 16px 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .profile-card__content--through {
+    pointer-events: none;
+  }
+
+  .profile-card__content--through > :global(*) {
+    pointer-events: auto;
   }
 
   .profile-card__content :global(.status) {
     color: var(--body-color);
   }
 
+  .profile-card__header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
   .profile-card__photo {
+    position: relative;
     --size: 62px;
     width: 68px;
     height: 68px;
     flex: none;
     padding: 3px;
-    border-radius: 20px;
+    border-radius: 32px;
     background: var(--dark-background-color);
   }
 
@@ -184,23 +218,25 @@
     width: 100%;
     height: 100%;
     display: grid;
-    border-radius: 17px;
+    border-radius: 29px;
     object-fit: cover;
   }
 
   .profile-card__heading {
-    position: relative;
     min-width: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
-  .profile-card__heading--linked {
-    padding-right: 40px;
+  .profile-card__heading > :global(:first-child) {
+    min-width: 0;
+    flex: 1;
   }
 
   .profile-card__github {
-    position: absolute;
-    top: 7px;
-    right: 0;
+    flex: none;
     width: 30px;
     height: 30px;
     display: grid;
@@ -222,10 +258,6 @@
     translate: -0.5px 0;
   }
 
-  .profile-card__heading:has(:global(form)) {
-    padding-right: 0;
-  }
-
   .profile-card__heading:has(:global(form)) .profile-card__github {
     display: none;
   }
@@ -242,7 +274,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.02em;

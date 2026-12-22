@@ -39,6 +39,7 @@
     senderId: string;
     time: string;
     messages: Message[];
+    mentioned: boolean;
     call: Message | null;
     event: Message | null;
   };
@@ -284,10 +285,11 @@
 
   function group(messages: Message[]): Group[] {
     const groups: Group[] = [];
-    let previous: { message: Message; date: Date } | undefined;
+    let previous: { message: Message; date: Date; mentioned: boolean } | undefined;
 
     for (const message of messages) {
       const date = toDate(message.sentAt);
+      const mentioned = mentionsMe(message);
       const newDay = !previous || !sameDay(previous.date, date);
       const continues =
         previous &&
@@ -297,6 +299,7 @@
         !isEvent(message) &&
         !isEvent(previous.message) &&
         !message.reply &&
+        previous.mentioned === mentioned &&
         previous.message.senderId === message.senderId &&
         date.getTime() - previous.date.getTime() < groupGap;
 
@@ -309,11 +312,12 @@
           senderId: message.senderId,
           time: formatTime(date),
           messages: [message],
+          mentioned,
           call: isCall(message) ? message : null,
           event: isEvent(message) ? message : null,
         });
       }
-      previous = { message, date };
+      previous = { message, date, mentioned };
     }
 
     return groups;
@@ -444,7 +448,11 @@
           <span class="chat-messages__reply-text">{quoted(reply)}</span>
         </button>
       {/if}
-      <article class="chat-messages__group" class:chat-messages__group--replying={reply}>
+      <article
+        class="chat-messages__group"
+        class:chat-messages__group--replying={reply}
+        class:chat-messages__group--mentioned={group.mentioned}
+      >
         <button
           type="button"
           class="chat-messages__avatar"
@@ -475,7 +483,6 @@
               data-message-id={message.id}
               class:chat-messages__message--flash={flashed === message.id}
               class:chat-messages__message--editing={editing?.id === message.id}
-              class:chat-messages__message--mentioned={mentionsMe(message)}
             >
               {#if editing?.id === message.id}
                 <form class="chat-messages__edit" onsubmit={(event) => saveEdit(event, message)}>
@@ -745,6 +752,20 @@
     gap: 12px;
   }
 
+  .chat-messages__group--mentioned {
+    margin: 0 -8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--brand-color) 14%, transparent),
+      color-mix(in srgb, var(--brand-color) 2%, transparent)
+    );
+    box-shadow:
+      inset 2px 0 0 var(--brand-color),
+      inset 0 0 0 1px color-mix(in srgb, var(--brand-color) 10%, transparent);
+  }
+
   .chat-messages__reply {
     position: relative;
     max-width: calc(100% - 48px);
@@ -858,14 +879,6 @@
     background: var(--surface-color);
   }
 
-  .chat-messages__message--mentioned,
-  .chat-messages__message--mentioned:hover,
-  .chat-messages__message--mentioned:focus-within {
-    border-radius: 0 4px 4px 0;
-    background: color-mix(in srgb, var(--brand-color) 9%, transparent);
-    box-shadow: inset 2px 0 0 var(--brand-color);
-  }
-
   .chat-messages__message--editing,
   .chat-messages__message--editing:hover,
   .chat-messages__message--editing:focus-within {
@@ -974,11 +987,10 @@
   }
 
   .chat-messages__mention {
-    padding: 0 3px;
+    padding: 0 4px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--brand-color) 18%, transparent);
-    color: color-mix(in srgb, var(--brand-color) 45%, #ffffff);
-    font-weight: 500;
+    background: color-mix(in srgb, var(--brand-color) 22%, transparent);
+    color: #e6cbff;
     cursor: pointer;
   }
 

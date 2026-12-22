@@ -27,6 +27,17 @@
   --surface-color: rgba(255, 255, 255, 0.04);
 
   --brand-color: #c77dff;
+  --brand-gradient: linear-gradient(180deg, #d5a3ff, var(--brand-color));
+  --ambient-color: color-mix(in srgb, var(--brand-color) 5%, transparent);
+  --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --raised-background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025));
+  --control-background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.06));
+  --control-hover-background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.11));
+  --selected-background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--brand-color) 9%, rgba(255, 255, 255, 0.06)),
+    rgba(255, 255, 255, 0.065) 75%
+  );
   --neon-color: #dc8cff;
   --success-color: #1c9749;
   --away-color: #ffc107;
@@ -291,6 +302,7 @@ input::-ms-clear {
     .reconnecting__spinner .logo,
     .spinner,
     .update-emblem__ring,
+    .embers__spark,
     .update-emblem__dragon
   ),
 :root[data-background] .reconnecting__spinner::before {

@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxBioLength         = 100
+	maxBioLength         = 300
 	animatedAvatarPrefix = "a-"
 )
 

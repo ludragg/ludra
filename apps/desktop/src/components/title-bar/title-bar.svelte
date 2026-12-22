@@ -128,6 +128,7 @@
 
 <style>
   .title-bar {
+    position: relative;
     height: 32px;
     flex: none;
     display: flex;
@@ -135,6 +136,22 @@
     background: var(--dark-background-color);
     border-bottom: 1px solid var(--border-color);
     user-select: none;
+  }
+
+  .title-bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--brand-color) 26%, transparent) 22%,
+      transparent 70%
+    );
+    pointer-events: none;
   }
 
   .title-bar__brand {

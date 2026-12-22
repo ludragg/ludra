@@ -2,6 +2,7 @@
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import CallTile from "@/components/call-tile/call-tile.svelte";
   import CameraFullscreen from "@/components/camera-fullscreen/camera-fullscreen.svelte";
+  import Embers from "@/components/embers/embers.svelte";
   import CallSecurity from "@/components/call-security/call-security.svelte";
   import ScreenPicker from "@/components/screen-picker/screen-picker.svelte";
   import ResizeHandle from "@/components/resize-handle/resize-handle.svelte";
@@ -226,6 +227,7 @@
   style:--side={sideWidth}
   aria-label={direct ? t("call.panel") : t("group.callPanel")}
 >
+  <Embers />
   {#if stage.content}
     <div class="call-panel__stage" bind:contentRect={stageBox}>
       {#if stage.content !== "video" && screened.value}
@@ -530,6 +532,7 @@
   }
 
   .call-panel__person {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -663,6 +666,7 @@
   }
 
   .call-panel__status {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -673,6 +677,7 @@
   }
 
   .call-panel__controls {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -688,13 +693,14 @@
     place-items: center;
     border: 0;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control-background);
+    box-shadow: var(--sheen);
     color: var(--muted-color);
     transition: background ease 0.1s;
   }
 
   .call-panel__button:hover {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--control-hover-background);
   }
 
   .call-panel__button--off,
@@ -791,6 +797,7 @@
   }
 
   .call-panel__stage {
+    position: relative;
     width: 100%;
     min-height: 0;
     display: flex;

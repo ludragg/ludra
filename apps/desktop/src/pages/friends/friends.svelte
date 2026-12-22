@@ -283,7 +283,7 @@
   .friends__badge {
     min-width: 18px;
     height: 18px;
-    padding: 0 5px 1px;
+    padding: 2px 5px 0;
     display: grid;
     place-items: center;
     border-radius: 6px;

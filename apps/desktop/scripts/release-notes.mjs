@@ -10,6 +10,14 @@ if (!release) {
   process.exit(1);
 }
 
+for (const [locale, notes] of Object.entries(release.notes)) {
+  const icons = (notes.features ?? []).map((item) => item.icon).filter(Boolean);
+  if (new Set(icons).size !== icons.length) {
+    console.error(`Give each ${locale} feature of ${version} a different icon in src/changelog.json`);
+    process.exit(1);
+  }
+}
+
 const line = (item) => {
   if (typeof item === "string") {
     return `- ${item}`;

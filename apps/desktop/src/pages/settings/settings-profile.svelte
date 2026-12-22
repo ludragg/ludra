@@ -17,10 +17,12 @@
   import { connections } from "@/stores/connections.svelte";
   import { profiles } from "@/stores/profiles.svelte";
   import { cropRequest } from "./crop-request.svelte";
+  import { removeRequest } from "./remove-request.svelte";
+  import SettingsProfileDock from "./settings-profile-dock.svelte";
   import SettingsGroup from "./settings-group.svelte";
   import SettingsProfileBio from "./settings-profile-bio.svelte";
   import SettingsProfileName from "./settings-profile-name.svelte";
-  import SettingsProfileTools from "./settings-profile-tools.svelte";
+  import SettingsProfileEdit from "./settings-profile-edit.svelte";
 
   let photoPicker = $state<HTMLInputElement>();
   let bannerPicker = $state<HTMLInputElement>();
@@ -105,14 +107,14 @@
   }
 
   function removePhoto() {
-    void run("photo", async () => {
+    removeRequest.ask("photo", async () => {
       await chat.removeAvatar();
       await profiles.refresh(chat.user!.id);
     });
   }
 
   function removeBanner() {
-    void run("banner", async () => profiles.keep(await chat.removeBanner()));
+    removeRequest.ask("banner", async () => profiles.keep(await chat.removeBanner()));
   }
 </script>
 
@@ -134,29 +136,38 @@
               <SettingsProfileBio bio={profile.bio} />
             {/if}
           {/snippet}
+          {#snippet photoAction()}
+            <SettingsProfileEdit
+              kind="photo"
+              busy={saving === "photo"}
+              present={!!chat.user?.avatar}
+              label={saving === "photo"
+                ? t("settings.saving")
+                : t(chat.user?.avatar ? "profile.changePhoto" : "profile.addPhoto")}
+              removeLabel={t("profile.removePhoto")}
+              disabled={saving !== null}
+              onpick={() => photoPicker?.click()}
+              onremove={removePhoto}
+            />
+          {/snippet}
+          {#snippet bannerAction()}
+            <SettingsProfileEdit
+              kind="banner"
+              busy={saving === "banner"}
+              present={!!profile?.banner}
+              label={saving === "banner"
+                ? t("settings.saving")
+                : t(profile?.banner ? "profile.changeBanner" : "profile.addBanner")}
+              removeLabel={t("profile.removeBanner")}
+              disabled={saving !== null || !profile}
+              onpick={() => bannerPicker?.click()}
+              onremove={removeBanner}
+            />
+          {/snippet}
+          {#snippet footer()}
+            <SettingsProfileDock />
+          {/snippet}
         </ProfileCard>
-        <SettingsProfileTools
-          kind="photo"
-          present={!!chat.user.avatar}
-          label={saving === "photo"
-            ? t("settings.saving")
-            : t(chat.user.avatar ? "profile.changePhoto" : "profile.addPhoto")}
-          removeLabel={t("profile.removePhoto")}
-          disabled={saving !== null}
-          onpick={() => photoPicker?.click()}
-          onremove={removePhoto}
-        />
-        <SettingsProfileTools
-          kind="banner"
-          present={!!profile?.banner}
-          label={saving === "banner"
-            ? t("settings.saving")
-            : t(profile?.banner ? "profile.changeBanner" : "profile.addBanner")}
-          removeLabel={t("profile.removeBanner")}
-          disabled={saving !== null || !profile}
-          onpick={() => bannerPicker?.click()}
-          onremove={removeBanner}
-        />
       </div>
       <input
         bind:this={photoPicker}
@@ -193,7 +204,7 @@
   .settings-profile__card {
     position: relative;
     width: 280px;
-    margin: 14px 0 2px;
+    margin: 0 0 2px;
   }
 
   .settings-profile__error {

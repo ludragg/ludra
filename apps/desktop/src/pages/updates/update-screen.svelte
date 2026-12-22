@@ -14,7 +14,12 @@
   const lead = $derived(updates.mandatory ? t("updates.requiredLead") : notes?.summary || t("updates.lead"));
   const progress = $derived(updates.phase === "installing" ? 100 : busy ? updates.progress : null);
   const hasNotes = $derived(Boolean(notes && (notes.features.length > 0 || notes.fixes.length > 0)));
-  const manual = $derived(updates.stuck || updates.phase === "failed");
+  const failure = $derived.by(() => {
+    if (updates.phase === "failed") {
+      return t("updates.failed");
+    }
+    return updates.stuck && !busy ? t("updates.notInstalled") : "";
+  });
 </script>
 
 <div
@@ -87,14 +92,14 @@
         </div>
       {/if}
 
-      {#if (hasNotes && !busy) || manual}
+      {#if (hasNotes && !busy) || failure}
         <div class="update-screen__links">
           {#if hasNotes && !busy}
             <button type="button" class="update-screen__link" onclick={() => updates.openNotes()}>
               {t("updates.allNotes")}
             </button>
           {/if}
-          {#if manual}
+          {#if failure}
             <a
               class="update-screen__link"
               href="{repositoryUrl}/releases"
@@ -108,8 +113,8 @@
         </div>
       {/if}
 
-      {#if updates.phase === "failed"}
-        <span class="update-screen__error" role="alert">{t("updates.failed")}</span>
+      {#if failure}
+        <span class="update-screen__error" role="alert">{failure}</span>
       {/if}
     </section>
   </div>
@@ -252,6 +257,7 @@
   }
 
   .update-screen__error {
+    margin-top: -12px;
     font-size: var(--small-font-size);
     color: #f6746b;
   }
@@ -290,6 +296,10 @@
 
     .update-screen__links {
       margin-top: -6px;
+    }
+
+    .update-screen__error {
+      margin-top: -8px;
     }
 
     .update-screen__title {

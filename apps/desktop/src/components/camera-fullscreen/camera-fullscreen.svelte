@@ -6,6 +6,8 @@
   let { stream, name, onclose }: { stream: MediaStream; name: string; onclose: () => void } = $props();
 
   let box = $state<HTMLElement>();
+  const source = $derived(stream);
+
   let idle = $state(false);
   let entered = false;
   let timer: number | undefined;
@@ -31,10 +33,8 @@
   }
 
   function play(video: HTMLVideoElement) {
-    if (video.srcObject !== stream) {
-      video.srcObject = stream;
-      video.play().catch(() => undefined);
-    }
+    video.srcObject = source;
+    video.play().catch(() => undefined);
     return () => {
       video.srcObject = null;
     };

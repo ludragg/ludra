@@ -211,6 +211,7 @@ fn main() {
             stream::stream_close,
             toast::toast_push,
             toast::toast_take,
+            toast::toast_hovered,
             toast::toast_layout,
             toast::toast_open,
             tray::tray_menu,

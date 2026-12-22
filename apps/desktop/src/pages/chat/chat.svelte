@@ -97,7 +97,9 @@
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(0deg, var(--dark-background-color) 50%, var(--background-color) 100%);
+    background:
+      radial-gradient(520px 130px at 18% 0, var(--ambient-color), transparent),
+      linear-gradient(0deg, var(--dark-background-color) 50%, var(--background-color) 100%);
   }
 
   .chat__locked {

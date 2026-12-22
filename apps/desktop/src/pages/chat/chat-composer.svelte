@@ -494,6 +494,7 @@
     border-radius: 8px;
     background: var(--dark-background-color);
     border: 1px solid var(--border-color);
+    box-shadow: var(--sheen);
     transition: border-color ease 0.2s;
   }
 

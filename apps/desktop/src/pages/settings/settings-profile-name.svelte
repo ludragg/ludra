@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import Marquee from "@/components/marquee/marquee.svelte";
   import { applyMask } from "@/helpers/mask";
   import { localeTag, t } from "@/i18n";
   import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
@@ -143,14 +144,14 @@
 {:else}
   <div class="profile-name">
     <div class="profile-name__row">
-      <h2 class="profile-name__text">{chat.user?.username}</h2>
+      <h2 class="profile-name__text"><Marquee text={chat.user?.username ?? ""} active bounce /></h2>
       <span
         class="profile-name__edit"
         data-tooltip={locked ? t("settings.usernameLocked", { date: renameDate }) : t("settings.changeUsername")}
       >
         <button
           type="button"
-          class="profile-name__icon"
+          class="profile-name__icon profile-name__icon--edit"
           aria-label={t("settings.changeUsername")}
           disabled={locked}
           onclick={start}
@@ -195,7 +196,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.02em;
@@ -251,6 +252,15 @@
 
   .profile-name__icon--save:hover:not(:disabled) {
     color: var(--success-color);
+  }
+
+  .profile-name__icon--edit:hover:not(:disabled) {
+    background: transparent;
+    color: var(--success-color);
+  }
+
+  .profile-name__icon--edit svg {
+    translate: 0 0.5px;
   }
 
   .profile-name__hint {

@@ -1,13 +1,15 @@
 <script lang="ts">
-  let { text, active = false }: { text: string; active?: boolean } = $props();
+  let { text, active = false, bounce = false }: { text: string; active?: boolean; bounce?: boolean } = $props();
 
   const speed = 30;
   const gap = 28;
   const moveShare = 0.7;
+  const minimumBounce = 3;
 
   let box = $state<HTMLElement>();
   let probe = $state<HTMLElement>();
   let period = $state(0);
+  let distance = $state(0);
   let overflow = $state(false);
 
   const moving = $derived(active && overflow);
@@ -15,7 +17,8 @@
   function measure() {
     if (box && probe) {
       period = probe.offsetWidth + gap;
-      overflow = probe.offsetWidth > box.clientWidth;
+      distance = probe.offsetWidth - box.clientWidth;
+      overflow = distance > 0;
     }
   }
 
@@ -32,12 +35,15 @@
   });
 </script>
 
-<span class="marquee" class:marquee--moving={moving} bind:this={box}>
+<span class="marquee" class:marquee--moving={moving} class:marquee--bounce={moving && bounce} bind:this={box}>
   <span class="marquee__probe" aria-hidden="true" bind:this={probe}>{text}</span><span
     class="marquee__track"
     style:--period="{period}px"
     style:--time="{period / speed / moveShare}s"
-    ><span class="marquee__text">{text}</span>{#if moving}<span class="marquee__text" aria-hidden="true">{text}</span
+    style:--distance="{distance}px"
+    style:--bounce-time="{Math.max(minimumBounce, distance / speed / moveShare)}s"
+    ><span class="marquee__text">{text}</span>{#if moving && !bounce}<span class="marquee__text" aria-hidden="true"
+        >{text}</span
       >{/if}</span
   >
 </span>
@@ -81,6 +87,29 @@
   .marquee--moving .marquee__text {
     padding-right: 28px;
     flex: none;
+  }
+
+  .marquee--bounce {
+    mask-image: none;
+  }
+
+  .marquee--bounce .marquee__track {
+    animation: marquee-bounce var(--bounce-time) linear infinite alternate;
+  }
+
+  .marquee--bounce .marquee__text {
+    padding-right: 0;
+  }
+
+  @keyframes marquee-bounce {
+    0%,
+    20% {
+      transform: translateX(0);
+    }
+    80%,
+    100% {
+      transform: translateX(calc(var(--distance) * -1));
+    }
   }
 
   @keyframes marquee-loop {

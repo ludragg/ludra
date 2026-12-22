@@ -7,6 +7,7 @@
   "permissions": [
     "core:default",
     "allow-toast-take",
+    "allow-toast-hovered",
     "allow-toast-layout",
     "allow-toast-open"
   ]

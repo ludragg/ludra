@@ -73,6 +73,18 @@ pub async fn toast_take(state: State<'_, ToastState>) -> Result<Vec<Toast>, Stri
 }
 
 #[tauri::command]
+pub async fn toast_hovered<R: Runtime>(window: WebviewWindow<R>) -> Result<bool, String> {
+    let cursor = window
+        .cursor_position()
+        .map_err(|error| error.to_string())?;
+    let origin = window.outer_position().map_err(|error| error.to_string())?;
+    let size = window.outer_size().map_err(|error| error.to_string())?;
+    let x = cursor.x - f64::from(origin.x);
+    let y = cursor.y - f64::from(origin.y);
+    Ok((0.0..f64::from(size.width)).contains(&x) && (0.0..f64::from(size.height)).contains(&y))
+}
+
+#[tauri::command]
 pub async fn toast_layout<R: Runtime>(
     window: WebviewWindow<R>,
     state: State<'_, ToastState>,
