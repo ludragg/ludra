@@ -7,23 +7,8 @@ package database
 
 import (
 	"context"
+	"time"
 )
-
-const closeStaleCalls = `-- name: CloseStaleCalls :exec
-UPDATE messages SET
-    call_outcome = CASE WHEN conversations.kind = 'group' THEN 'completed' ELSE 'missed' END,
-    call_duration = CASE
-        WHEN conversations.kind = 'group' THEN GREATEST(0, EXTRACT(EPOCH FROM now() - messages.created_at))::int
-        ELSE 0
-    END
-FROM conversations
-WHERE conversations.id = messages.conversation_id AND messages.call_outcome = 'ongoing'
-`
-
-func (q *Queries) CloseStaleCalls(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, closeStaleCalls)
-	return err
-}
 
 const createCallMessage = `-- name: CreateCallMessage :one
 INSERT INTO messages (conversation_id, sender_id, content, kind, call_outcome, call_duration)
@@ -435,6 +420,45 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]L
 	return items, nil
 }
 
+const listOngoingCalls = `-- name: ListOngoingCalls :many
+SELECT messages.id, messages.conversation_id, messages.created_at, (conversations.kind = 'group')::bool AS grouped
+FROM messages
+JOIN conversations ON conversations.id = messages.conversation_id
+WHERE messages.call_outcome = 'ongoing'
+`
+
+type ListOngoingCallsRow struct {
+	ID             string
+	ConversationID string
+	CreatedAt      time.Time
+	Grouped        bool
+}
+
+func (q *Queries) ListOngoingCalls(ctx context.Context) ([]ListOngoingCallsRow, error) {
+	rows, err := q.db.Query(ctx, listOngoingCalls)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOngoingCallsRow
+	for rows.Next() {
+		var i ListOngoingCallsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ConversationID,
+			&i.CreatedAt,
+			&i.Grouped,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setMessageReply = `-- name: SetMessageReply :one
 UPDATE messages SET
     reply_to = $1::uuid,
@@ -489,4 +513,19 @@ func (q *Queries) SetMessageReply(ctx context.Context, arg SetMessageReplyParams
 		&i.FileCensored,
 	)
 	return i, err
+}
+
+const setReplyExcerpts = `-- name: SetReplyExcerpts :exec
+UPDATE messages SET reply_excerpt = $1::text
+WHERE reply_to = $2::uuid AND reply_kind = 'text'
+`
+
+type SetReplyExcerptsParams struct {
+	Excerpt string
+	ReplyTo string
+}
+
+func (q *Queries) SetReplyExcerpts(ctx context.Context, arg SetReplyExcerptsParams) error {
+	_, err := q.db.Exec(ctx, setReplyExcerpts, arg.Excerpt, arg.ReplyTo)
+	return err
 }

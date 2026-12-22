@@ -3,6 +3,8 @@
 mod activity;
 #[cfg(windows)]
 mod adblock;
+#[cfg(windows)]
+mod crash;
 mod dev;
 #[cfg(windows)]
 mod dialog;
@@ -36,6 +38,7 @@ use tauri::{Manager, WebviewWindowBuilder};
 use tauri_plugin_autostart::MacosLauncher;
 
 const AUTOSTART_FLAG: &str = "--autostart";
+const WORKERS: usize = 4;
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 
@@ -49,7 +52,7 @@ struct Startup {
 fn recovered_hidden() -> bool {
     #[cfg(windows)]
     {
-        std::env::var_os(webview::RECOVERED_HIDDEN).is_some()
+        webview::recovered_hidden()
     }
     #[cfg(not(windows))]
     {
@@ -71,6 +74,18 @@ fn startup() -> Startup {
 }
 
 fn main() {
+    #[cfg(windows)]
+    {
+        crash::wait_for_previous();
+        crash::install();
+    }
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(WORKERS)
+        .enable_all()
+        .build();
+    if let Ok(runtime) = &runtime {
+        tauri::async_runtime::set(runtime.handle().clone());
+    }
     let profile = dev::profile();
     let builder = tauri::Builder::default();
     let builder = if profile.is_some() {
@@ -103,12 +118,17 @@ fn main() {
                 storage::webview(WebviewWindowBuilder::from_config(app, config)?)
                     .initialization_script(preferences::script())
                     .initialization_script_for_all_frames(include_str!("watch_frame.js"))
+                    .on_navigation(webview::own_page)
                     .build()?;
             }
             if (launched_by_autostart() || recovered_hidden())
                 && let Some(window) = app.get_webview_window("main")
             {
                 let _ = window.hide();
+            }
+            #[cfg(windows)]
+            if let Some(Ok(handle)) = app.get_webview_window("main").map(|window| window.hwnd()) {
+                crash::watch_window(handle.0 as isize);
             }
             #[cfg(windows)]
             webview::setup(app);
@@ -199,6 +219,11 @@ fn main() {
             tray::tray_open,
             tray::tray_quit
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run Ludra");
+        .build(tauri::generate_context!())
+        .expect("failed to run Ludra")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                encoder::disarm_all();
+            }
+        });
 }

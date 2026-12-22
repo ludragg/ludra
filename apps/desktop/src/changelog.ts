@@ -1,4 +1,3 @@
-import data from "@/changelog.json";
 import type { Locale } from "@/stores/preferences.svelte";
 
 export const noteIcons = {
@@ -37,7 +36,12 @@ export type Release = {
   notes: Record<Locale, ReleaseNotes>;
 };
 
-export const releases: Release[] = parseReleases(data);
+let local: Promise<Release[]> | null = null;
+
+export function localReleases(): Promise<Release[]> {
+  local ??= import("@/changelog.json").then(({ default: data }) => parseReleases(data)).catch(() => []);
+  return local;
+}
 
 export function parseReleases(value: unknown): Release[] {
   if (!Array.isArray(value)) {

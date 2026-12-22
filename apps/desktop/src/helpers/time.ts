@@ -44,6 +44,10 @@ function daysAgo(date: Date): number {
 }
 
 export function clock(seconds: number): string {
-  const whole = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const rest = String(whole % 60).padStart(2, "0");
+  if (whole >= 3600) {
+    return `${Math.floor(whole / 3600)}:${String(Math.floor(whole / 60) % 60).padStart(2, "0")}:${rest}`;
+  }
+  return `${Math.floor(whole / 60)}:${rest}`;
 }

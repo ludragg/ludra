@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"ludra/internal/failure"
+	"ludra/internal/limit"
 	"ludra/internal/unfurl"
 )
 
@@ -63,6 +64,8 @@ type cachedTrack struct {
 	expires time.Time
 }
 
+const outboundPerMinute = 600
+
 type Client struct {
 	apiKey  string
 	fetcher *unfurl.Fetcher
@@ -85,12 +88,22 @@ type Client struct {
 	twitchID     string
 	twitchSecret string
 	twitchAccess twitchToken
+
+	outbound *limit.Limiter
+}
+
+func (c *Client) youtubei(ctx context.Context, address string, payload []byte, size int64) ([]byte, error) {
+	if !c.outbound.Allow("") {
+		return nil, ErrUnavailable
+	}
+	return c.fetcher.PostJSON(ctx, address, payload, size)
 }
 
 func New(apiKey string, fetcher *unfurl.Fetcher) *Client {
 	return &Client{
 		apiKey:         strings.TrimSpace(apiKey),
 		fetcher:        fetcher,
+		outbound:       limit.New(outboundPerMinute, time.Minute),
 		queries:        make(map[string]cachedSearch),
 		known:          make(map[string]cachedTrack),
 		thumbs:         make(map[string][]byte),

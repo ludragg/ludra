@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-auto-target"
+description = "Enables the auto_target command without any pre-configured scope."
+commands.allow = ["auto_target"]
+
+[[permission]]
+identifier = "deny-auto-target"
+description = "Denies the auto_target command without any pre-configured scope."
+commands.deny = ["auto_target"]

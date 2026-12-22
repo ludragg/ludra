@@ -38,6 +38,8 @@ export const en: Messages = {
     veryStrong: "Very strong",
   },
   titleBar: {
+    repository: "Ludra on GitHub",
+    reportBug: "Report a bug",
     minimize: "Minimize",
     maximize: "Maximize",
     restore: "Restore",
@@ -211,6 +213,8 @@ export const en: Messages = {
     hour: "1 hour",
     hours: "{count} hours",
     hoursAndMinutes: "{hours} and {minutes}",
+    fileKeyChanged: "{name}'s security key changed. Download again to confirm",
+    replyDeleted: "Message deleted",
     fileFriendsOnly: "only {name}'s friends can download it",
     fileDownloadFailed: "Failed. Try again.",
     fileCanceled: "Canceled",

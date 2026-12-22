@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { calendar } from "@/helpers/calendar.svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import GroupAvatar from "@/components/group-avatar/group-avatar.svelte";
   import MentionText from "@/components/mention-text/mention-text.svelte";
@@ -79,7 +79,6 @@
   }
 
   const elapsed = new Elapsed();
-  onDestroy(() => elapsed.stop());
 
   const last = $derived(conversation.lastMessage);
   const callStart = $derived(conversation.call?.startedAt ? toDate(conversation.call.startedAt).getTime() : null);
@@ -160,7 +159,7 @@
           </svg>
         {/if}
         {#if last}
-          <time class="sidebar-group__time">{formatRecent(toDate(last.sentAt))}</time>
+          <time class="sidebar-group__time">{(calendar.day, formatRecent(toDate(last.sentAt)))}</time>
         {/if}
       </span>
       <span class="sidebar-group__row">

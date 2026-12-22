@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Hover } from "@/helpers/hover.svelte";
-  import { onDestroy, tick } from "svelte";
+  import { tick } from "svelte";
   import { Avatar } from "@/components";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import ChatImage from "@/components/chat-image/chat-image.svelte";
@@ -17,6 +17,7 @@
   import { openExternal } from "@/helpers/external";
   import { eventSummary, groupCallSummary, isEvent } from "@/helpers/group-summary";
   import { cleanMessage, markup } from "@/helpers/text";
+  import { calendar } from "@/helpers/calendar.svelte";
   import { formatDay, formatTime, sameDay, toDate } from "@/helpers/time";
   import { t } from "@/i18n";
   import {
@@ -54,7 +55,6 @@
   let removing = $state<string | null>(null);
   let flashed = $state<string | null>(null);
   const elapsed = new Elapsed();
-  onDestroy(() => elapsed.stop());
 
   let viewing = $state<{ image: ImageRef; name: string; label: string } | null>(null);
   let kept = $state<string | null>(null);
@@ -91,7 +91,10 @@
   }
 
   const thread = $derived(chat.thread);
-  const groups = $derived(group(thread?.messages ?? []));
+  const groups = $derived.by(() => {
+    void calendar.day;
+    return group(thread?.messages ?? []);
+  });
   const isGroup = $derived(chat.active?.kind === ConversationKind.GROUP);
   const myId = $derived(chat.user?.id ?? "");
   const nameOf = (userId: string) => chat.nameOf(userId);
@@ -155,7 +158,7 @@
       const media = mediaKindOf(name);
       return t(media ? `chat.${media}` : "chat.file");
     }
-    return reply.excerpt;
+    return reply.excerpt || t("chat.replyDeleted");
   }
 
   async function jump(messageId: string) {

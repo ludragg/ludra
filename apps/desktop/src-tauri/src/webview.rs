@@ -32,6 +32,14 @@ const ORIGINS: [&str; 3] = [
 
 const YOUTUBE_EMBED_ORIGIN: &str = "https://www.youtube-nocookie.com";
 
+pub fn own_page(url: &tauri::Url) -> bool {
+    match url.host_str() {
+        Some("tauri.localhost") => true,
+        Some("localhost") => cfg!(debug_assertions),
+        _ => false,
+    }
+}
+
 pub fn permission<R: Runtime>(_: Webview<R>, kind: PermissionKind) -> PermissionResponse {
     match kind {
         PermissionKind::Microphone
@@ -56,7 +64,16 @@ pub fn disable_browser_keys<R: Runtime>(webview: &Webview<R>) {
     });
 }
 
-pub const RECOVERED_HIDDEN: &str = "LUDRA_RECOVERED_HIDDEN";
+const RECOVERED_HIDDEN: &str = "recovered-hidden";
+
+pub fn recovered_hidden() -> bool {
+    static HIDDEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HIDDEN.get_or_init(|| {
+        crate::storage::directory()
+            .map(|directory| directory.join(RECOVERED_HIDDEN))
+            .is_some_and(|marker| std::fs::remove_file(marker).is_ok())
+    })
+}
 
 pub fn setup<R: Runtime, M: Manager<R>>(manager: &M) {
     if let Some(window) = manager.get_webview_window("main") {
@@ -65,12 +82,19 @@ pub fn setup<R: Runtime, M: Manager<R>>(manager: &M) {
     }
 }
 
-fn restart<R: Runtime>(app: &AppHandle<R>, hidden: bool) {
-    if hidden {
-        unsafe { std::env::set_var(RECOVERED_HIDDEN, "1") };
-    } else {
-        unsafe { std::env::remove_var(RECOVERED_HIDDEN) };
+pub fn mark_hidden(hidden: bool) {
+    if let Some(directory) = crate::storage::directory() {
+        let marker = directory.join(RECOVERED_HIDDEN);
+        if hidden {
+            let _ = std::fs::write(marker, []);
+        } else {
+            let _ = std::fs::remove_file(marker);
+        }
     }
+}
+
+fn restart<R: Runtime>(app: &AppHandle<R>, hidden: bool) {
+    mark_hidden(hidden);
     app.restart();
 }
 
@@ -157,12 +181,15 @@ fn save_permissions<R: Runtime>(window: &WebviewWindow<R>) {
         let Ok(profile) = profile else {
             return;
         };
-        for origin in ORIGINS {
+        for origin in ORIGINS
+            .iter()
+            .filter(|origin| cfg!(debug_assertions) || !origin.contains("localhost:"))
+        {
             for kind in GRANTED {
                 let handler = SetPermissionStateCompletedHandler::create(Box::new(|_| Ok(())));
                 let _ = profile.SetPermissionState(
                     kind,
-                    &HSTRING::from(origin),
+                    &HSTRING::from(*origin),
                     COREWEBVIEW2_PERMISSION_STATE_ALLOW,
                     &handler,
                 );

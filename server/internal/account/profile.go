@@ -85,7 +85,7 @@ func (s *Service) SetAnimatedAvatar(
 	if !imaging.ValidPhotoAnimation(animation) || !imaging.ValidAvatar(still) {
 		return "", ErrInvalidAvatar
 	}
-	animation, err := cropped(animation, crop)
+	animation, err := cropped(ctx, animation, crop)
 	if err != nil {
 		return "", ErrInvalidAvatar
 	}
@@ -112,7 +112,7 @@ func (s *Service) SetBanner(ctx context.Context, userID string, banner []byte, c
 	if !imaging.ValidBanner(banner) {
 		return ErrInvalidBanner
 	}
-	banner, err := cropped(banner, crop)
+	banner, err := cropped(ctx, banner, crop)
 	if err != nil {
 		return ErrInvalidBanner
 	}
@@ -146,11 +146,11 @@ func (s *Service) saveProfileImage(ctx context.Context, userID, kind string, ima
 	return s.queries.SaveProfileImage(ctx, database.SaveProfileImageParams{UserID: userID, Kind: kind, Image: image})
 }
 
-func cropped(animation []byte, area image.Rectangle) ([]byte, error) {
+func cropped(ctx context.Context, animation []byte, area image.Rectangle) ([]byte, error) {
 	if area.Empty() {
 		return animation, nil
 	}
-	return imaging.CropAnimation(animation, area)
+	return imaging.CropAnimation(ctx, animation, area)
 }
 
 func cleanBio(bio string) (string, bool) {

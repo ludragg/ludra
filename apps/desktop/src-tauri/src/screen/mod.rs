@@ -206,10 +206,8 @@ pub async fn screen_obs_rival() -> bool {
 }
 
 #[tauri::command]
-pub fn screen_stop(app: AppHandle, state: State<'_, ScreenState>) {
-    stop(&state);
-    state.obs.release();
-    stream::reset(&app);
+pub async fn screen_stop(app: AppHandle) {
+    let _ = tauri::async_runtime::spawn_blocking(move || reset(&app)).await;
 }
 
 #[tauri::command]

@@ -1,9 +1,20 @@
 name: ludra
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *logging
+    command: >
+      postgres -c shared_buffers=256MB -c effective_cache_size=768MB -c work_mem=8MB
+      -c maintenance_work_mem=64MB -c max_connections=40
+    shm_size: 256mb
     environment:
       POSTGRES_USER: ludra
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -22,8 +33,11 @@ services:
     build: ../server
     restart: unless-stopped
     network_mode: host
+    logging: *logging
+    mem_limit: 1g
     env_file: .env
     environment:
+      GOMEMLIMIT: ${GOMEMLIMIT:-768MiB}
       LUDRA_ADDR: ${LUDRA_ADDR:-127.0.0.1:8080}
       LUDRA_DATABASE_URL: postgres://ludra:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-5432}/ludra?sslmode=disable
       LUDRA_TRUSTED_PROXIES: ${LUDRA_TRUSTED_PROXIES:-127.0.0.1/32}
@@ -36,6 +50,7 @@ services:
     restart: unless-stopped
     network_mode: host
     profiles: ["standalone"]
+    logging: *logging
     environment:
       LUDRA_DOMAIN: ${LUDRA_DOMAIN:?set LUDRA_DOMAIN in .env}
       LUDRA_UPSTREAM: ${LUDRA_ADDR:-127.0.0.1:8080}

@@ -36,6 +36,8 @@ export const pt = {
     veryStrong: "Muito forte",
   },
   titleBar: {
+    repository: "Ludra no GitHub",
+    reportBug: "Reportar um bug",
     minimize: "Minimizar",
     maximize: "Maximizar",
     restore: "Restaurar",
@@ -209,6 +211,8 @@ export const pt = {
     hour: "1 hora",
     hours: "{count} horas",
     hoursAndMinutes: "{hours} e {minutes}",
+    fileKeyChanged: "A chave de segurança de {name} mudou. Baixe de novo para confirmar",
+    replyDeleted: "Mensagem apagada",
     fileFriendsOnly: "só amigos de {name} podem baixar",
     fileDownloadFailed: "Falhou. Tente de novo.",
     fileCanceled: "Cancelado",

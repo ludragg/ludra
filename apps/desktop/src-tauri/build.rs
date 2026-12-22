@@ -6,5 +6,65 @@ fn main() {
             .include("native/nvenc")
             .compile("ludra_nvenc");
     }
-    tauri_build::build()
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(&COMMANDS)),
+    )
+    .expect("failed to run tauri build");
 }
+
+const COMMANDS: [&str; 53] = [
+    "startup",
+    "save_preferences",
+    "live_master",
+    "webview_memory",
+    "detect_game_activity",
+    "dev_profile",
+    "pick_files",
+    "share_file",
+    "stage_preview",
+    "shared_file",
+    "media_path",
+    "is_downloaded",
+    "image_rendition",
+    "stash_file",
+    "stash_voice",
+    "reveal_file",
+    "read_shared",
+    "save_target",
+    "auto_target",
+    "folder_target",
+    "voice_target",
+    "download_folder",
+    "choose_download_folder",
+    "reset_download_folder",
+    "begin_download",
+    "write_download",
+    "finish_download",
+    "abort_download",
+    "reload_app",
+    "screen_sources",
+    "screen_prepare",
+    "screen_unprepare",
+    "screen_obs_rival",
+    "screen_start",
+    "screen_stop",
+    "screen_watched",
+    "session_token_read",
+    "session_token_save",
+    "session_token_clear",
+    "set_shortcuts",
+    "stream_encoders",
+    "stream_offer",
+    "stream_answer",
+    "stream_close",
+    "toast_push",
+    "toast_take",
+    "toast_layout",
+    "toast_open",
+    "tray_menu",
+    "tray_layout",
+    "tray_close",
+    "tray_open",
+    "tray_quit",
+];

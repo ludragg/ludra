@@ -39,7 +39,7 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, email, passwor
 	return s.deliverCode(ctx, user, PurposeChangeEmail, locale, email, email)
 }
 
-func (s *Service) ConfirmEmailChange(ctx context.Context, userID, code, locale string) (string, error) {
+func (s *Service) ConfirmEmailChange(ctx context.Context, userID, sessionID, code, locale string) (string, error) {
 	user, err := s.queries.GetUser(ctx, userID)
 	if err != nil {
 		return "", err
@@ -53,6 +53,9 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, userID, code, locale s
 	}
 	if err := s.queries.DeleteUserCodes(ctx, user.ID); err != nil {
 		slog.Error("delete codes after email change", "error", err)
+	}
+	if err := s.queries.DeleteOtherSessions(ctx, database.DeleteOtherSessionsParams{UserID: user.ID, ID: sessionID}); err != nil {
+		slog.Error("revoke sessions after email change", "error", err)
 	}
 
 	notice := emailChangedMessage(locale, user.Username, maskEmail(email))

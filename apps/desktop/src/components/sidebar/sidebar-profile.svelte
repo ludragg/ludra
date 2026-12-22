@@ -26,6 +26,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (menuOpen && event.key === "Escape") {
+      event.preventDefault();
       menuOpen = false;
     }
   }

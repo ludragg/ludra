@@ -1,5 +1,124 @@
 [
   {
+    "version": "0.8.4",
+    "notes": {
+      "pt": {
+        "summary": "Uma versão de faxina: o Ludra ficou mais leve em memória, processador e placa de vídeo, mais seguro e com muitos bugs corrigidos.",
+        "features": [
+          {
+            "icon": "sparkle",
+            "title": "Mais leve no dia a dia",
+            "brief": "Menos memória, menos processador e um app menor.",
+            "text": "O Ludra agora guarda menos imagens na memória, carrega as Configurações e o seletor de GIFs só quando você abre, para relógios e animações quando a janela está escondida e ocupa bem menos espaço no disco. O cache do navegador interno e o de prévias de fotos ganharam limite."
+          },
+          {
+            "icon": "game",
+            "title": "Menos peso no jogo enquanto transmite",
+            "brief": "Transmitir sem ninguém assistindo quase não usa a placa de vídeo.",
+            "text": "Enquanto ninguém assiste à sua transmissão, o Ludra e o OBS deixam de copiar quadros inteiros que seriam jogados fora. O áudio do sistema também gera metade do trabalho de antes."
+          },
+          {
+            "icon": "call",
+            "title": "Chamadas mais econômicas",
+            "brief": "A câmera só é enviada para quem está vendo o painel.",
+            "text": "Quando alguém não está com o painel da chamada aberto, sua câmera deixa de ser codificada para essa pessoa. O microfone também fica em repouso enquanto você está sozinho na chamada, e os atalhos de teclado só ficam ativos durante chamadas."
+          },
+          {
+            "icon": "shield",
+            "title": "Mais seguro",
+            "brief": "Várias proteções novas no app e no servidor.",
+            "text": "Trocar o e-mail agora desconecta as outras sessões, os códigos de verificação não podem mais ser testados em paralelo, a cota de GIFs não é mais burlada apagando mensagens, e o app só aceita comandos internos da própria janela que deve usá-los."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Reportar um bug e GitHub",
+            "brief": "Dois botões novos na barra de cima: reportar um bug e abrir o projeto no GitHub.",
+            "text": "Ao lado do minimizar há um botão com o símbolo de inseto, que abre no seu navegador a página para contar o que deu errado, e outro com o símbolo do GitHub, que abre o repositório do Ludra."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Reiniciar o servidor não faz mais as chamadas tocarem de novo",
+            "text": "Chamadas em andamento continuam depois de uma atualização do servidor."
+          },
+          {
+            "title": "Downloads mais confiáveis",
+            "text": "Terminar um download não trava mais a interface, e uma falha no final não apaga mais o arquivo."
+          },
+          {
+            "title": "Música da chamada",
+            "text": "Pular uma música não pula duas quando duas pessoas clicam juntas, e uma playlist vazia não diz mais que a fila está cheia."
+          },
+          {
+            "title": "O app se reabre sozinho depois de um erro grave",
+            "text": "Em vez de fechar em silêncio, o Ludra volta a abrir, escondido se estava escondido."
+          },
+          {
+            "title": "Detalhes da interface",
+            "text": "Hoje e Ontem mudam à meia-noite, tempos acima de uma hora aparecem certos, e Esc fecha só o menu aberto em vez de também cancelar a resposta."
+          }
+        ]
+      },
+      "en": {
+        "summary": "A cleanup release: Ludra is lighter on memory, CPU and GPU, safer, and has many bugs fixed.",
+        "features": [
+          {
+            "icon": "sparkle",
+            "title": "Lighter every day",
+            "brief": "Less memory, less CPU and a smaller app.",
+            "text": "Ludra now keeps fewer images in memory, loads Settings and the GIF picker only when you open them, stops clocks and animations while the window is hidden and uses much less disk space. The built-in browser cache and the photo preview cache now have a limit."
+          },
+          {
+            "icon": "game",
+            "title": "Lighter on your game while streaming",
+            "brief": "Sharing with nobody watching barely touches the GPU.",
+            "text": "While nobody watches your stream, Ludra and OBS stop copying whole frames that would be thrown away. System audio also does half the work it did before."
+          },
+          {
+            "icon": "call",
+            "title": "Cheaper calls",
+            "brief": "Your camera is only sent to people who see the call panel.",
+            "text": "When someone does not have the call panel open, your camera is no longer encoded for them. The microphone also rests while you are alone in a call, and keyboard shortcuts are only active during calls."
+          },
+          {
+            "icon": "shield",
+            "title": "Safer",
+            "brief": "Several new protections in the app and the server.",
+            "text": "Changing your e-mail now signs out your other sessions, verification codes can no longer be tried in parallel, deleting messages no longer gets around the GIF limit, and the app only accepts internal commands from the window meant to use them."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Report a bug and GitHub",
+            "brief": "Two new buttons in the top bar: report a bug and open the project on GitHub.",
+            "text": "Next to minimize there is a bug button, which opens the page in your browser to tell us what went wrong, and a GitHub button, which opens Ludra's repository."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Restarting the server no longer rings calls again",
+            "text": "Ongoing calls carry on after a server update."
+          },
+          {
+            "title": "More reliable downloads",
+            "text": "Finishing a download no longer freezes the interface, and a failure at the end no longer deletes the file."
+          },
+          {
+            "title": "Call music",
+            "text": "Skipping a song no longer skips two when two people click together, and an empty playlist no longer says the queue is full."
+          },
+          {
+            "title": "The app reopens itself after a serious error",
+            "text": "Instead of closing silently, Ludra opens again, hidden if it was hidden."
+          },
+          {
+            "title": "Interface details",
+            "text": "Today and Yesterday change at midnight, times over an hour show correctly, and Esc closes only the open menu instead of also cancelling the reply."
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.3",
     "notes": {
       "pt": {

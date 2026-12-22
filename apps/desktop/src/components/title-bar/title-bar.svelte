@@ -2,7 +2,9 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { isTauri } from "@tauri-apps/api/core";
   import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import Logo from "@/components/logo/logo.svelte";
+  import { newIssueUrl, repositoryUrl } from "@/helpers/external";
   import { t } from "@/i18n";
   import { closeWindow } from "@/services/desktop";
 
@@ -43,6 +45,43 @@
     {#if version}
       <span class="title-bar__version" data-tauri-drag-region>v{version}</span>
     {/if}
+  </div>
+
+  <div class="title-bar__links">
+    <button
+      class="title-bar__link"
+      aria-label={t("titleBar.reportBug")}
+      data-tooltip={t("titleBar.reportBug")}
+      onclick={() => openUrl(newIssueUrl).catch(() => undefined)}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 0 1 6 0v1.1" />
+        <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9" />
+        <path
+          d="M6.5 9.5C4.6 9.3 3 7.6 3 5.5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5.5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"
+        />
+      </svg>
+    </button>
+    <button
+      class="title-bar__link"
+      aria-label={t("titleBar.repository")}
+      data-tooltip={t("titleBar.repository")}
+      onclick={() => openUrl(repositoryUrl).catch(() => undefined)}
+    >
+      <svg class="title-bar__github" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path
+          d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+        />
+      </svg>
+    </button>
   </div>
 
   <div class="title-bar__controls">
@@ -145,6 +184,43 @@
 
   .title-bar__button svg {
     width: 14px;
+  }
+
+  .title-bar__links {
+    height: 100%;
+    margin-right: 6px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .title-bar__link {
+    height: 24px;
+    padding: 0 5px;
+    display: flex;
+    align-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--subtle-color);
+    transition: color ease 0.1s;
+  }
+
+  .title-bar__link:hover {
+    color: var(--muted-color);
+  }
+
+  .title-bar__link:focus-visible {
+    outline: none;
+    color: var(--muted-color);
+  }
+
+  .title-bar__link svg {
+    width: 14px;
+  }
+
+  .title-bar__link .title-bar__github {
+    width: 13px;
+    transform: translateY(0.3px);
   }
 
   .title-bar__version {

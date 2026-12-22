@@ -3,21 +3,46 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use minisign_verify::{PublicKey, Signature};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
-use std::{env, fs};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::{env, process};
 
 const UPDATE_URL: &str = env!("LUDRA_UPDATE_URL");
 const PUBLIC_KEY: &str = env!("LUDRA_UPDATER_PUBKEY");
 const PLATFORMS: [&str; 2] = ["windows-x86_64-nsis", "windows-x86_64"];
 const AGENT: &str = concat!("LudraSetup/", env!("CARGO_PKG_VERSION"));
 const MAX_SIZE: u64 = 512 * 1024 * 1024;
+const MAX_MANIFEST: usize = 256 * 1024;
+const FILE_SHARE_READ: u32 = 1;
 const REPORT_EVERY: Duration = Duration::from_millis(100);
 
 pub struct Release {
     url: String,
     signature: String,
+}
+
+pub struct Installer {
+    path: PathBuf,
+    folder: PathBuf,
+    lock: Option<File>,
+}
+
+impl Installer {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for Installer {
+    fn drop(&mut self) {
+        self.lock.take();
+        let _ = fs::remove_file(&self.path);
+        let _ = fs::remove_dir(&self.folder);
+    }
 }
 
 fn client() -> Result<&'static reqwest::Client, Failure> {
@@ -39,12 +64,18 @@ fn client() -> Result<&'static reqwest::Client, Failure> {
 }
 
 pub async fn latest() -> Result<Release, Failure> {
-    let response = client()?.get(UPDATE_URL).send().await?;
+    let mut response = client()?.get(UPDATE_URL).send().await?;
     if !response.status().is_success() {
         return Err(Failure::Server);
     }
-    let manifest: Value =
-        serde_json::from_slice(&response.bytes().await?).map_err(|_| Failure::Server)?;
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| Failure::Server)? {
+        body.extend_from_slice(&chunk);
+        if body.len() > MAX_MANIFEST {
+            return Err(Failure::Server);
+        }
+    }
+    let manifest: Value = serde_json::from_slice(&body).map_err(|_| Failure::Server)?;
     PLATFORMS
         .iter()
         .map(|name| &manifest["platforms"][name])
@@ -62,7 +93,7 @@ pub async fn latest() -> Result<Release, Failure> {
 pub async fn download(
     release: &Release,
     mut progress: impl FnMut(u64, u64),
-) -> Result<PathBuf, Failure> {
+) -> Result<Installer, Failure> {
     let mut response = client()?.get(&release.url).send().await?;
     if !response.status().is_success() {
         return Err(Failure::Server);
@@ -89,12 +120,41 @@ pub async fn download(
     }
     progress(bytes.len() as u64, total.max(bytes.len() as u64));
     verify(&bytes, &release.signature)?;
+    store(&bytes, &release.signature)
+}
 
-    let folder = env::temp_dir().join("ludra-setup");
-    fs::create_dir_all(&folder).map_err(|_| Failure::Disk)?;
-    let path = folder.join("ludra-installer.exe");
-    fs::write(&path, &bytes).map_err(|_| Failure::Disk)?;
-    Ok(path)
+fn store(bytes: &[u8], signature: &str) -> Result<Installer, Failure> {
+    let base = env::temp_dir().join("ludra-setup");
+    fs::create_dir_all(&base).map_err(|_| Failure::Disk)?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or_default();
+    let folder = base.join(format!("install-{}-{stamp}", process::id()));
+    fs::create_dir(&folder).map_err(|_| Failure::Disk)?;
+    let mut installer = Installer {
+        path: folder.join("ludra-installer.exe"),
+        folder,
+        lock: None,
+    };
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&installer.path)
+        .map_err(|_| Failure::Disk)?;
+    file.write_all(bytes).map_err(|_| Failure::Disk)?;
+    drop(file);
+
+    let mut lock = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&installer.path)
+        .map_err(|_| Failure::Disk)?;
+    let mut written = Vec::with_capacity(bytes.len());
+    lock.read_to_end(&mut written).map_err(|_| Failure::Disk)?;
+    verify(&written, signature)?;
+    installer.lock = Some(lock);
+    Ok(installer)
 }
 
 fn verify(bytes: &[u8], signature: &str) -> Result<(), Failure> {

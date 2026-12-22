@@ -53,6 +53,7 @@
             title={preview.title}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowfullscreen
+            sandbox="allow-scripts allow-same-origin allow-presentation"
             referrerpolicy="strict-origin-when-cross-origin"
           ></iframe>
         {:else}

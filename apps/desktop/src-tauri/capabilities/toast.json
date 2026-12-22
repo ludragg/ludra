@@ -5,6 +5,9 @@
     "toast"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "allow-toast-take",
+    "allow-toast-layout",
+    "allow-toast-open"
   ]
 }

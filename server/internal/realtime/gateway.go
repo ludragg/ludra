@@ -93,9 +93,7 @@ func NewGateway(
 		if roomMgr == nil {
 			return
 		}
-		for _, member := range roomMgr.sessionsOf(conversationID) {
-			member.reply(frame)
-		}
+		replyAll(roomMgr.sessionsOf(conversationID), frame, nil)
 	}
 	broadcastMusic := func(conversationID string, state *protocol.MusicRoomState) {
 		broadcast(conversationID, musicStateFrame(state))
@@ -105,6 +103,14 @@ func NewGateway(
 	}
 	musicMgr = newMusicRooms(broadcastMusic)
 	videoMgr = newVideoRooms(broadcastVideo)
+	alive := func(conversationID string, s *session) bool {
+		if s == nil {
+			return roomMgr.exists(conversationID)
+		}
+		return roomMgr.hasMember(conversationID, s)
+	}
+	musicMgr.alive = alive
+	videoMgr.alive = alive
 	roomMgr = newRooms(finishRoom, func(conversationID string, s *session, empty bool) {
 		if state, changed := musicMgr.leave(conversationID, s, empty); changed {
 			broadcastMusic(conversationID, state)
@@ -182,8 +188,12 @@ func NewGateway(
 	}
 }
 
+func (g *Gateway) Recover(calls []chat.OngoingCall) {
+	g.rooms.recover(calls, recoveryGrace)
+}
+
 func (g *Gateway) Close(ctx context.Context) {
-	g.rooms.closeAll()
+	g.rooms.stopAll()
 	g.musicRooms.clearAll()
 	g.videoRooms.clearAll()
 	for g.pending.Load() > 0 {
@@ -196,7 +206,7 @@ func (g *Gateway) Close(ctx context.Context) {
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ip := g.clientIP(r)
+	ip := limitKey(g.clientIP(r))
 	if !g.guard.connections.Acquire(ip) {
 		http.Error(w, "too many connections", http.StatusTooManyRequests)
 		return

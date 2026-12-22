@@ -14,6 +14,7 @@ export class VoiceRecorder {
   #chunks: Blob[] = [];
   #started = performance.now();
   #finished: Recording | null = null;
+  #stopping: Promise<Recording> | null = null;
 
   private constructor(microphone: Microphone, recorder: MediaRecorder) {
     this.#microphone = microphone;
@@ -27,7 +28,13 @@ export class VoiceRecorder {
     }
     const microphone = await Microphone.open();
     microphone.setSensitivity(0);
-    const recorder = new MediaRecorder(new MediaStream([microphone.track]), { mimeType, audioBitsPerSecond: bitrate });
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(new MediaStream([microphone.track]), { mimeType, audioBitsPerSecond: bitrate });
+    } catch (cause) {
+      microphone.close();
+      throw cause;
+    }
     const voice = new VoiceRecorder(microphone, recorder);
     recorder.ondataavailable = ({ data }) => {
       if (data.size > 0) {
@@ -51,8 +58,11 @@ export class VoiceRecorder {
     if (this.#finished) {
       return Promise.resolve(this.#finished);
     }
+    if (this.#stopping) {
+      return this.#stopping;
+    }
     const seconds = this.elapsed;
-    return new Promise((resolve) => {
+    this.#stopping = new Promise((resolve) => {
       this.#recorder.onstop = () => {
         this.#finished = { blob: new Blob(this.#chunks, { type: "audio/webm" }), seconds };
         this.#microphone.close();
@@ -64,6 +74,7 @@ export class VoiceRecorder {
         this.#recorder.stop();
       }
     });
+    return this.#stopping;
   }
 
   cancel() {

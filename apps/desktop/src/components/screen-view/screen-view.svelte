@@ -55,7 +55,8 @@
   }
 
   function changeVolume(percent: number) {
-    preferences.set("streamVolumes", { ...preferences.values.streamVolumes, [userId]: percent });
+    const { [userId]: _previous, ...others } = preferences.values.streamVolumes;
+    preferences.set("streamVolumes", { ...others, [userId]: percent });
   }
 
   function toggleMute() {

@@ -100,17 +100,7 @@ func (s *session) activityViewers(ctx context.Context) ([]string, error) {
 }
 
 func (s *session) friendIDs(ctx context.Context) ([]string, error) {
-	list, err := s.friends.List(ctx, s.user.Id)
-	if err != nil {
-		return nil, err
-	}
-	var result []string
-	for _, friend := range list {
-		if friend.State == friends.Accepted {
-			result = append(result, friend.ID)
-		}
-	}
-	return result, nil
+	return s.friends.IDs(ctx, s.user.Id)
 }
 
 func (s *session) allowedBy(ctx context.Context, ownerID, visibility string) (bool, error) {

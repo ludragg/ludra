@@ -22,13 +22,24 @@
   let timer: number | undefined;
   let generation = 0;
 
+  function visibilityChanged() {
+    if (document.hidden) {
+      generation++;
+      stopTest();
+    } else if (!microphone) {
+      test();
+    }
+  }
+
   onMount(() => {
     test();
     navigator.mediaDevices.addEventListener("devicechange", listDevices);
+    document.addEventListener("visibilitychange", visibilityChanged);
   });
 
   onDestroy(() => {
     navigator.mediaDevices.removeEventListener("devicechange", listDevices);
+    document.removeEventListener("visibilitychange", visibilityChanged);
     generation++;
     stopTest();
     if (playing) {
@@ -72,10 +83,12 @@
     }
     unavailable = false;
     await listDevices();
-    timer = window.setInterval(() => {
+    const tick = () => {
       meter = levelPercent(opened.level());
       transmitting = opened.transmitting;
-    }, 60);
+      timer = requestAnimationFrame(tick);
+    };
+    timer = requestAnimationFrame(tick);
   }
 
   function play() {
@@ -103,7 +116,10 @@
   function stopTest() {
     player.pause();
     player.srcObject = null;
-    window.clearInterval(timer);
+    if (timer !== undefined) {
+      cancelAnimationFrame(timer);
+      timer = undefined;
+    }
     microphone?.close();
     microphone = null;
     meter = 0;

@@ -3,7 +3,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -25,6 +25,7 @@ const MAX_VOICE: usize = 32 << 20;
 const PROBE_FILE: &str = ".ludra-write-check";
 
 static WRITABLE: OnceLock<PathBuf> = OnceLock::new();
+static CHOSEN_WRITABLE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 pub struct FilesState {
     picked: Mutex<HashSet<PathBuf>>,
@@ -49,7 +50,7 @@ impl Default for FilesState {
 }
 
 struct Download {
-    file: File,
+    file: Arc<Mutex<File>>,
     part: PathBuf,
     path: PathBuf,
     key: Option<String>,
@@ -324,6 +325,10 @@ pub async fn save_target(
     state: State<'_, FilesState>,
     name: String,
 ) -> Result<Option<String>, String> {
+    let name = clean_file_name(&name);
+    if name.is_empty() {
+        return Err("invalid file name".into());
+    }
     let handle = owner(&window);
     let folder = documents_folder(window.app_handle())
         .ok()
@@ -371,9 +376,19 @@ fn download_folder_of(app: &AppHandle) -> Result<PathBuf, String> {
         .and_then(|dir| std::fs::read_to_string(dir.join(FOLDER_FILE)).ok())
         .map(|text| PathBuf::from(text.trim()))
         .filter(|path| path.is_absolute());
-    match configured {
-        Some(path) if writable(&path) => Ok(path),
-        _ => documents_folder(app),
+    let Some(path) = configured else {
+        return documents_folder(app);
+    };
+    let mut known = CHOSEN_WRITABLE.lock().unwrap();
+    if known.as_ref() == Some(&path) {
+        return Ok(path);
+    }
+    if writable(&path) {
+        *known = Some(path.clone());
+        Ok(path)
+    } else {
+        drop(known);
+        documents_folder(app)
     }
 }
 
@@ -402,6 +417,7 @@ pub async fn choose_download_folder(
         std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     }
     std::fs::write(file, path.to_string_lossy().as_bytes()).map_err(|error| error.to_string())?;
+    *CHOSEN_WRITABLE.lock().unwrap() = None;
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -441,12 +457,33 @@ fn clean_file_name(name: &str) -> String {
         })
         .collect();
     let name = name.trim().trim_end_matches('.').to_string();
-    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
-    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (stem.len() == 4
-            && (stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.ends_with(|char: char| char.is_ascii_digit()));
-    if reserved { format!("_{name}") } else { name }
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_uppercase();
+    let numbered = stem.chars().count() == 4
+        && (stem.starts_with("COM") || stem.starts_with("LPT"))
+        && stem
+            .chars()
+            .last()
+            .is_some_and(|char| char.is_ascii_digit() || matches!(char, '¹' | '²' | '³'));
+    let reserved = matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || numbered
+        || name.eq_ignore_ascii_case("desktop.ini");
+    let name = if reserved { format!("_{name}") } else { name };
+    let lower = name.to_ascii_lowercase();
+    if [".lnk", ".url", ".scf", ".pif"]
+        .iter()
+        .any(|extension| lower.ends_with(extension))
+    {
+        format!("{name}.download")
+    } else {
+        name
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -531,12 +568,16 @@ pub fn begin_download(
     let mut part = path.clone().into_os_string();
     part.push(".part");
     let part = PathBuf::from(part);
+    let mut downloads = state.downloads.lock().unwrap();
+    if downloads.values().any(|download| download.part == part) {
+        return Err("download already running".into());
+    }
     let file = File::create(&part).map_err(|error| error.to_string())?;
     let id = state.next.fetch_add(1, Ordering::Relaxed);
-    state.downloads.lock().unwrap().insert(
+    downloads.insert(
         id,
         Download {
-            file,
+            file: Arc::new(Mutex::new(file)),
             part,
             path,
             key,
@@ -564,44 +605,53 @@ pub async fn write_download(
         .get("x-offset")
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<u64>().ok());
-    let mut downloads = state.downloads.lock().unwrap();
-    let download = downloads.get_mut(&id).ok_or("unknown download")?;
+    let file = state
+        .downloads
+        .lock()
+        .unwrap()
+        .get(&id)
+        .map(|download| download.file.clone())
+        .ok_or("unknown download")?;
+    let mut file = file.lock().unwrap();
     if let Some(offset) = offset {
-        download
-            .file
-            .seek(SeekFrom::Start(offset))
+        file.seek(SeekFrom::Start(offset))
             .map_err(|error| error.to_string())?;
     }
-    download
-        .file
-        .write_all(data)
-        .map_err(|error| error.to_string())
+    file.write_all(data).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn finish_download(state: State<'_, FilesState>, id: u32) -> Result<String, String> {
+pub async fn finish_download(state: State<'_, FilesState>, id: u32) -> Result<String, String> {
     let download = state
         .downloads
         .lock()
         .unwrap()
         .remove(&id)
         .ok_or("unknown download")?;
-    download
-        .file
-        .sync_all()
-        .map_err(|error| error.to_string())?;
-    drop(download.file);
-    let _ = std::fs::remove_file(&download.path);
-    std::fs::rename(&download.part, &download.path).map_err(|error| error.to_string())?;
-    mark_downloaded(&download.path);
-    if let Some(key) = download.key {
-        state
-            .saved
-            .lock()
-            .unwrap()
-            .insert(key, download.path.clone());
+    let Download {
+        file,
+        part,
+        path,
+        key,
+    } = download;
+    let (from, to) = (part.clone(), path.clone());
+    let finished = tauri::async_runtime::spawn_blocking(move || {
+        let synced = file.lock().unwrap().sync_all();
+        drop(file);
+        synced.and_then(|_| std::fs::rename(&from, &to))
+    })
+    .await
+    .map_err(|error| error.to_string())
+    .and_then(|result| result.map_err(|error| error.to_string()));
+    if let Err(error) = finished {
+        let _ = std::fs::remove_file(&part);
+        return Err(error);
     }
-    Ok(download.path.to_string_lossy().into_owned())
+    mark_downloaded(&path);
+    if let Some(key) = key {
+        state.saved.lock().unwrap().insert(key, path.clone());
+    }
+    Ok(path.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

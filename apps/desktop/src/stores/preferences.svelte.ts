@@ -53,6 +53,9 @@ export type Preferences = {
 
 const storageKey = "ludra.preferences";
 const fileDelay = 400;
+const storageDelay = 150;
+const keptStreamVolumes = 50;
+const keptLyricsOffsets = 300;
 const main = !/\/(toast|tray)\.html$/.test(window.location.pathname);
 
 type Saved = Partial<Record<keyof Preferences, unknown>> & { savedAt?: number };
@@ -105,11 +108,15 @@ class PreferencesStore {
   values = $state<Preferences>(load());
 
   #timer: number | undefined;
+  #storageTimer: number | undefined;
+  #pending: string | null = null;
 
   constructor() {
     if (main && !fromFile()) {
       this.#persist();
     }
+    window.addEventListener("pagehide", () => this.#flush());
+    window.addEventListener("beforeunload", () => this.#flush());
   }
 
   set<K extends keyof Preferences>(key: K, value: Preferences[K]) {
@@ -117,9 +124,19 @@ class PreferencesStore {
     this.#persist();
   }
 
+  #flush() {
+    window.clearTimeout(this.#storageTimer);
+    if (this.#pending !== null) {
+      store(this.#pending);
+      this.#pending = null;
+    }
+  }
+
   #persist() {
-    const text = JSON.stringify({ ...this.values, savedAt: Date.now() });
-    store(text);
+    const text = JSON.stringify({ ...$state.snapshot(this.values), savedAt: Date.now() });
+    this.#pending = text;
+    window.clearTimeout(this.#storageTimer);
+    this.#storageTimer = window.setTimeout(() => this.#flush(), storageDelay);
     if (!isTauri() || !main) {
       return;
     }
@@ -176,6 +193,11 @@ function curveVolumes(values: Preferences) {
   values.volumeCurve = 1;
 }
 
+function newestEntries(record: Record<string, number>, kept: number): Record<string, number> {
+  const entries = Object.entries(record);
+  return entries.length > kept ? Object.fromEntries(entries.slice(-kept)) : record;
+}
+
 function load(): Preferences {
   try {
     const saved = newest();
@@ -189,10 +211,12 @@ function load(): Preferences {
       curveVolumes(values);
     }
     values.outputVolume = Math.min(values.outputVolume, 100);
-    values.musicVolume = Math.min(Math.max(values.musicVolume, 0), 100);
-    values.musicUnmutedVolume = Math.min(Math.max(values.musicUnmutedVolume, 1), 100);
-    values.videoVolume = Math.min(Math.max(values.videoVolume, 0), 100);
-    values.videoUnmutedVolume = Math.min(Math.max(values.videoUnmutedVolume, 1), 100);
+    values.musicVolume = Math.min(Math.max(values.musicVolume, 0), 200);
+    values.musicUnmutedVolume = Math.min(Math.max(values.musicUnmutedVolume, 1), 200);
+    values.videoVolume = Math.min(Math.max(values.videoVolume, 0), 200);
+    values.videoUnmutedVolume = Math.min(Math.max(values.videoUnmutedVolume, 1), 200);
+    values.streamVolumes = newestEntries(values.streamVolumes, keptStreamVolumes);
+    values.lyricsOffsets = newestEntries(values.lyricsOffsets, keptLyricsOffsets);
     values.shortcuts = Object.fromEntries(
       Object.entries(values.shortcuts).filter(
         ([action, shortcut]) =>

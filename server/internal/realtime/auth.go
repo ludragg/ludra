@@ -41,7 +41,7 @@ func (s *session) signIn(start func() (account.Outcome, error)) *protocol.Server
 	appeared := s.hub.register(s.user.Id, s, chosen)
 	s.hub.setAudience(s.user.Id, session.ActivityVisibility)
 	if appeared {
-		s.announce(s.hub.presence(s.user.Id))
+		s.announce()
 	}
 	applyActivity(s.user, s.hub.ownActivity(session.UserID))
 	return loggedInFrame(s.user, session)
@@ -51,6 +51,9 @@ func (s *session) sendCode(ctx context.Context, req *protocol.SendCode) *protoco
 	purpose, ok := purposes[req.Purpose]
 	if !ok {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "invalid purpose")
+	}
+	if purpose == account.PurposeVerifyEmail && !s.guard.allowBulkMail() {
+		return tooManyRequests()
 	}
 	if err := s.account.SendCode(ctx, req.Email, purpose, req.Locale); err != nil {
 		return failed(err)
@@ -73,7 +76,7 @@ func (s *session) signOut() {
 	s.leaveRoom()
 	vanished, delta := s.hub.unregister(s.user.Id, s)
 	if vanished {
-		s.announce(protocol.Presence_PRESENCE_OFFLINE)
+		s.announce()
 	} else {
 		if delta.visibleChanged {
 			s.announceActivity(delta.visible)

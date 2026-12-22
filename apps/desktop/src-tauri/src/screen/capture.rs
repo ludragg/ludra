@@ -63,6 +63,7 @@ pub struct Capture {
     interval: Duration,
     pace: Duration,
     next: Option<Instant>,
+    encoded: Option<Instant>,
     previewed: Option<Instant>,
     readback: Option<Readback>,
     staged: Option<Staged>,
@@ -85,6 +86,7 @@ impl Capture {
             interval: Duration::from_secs_f64(1.0 / f64::from(flags.fps.max(1))),
             pace: Duration::ZERO,
             next: None,
+            encoded: None,
             previewed: None,
             readback: None,
             staged: None,
@@ -120,7 +122,14 @@ impl Capture {
         }
         let (width, height) = fit(input.0, input.1, self.max_width, self.max_height);
         let timestamp = turn.now.duration_since(epoch()).as_micros() as u64;
-        self.encode(texture, input, (width, height), timestamp);
+        if turn.streaming
+            || self.encoded.is_none_or(|previous| {
+                turn.now.duration_since(previous) >= IDLE_INTERVAL - IDLE_INTERVAL / 4
+            })
+        {
+            self.encoded = Some(turn.now);
+            self.encode(texture, input, (width, height), timestamp);
+        }
         let deferred = !turn.legacy && turn.streaming;
         if (width * height * 4) as usize > self.bridge.size()
             || !self.preview_due(turn.now, turn.legacy, turn.streaming)
@@ -139,6 +148,15 @@ impl Capture {
             self.readback = None;
         }
         self.software.then_some((width, height, timestamp))
+    }
+
+    pub fn resting(&self) -> bool {
+        let active = self.watched.load(Ordering::Relaxed) || self.publisher.streaming();
+        !active
+            && self.pace == IDLE_INTERVAL
+            && self
+                .next
+                .is_some_and(|next| Instant::now() + IDLE_INTERVAL / 4 < next)
     }
 
     fn due(&mut self, now: Instant, active: bool) -> bool {

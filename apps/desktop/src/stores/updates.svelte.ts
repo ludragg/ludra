@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
-import { parseReleases, releases, type Release } from "@/changelog";
+import { localReleases, parseReleases, type Release } from "@/changelog";
 import { changelogUrl } from "@/services/server";
 
 type Phase = "idle" | "available" | "downloading" | "installing" | "failed";
@@ -103,6 +103,9 @@ class UpdateStore {
 
   skip() {
     if (!this.mandatory && this.phase !== "downloading" && this.phase !== "installing") {
+      if (this.phase === "failed") {
+        this.phase = "available";
+      }
       this.view = "none";
     }
   }
@@ -168,13 +171,17 @@ class UpdateStore {
       return;
     }
     if (previous && previous !== current) {
+      const releases = await localReleases();
       this.release = releases.find(({ version }) => version === current) ?? null;
     }
   }
 
-  #preview(kind: string | undefined) {
-    const sample = releases[0] ?? null;
-    this.#rehearsal++;
+  async #preview(kind: string | undefined) {
+    const rehearsal = ++this.#rehearsal;
+    const sample = (await localReleases())[0] ?? null;
+    if (rehearsal !== this.#rehearsal) {
+      return;
+    }
     this.phase = "idle";
     this.view = "none";
     this.mandatory = false;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stream-offer"
+description = "Enables the stream_offer command without any pre-configured scope."
+commands.allow = ["stream_offer"]
+
+[[permission]]
+identifier = "deny-stream-offer"
+description = "Denies the stream_offer command without any pre-configured scope."
+commands.deny = ["stream_offer"]

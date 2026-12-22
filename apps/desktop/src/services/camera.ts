@@ -14,7 +14,7 @@ export function cameraScale(track: MediaStreamTrack): number {
 export function openCamera(): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 } },
   });
 }
 

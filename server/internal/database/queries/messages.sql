@@ -49,15 +49,11 @@ UPDATE messages SET call_outcome = sqlc.arg(call_outcome), call_duration = sqlc.
 WHERE id = sqlc.arg(id) AND kind = 'call'
 RETURNING *;
 
--- name: CloseStaleCalls :exec
-UPDATE messages SET
-    call_outcome = CASE WHEN conversations.kind = 'group' THEN 'completed' ELSE 'missed' END,
-    call_duration = CASE
-        WHEN conversations.kind = 'group' THEN GREATEST(0, EXTRACT(EPOCH FROM now() - messages.created_at))::int
-        ELSE 0
-    END
-FROM conversations
-WHERE conversations.id = messages.conversation_id AND messages.call_outcome = 'ongoing';
+-- name: ListOngoingCalls :many
+SELECT messages.id, messages.conversation_id, messages.created_at, (conversations.kind = 'group')::bool AS grouped
+FROM messages
+JOIN conversations ON conversations.id = messages.conversation_id
+WHERE messages.call_outcome = 'ongoing';
 
 -- name: CreateEventMessage :one
 INSERT INTO messages (conversation_id, sender_id, content, kind, event, target_id)
@@ -75,6 +71,10 @@ UPDATE messages SET content = sqlc.arg(content), edited_at = now(),
     preview_url = NULL, preview_site = NULL, preview_title = NULL, preview_description = NULL
 WHERE id = sqlc.arg(id) AND kind = 'text'
 RETURNING *;
+
+-- name: SetReplyExcerpts :exec
+UPDATE messages SET reply_excerpt = sqlc.arg(excerpt)::text
+WHERE reply_to = sqlc.arg(reply_to)::uuid AND reply_kind = 'text';
 
 -- name: DeleteMessage :exec
 DELETE FROM messages

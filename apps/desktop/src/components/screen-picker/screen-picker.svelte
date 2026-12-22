@@ -141,7 +141,13 @@
       checkObs();
     };
     untrack(refresh);
-    const timer = window.setInterval(refresh, refreshEvery);
+    const timer = window.setInterval(() => {
+      if (document.hidden || !document.hasFocus()) {
+        checkObs();
+        return;
+      }
+      refresh();
+    }, refreshEvery);
     window.addEventListener("focus", refresh);
     return () => {
       window.clearInterval(timer);
@@ -189,6 +195,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key === "Escape") {
+      event.preventDefault();
       onclose();
     }
   }

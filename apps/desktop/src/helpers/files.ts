@@ -135,10 +135,13 @@ export function formatSize(bytes: number): string {
   const units = ["B", "KB", "MB", "GB"];
   let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  const digitsFor = (amount: number, at: number) => (at === 0 || amount >= 100 ? 0 : 1);
+  const rounded = (amount: number, at: number) => Number(amount.toFixed(digitsFor(amount, at)));
+  while (unit < units.length - 1 && rounded(value, unit) >= 1024) {
     value /= 1024;
     unit++;
   }
-  const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${new Intl.NumberFormat(localeTag(), { maximumFractionDigits: digits }).format(value)}${units[unit]}`;
+  const digits = digitsFor(value, unit);
+  const format = new Intl.NumberFormat(localeTag(), { maximumFractionDigits: digits, useGrouping: false });
+  return `${format.format(value)}${units[unit]}`;
 }

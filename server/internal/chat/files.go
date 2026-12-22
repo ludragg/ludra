@@ -31,7 +31,24 @@ func reserveGif(ctx context.Context, q *database.Queries, userID string) error {
 	if err := q.LockUploads(ctx, userID); err != nil {
 		return err
 	}
-	sent, err := q.CountRecentPhotos(ctx, userID)
+	sent, err := q.CountRecentGifs(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if sent >= DailyGifs {
+		return ErrGifLimit
+	}
+	return q.RecordGifSend(ctx, userID)
+}
+
+func (s *Service) CanSendGif(ctx context.Context, senderID, conversationID string) error {
+	if !ids.Valid(conversationID) {
+		return ErrConversationNotFound
+	}
+	if err := s.canSend(ctx, senderID, conversationID); err != nil {
+		return err
+	}
+	sent, err := s.queries.CountRecentGifs(ctx, senderID)
 	if err != nil {
 		return err
 	}
@@ -160,6 +177,9 @@ func (s *Service) DirectFile(ctx context.Context, userID, messageID string) (Dir
 }
 
 func (s *Service) ExpireFiles(ctx context.Context) (int64, error) {
+	if err := s.queries.PruneGifSends(ctx); err != nil {
+		return 0, err
+	}
 	return s.queries.ExpireImages(ctx)
 }
 

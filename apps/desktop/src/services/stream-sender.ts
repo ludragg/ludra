@@ -84,6 +84,9 @@ export class StreamSender {
       this.onSignal(viewerId, SignalKind.STREAM_OFFER, describe({ type: "offer", sdp }));
       return true;
     } catch {
+      if (this.#viewers.get(viewerId) !== viewer) {
+        return this.#viewers.has(viewerId);
+      }
       this.#drop(viewerId);
       return false;
     }

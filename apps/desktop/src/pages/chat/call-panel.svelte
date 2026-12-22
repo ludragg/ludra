@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import CallTile from "@/components/call-tile/call-tile.svelte";
   import CameraFullscreen from "@/components/camera-fullscreen/camera-fullscreen.svelte";
@@ -35,7 +34,6 @@
   let picking = $state(false);
 
   const elapsed = new Elapsed();
-  onDestroy(() => elapsed.stop());
 
   const people = $derived.by(() => {
     const participants = call?.participantIds ?? conversation.call?.participantIds ?? [];

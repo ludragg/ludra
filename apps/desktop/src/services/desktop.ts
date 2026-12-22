@@ -3,7 +3,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { startShortcuts } from "@/services/shortcuts";
+import { acquireOutput, releaseOutput } from "@/services/audio-output";
+import { startShortcuts } from "@/services/shortcuts.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 import { updates } from "@/stores/updates.svelte";
 
@@ -15,7 +16,6 @@ const trayId = "ludra";
 type Startup = { first: boolean; autostart: boolean; hidden: boolean };
 
 let tray: TrayIcon | null = null;
-let audio: AudioContext | null = null;
 
 export async function startDesktop() {
   if (!appWindow) {
@@ -127,7 +127,8 @@ export function windowFocused(): boolean {
 }
 
 export function playMessageSound() {
-  audio ??= new AudioContext();
+  const audio = acquireOutput();
+  window.setTimeout(releaseOutput, 600);
   const now = audio.currentTime;
   const gain = audio.createGain();
   gain.connect(audio.destination);

@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { calendar } from "@/helpers/calendar.svelte";
   import { Hover } from "@/helpers/hover.svelte";
-  import { onDestroy } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import Avatar from "@/components/avatar/avatar.svelte";
   import UserMenu from "@/components/user-menu/user-menu.svelte";
@@ -26,7 +26,6 @@
   }
 
   const elapsed = new Elapsed();
-  onDestroy(() => elapsed.stop());
 
   const last = $derived(conversation.lastMessage);
   const game = $derived(chat.activityOf(peer.id));
@@ -82,7 +81,7 @@
         </svg>
       {/if}
       {#if last}
-        <time class="sidebar-conversation__time">{formatRecent(toDate(last.sentAt))}</time>
+        <time class="sidebar-conversation__time">{(calendar.day, formatRecent(toDate(last.sentAt)))}</time>
       {/if}
     </span>
     <span class="sidebar-conversation__row">

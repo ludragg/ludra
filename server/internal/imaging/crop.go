@@ -2,6 +2,7 @@ package imaging
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/color"
@@ -12,7 +13,7 @@ var errInvalidCrop = errors.New("invalid animation crop")
 
 var decoding = make(chan struct{}, 1)
 
-func CropAnimation(data []byte, area image.Rectangle) ([]byte, error) {
+func CropAnimation(ctx context.Context, data []byte, area image.Rectangle) ([]byte, error) {
 	if !validAnimation(data) {
 		return nil, errInvalidCrop
 	}
@@ -31,7 +32,11 @@ func CropAnimation(data []byte, area image.Rectangle) ([]byte, error) {
 		return nil, errInvalidCrop
 	}
 
-	decoding <- struct{}{}
+	select {
+	case decoding <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-decoding }()
 
 	animation, err := gif.DecodeAll(bytes.NewReader(data))

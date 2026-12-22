@@ -3,6 +3,7 @@
 
   const speed = 30;
   const gap = 28;
+  const moveShare = 0.7;
 
   let box = $state<HTMLElement>();
   let probe = $state<HTMLElement>();
@@ -35,7 +36,7 @@
   <span class="marquee__probe" aria-hidden="true" bind:this={probe}>{text}</span><span
     class="marquee__track"
     style:--period="{period}px"
-    style:--time="{period / speed}s"
+    style:--time="{period / speed / moveShare}s"
     ><span class="marquee__text">{text}</span>{#if moving}<span class="marquee__text" aria-hidden="true">{text}</span
       >{/if}</span
   >
@@ -83,6 +84,10 @@
   }
 
   @keyframes marquee-loop {
+    0%,
+    30% {
+      transform: translateX(0);
+    }
     to {
       transform: translateX(calc(var(--period) * -1));
     }

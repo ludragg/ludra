@@ -249,6 +249,7 @@ export class YouTubePlayer {
     frame.src = `${youtubeOrigin}/embed/${target.videoId}?${params.toString()}`;
     frame.allow = "autoplay; encrypted-media; picture-in-picture";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
     const host = this.#options.host?.();

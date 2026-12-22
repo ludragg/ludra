@@ -319,7 +319,7 @@
           step="1"
           value={muted ? 0 : volume}
           style:--fill="{(muted ? 0 : volume) / 2}%"
-          aria-label={t("chat.mute")}
+          aria-label={t("chat.volume")}
           {@attach valueTip()}
           oninput={changeVolume}
         />

@@ -6,10 +6,19 @@ import { ServerError, type Client } from "@/services/client";
 import { FileChannel } from "@/services/file-channel";
 import { uploadPace } from "@/services/upload-pace";
 import { preferences } from "@/stores/preferences.svelte";
-import { trust } from "@/stores/trust.svelte";
+import { KeyChangedError, trust } from "@/stores/trust.svelte";
 
 export type TransferState =
-  "waiting" | "receiving" | "done" | "offline" | "friendsOnly" | "unavailable" | "expired" | "failed" | "canceled";
+  | "waiting"
+  | "receiving"
+  | "done"
+  | "offline"
+  | "friendsOnly"
+  | "unavailable"
+  | "expired"
+  | "keyChanged"
+  | "failed"
+  | "canceled";
 
 export type Transfer = { state: TransferState; received: number; total: number; speed: number; path: string };
 
@@ -21,6 +30,8 @@ const flushSize = 1024 * 1024;
 const offerTimeout = 20_000;
 const answerTimeout = 30_000;
 const closeTimeout = 60_000;
+const drainTimeout = 30_000;
+const slotTimeout = 15_000;
 const highWater = 2 * 1024 * 1024;
 const lowWater = 512 * 1024;
 const maxServing = 8;
@@ -86,7 +97,29 @@ function join(parts: Uint8Array[], size: number): Uint8Array {
 }
 
 function drained(channel: RTCDataChannel): Promise<void> {
-  return new Promise((resolve) => channel.addEventListener("bufferedamountlow", () => resolve(), { once: true }));
+  return new Promise((resolve, reject) => {
+    const finish = (error?: Error) => {
+      window.clearTimeout(timer);
+      channel.removeEventListener("bufferedamountlow", low);
+      channel.removeEventListener("close", ended);
+      channel.removeEventListener("error", ended);
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
+    };
+    const low = () => finish();
+    const ended = () => finish(new Error("channel closed"));
+    const timer = window.setTimeout(() => finish(new Error("drain timeout")), drainTimeout);
+    if (channel.readyState !== "open") {
+      finish(new Error("channel closed"));
+      return;
+    }
+    channel.addEventListener("bufferedamountlow", low);
+    channel.addEventListener("close", ended);
+    channel.addEventListener("error", ended);
+  });
 }
 
 function closed(channel: RTCDataChannel): Promise<void> {
@@ -159,6 +192,9 @@ class FileStore {
   transfers = $state<Record<string, Transfer>>({});
 
   #client: Client | null = null;
+  #friendly: (userId: string) => boolean = () => false;
+  #uploads = new Set<FileChannel>();
+  #slots: (() => void)[] = [];
   #waiting = new Map<string, { resolve: (signal: FileSignal) => void; reject: (error: Error) => void }>();
   #cancels = new Map<string, () => void>();
   #canceled = new Set<string>();
@@ -168,8 +204,9 @@ class FileStore {
   #automatic = 0;
   #started: number[] = [];
 
-  attach(client: Client) {
+  attach(client: Client, friendly: (userId: string) => boolean) {
     this.#client = client;
+    this.#friendly = friendly;
     client.onFileSignal = (signal) => this.#signal(signal);
   }
 
@@ -177,6 +214,13 @@ class FileStore {
     for (const cancel of this.#cancels.values()) {
       cancel();
     }
+    for (const upload of this.#uploads) {
+      upload.close();
+    }
+    for (const wake of this.#slots.splice(0)) {
+      wake();
+    }
+    this.#friendly = () => false;
     this.#client = null;
     this.#queue = [];
     this.#started = [];
@@ -233,6 +277,7 @@ class FileStore {
     if (!file?.direct || !this.#client || this.#busy(message.id)) {
       return;
     }
+    this.#confirmKey(message);
     if (preferences.values.askDownloadLocation) {
       const path = await invoke<string | null>("save_target", { name: file.name });
       if (path) {
@@ -254,6 +299,7 @@ class FileStore {
     if (!file?.direct || !this.#client || this.#busy(message.id)) {
       return;
     }
+    this.#confirmKey(message);
     this.#start(message.id, "waiting", Number(file.size));
     try {
       const target = isVoice(file.mime) ? "voice_target" : "auto_target";
@@ -314,6 +360,12 @@ class FileStore {
     }
   }
 
+  #confirmKey(message: Message) {
+    if (this.transfers[message.id]?.state === "keyChanged") {
+      trust.accept(message.senderId);
+    }
+  }
+
   #busy(messageId: string): boolean {
     const state = this.transfers[messageId]?.state;
     return state === "waiting" || state === "receiving";
@@ -366,13 +418,15 @@ class FileStore {
           ? "canceled"
           : cause instanceof ExpiredError
             ? "expired"
-            : cause instanceof ServerError && cause.code === ErrorCode.UNAVAILABLE
-              ? "offline"
-              : cause instanceof ServerError && cause.code === ErrorCode.FORBIDDEN
-                ? "friendsOnly"
-                : cause instanceof TimeoutError
-                  ? "unavailable"
-                  : "failed",
+            : cause instanceof KeyChangedError
+              ? "keyChanged"
+              : cause instanceof ServerError && cause.code === ErrorCode.UNAVAILABLE
+                ? "offline"
+                : cause instanceof ServerError && cause.code === ErrorCode.FORBIDDEN
+                  ? "friendsOnly"
+                  : cause instanceof TimeoutError
+                    ? "unavailable"
+                    : "failed",
       );
     } finally {
       this.#cancels.delete(message.id);
@@ -391,7 +445,13 @@ class FileStore {
           return;
         }
         failure = cause;
-        if (run.canceled || cause instanceof CanceledError || cause instanceof ExpiredError || index === 0) {
+        if (
+          run.canceled ||
+          cause instanceof CanceledError ||
+          cause instanceof ExpiredError ||
+          cause instanceof KeyChangedError ||
+          index === 0
+        ) {
           break;
         }
       }
@@ -430,7 +490,7 @@ class FileStore {
         throw new ExpiredError("expired");
       }
 
-      const description = await trust.open(signed(transferId), senderId, SignalKind.OFFER, offer.payload);
+      const description = await trust.open(signed(transferId), senderId, SignalKind.OFFER, offer.payload, true);
       if (wantsDirect && agreed(description)) {
         channel.allowDirect();
       }
@@ -479,7 +539,7 @@ class FileStore {
     const client = this.#client;
     const messageId = fileKey(signal.messageId, signal.fileIndex);
     const shared = await this.shared(messageId);
-    if (!client || !shared) {
+    if (!client || !shared || !this.#friendly(signal.peerId)) {
       return;
     }
     if (!shared.available) {
@@ -488,7 +548,7 @@ class FileStore {
         .catch(() => undefined);
       return;
     }
-    if (this.#serving >= maxServing) {
+    if (!(await this.#slot()) || this.#client !== client) {
       return;
     }
     this.#serving++;
@@ -498,9 +558,11 @@ class FileStore {
     const end = signal.length > 0n ? Math.min(shared.size, start + Number(signal.length)) : shared.size;
     if (start >= end) {
       this.#serving--;
+      this.#slots.shift()?.();
       return;
     }
     const channel = new FileChannel(signal.iceServers, signal.direct && direct());
+    this.#uploads.add(channel);
 
     try {
       const answered = this.#await(transferId, answerTimeout);
@@ -518,7 +580,7 @@ class FileStore {
       if (answer.kind !== FileSignalKind.ANSWER) {
         return;
       }
-      await channel.accept(await trust.open(signed(transferId), peerId, SignalKind.ANSWER, answer.payload));
+      await channel.accept(await trust.open(signed(transferId), peerId, SignalKind.ANSWER, answer.payload, true));
       const open = await channel.open();
       open.bufferedAmountLowThreshold = lowWater;
       uploadPace.attach(channel);
@@ -559,10 +621,29 @@ class FileStore {
     } finally {
       uploadPace.detach(channel);
       channel.close();
+      this.#uploads.delete(channel);
       this.#waiting.delete(transferId);
       this.#canceled.delete(transferId);
       this.#serving--;
+      this.#slots.shift()?.();
     }
+  }
+
+  #slot(): Promise<boolean> {
+    if (this.#serving < maxServing) {
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const wake = () => {
+        window.clearTimeout(timer);
+        resolve(this.#serving < maxServing);
+      };
+      const timer = window.setTimeout(() => {
+        this.#slots = this.#slots.filter((waiting) => waiting !== wake);
+        resolve(false);
+      }, slotTimeout);
+      this.#slots.push(wake);
+    });
   }
 
   #signal(signal: FileSignal) {

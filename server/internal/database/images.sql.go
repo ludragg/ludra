@@ -85,17 +85,15 @@ func (q *Queries) ClearPreview(ctx context.Context, id string) (Message, error) 
 	return i, err
 }
 
-const countRecentPhotos = `-- name: CountRecentPhotos :one
+const countRecentGifs = `-- name: CountRecentGifs :one
 SELECT count(*)::int
-FROM images i
-JOIN messages m ON m.id = i.message_id
-WHERE m.sender_id = $1::uuid
-  AND i.role = 'photo'
-  AND i.created_at > now() - interval '24 hours'
+FROM gif_sends
+WHERE user_id = $1::uuid
+  AND sent_at > now() - interval '24 hours'
 `
 
-func (q *Queries) CountRecentPhotos(ctx context.Context, userID string) (int32, error) {
-	row := q.db.QueryRow(ctx, countRecentPhotos, userID)
+func (q *Queries) CountRecentGifs(ctx context.Context, userID string) (int32, error) {
+	row := q.db.QueryRow(ctx, countRecentGifs, userID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -332,6 +330,24 @@ SELECT pg_advisory_xact_lock(hashtext($1::text))
 
 func (q *Queries) LockUploads(ctx context.Context, userID string) error {
 	_, err := q.db.Exec(ctx, lockUploads, userID)
+	return err
+}
+
+const pruneGifSends = `-- name: PruneGifSends :exec
+DELETE FROM gif_sends WHERE sent_at < now() - interval '24 hours'
+`
+
+func (q *Queries) PruneGifSends(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, pruneGifSends)
+	return err
+}
+
+const recordGifSend = `-- name: RecordGifSend :exec
+INSERT INTO gif_sends (user_id) VALUES ($1::uuid)
+`
+
+func (q *Queries) RecordGifSend(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, recordGifSend, userID)
 	return err
 }
 

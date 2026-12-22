@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -175,6 +176,13 @@ func (f *Feed) refresh(ctx context.Context) (string, error) {
 	if err := json.Unmarshal(manifest, &parsed); err != nil || parsed.Version == "" {
 		return "", fmt.Errorf("invalid update manifest in %s", asset)
 	}
+	if "v"+parsed.Version != tag {
+		return "", fmt.Errorf("update manifest version %s does not match release %s", parsed.Version, tag)
+	}
+	if !newer(parsed.Version, version) {
+		f.setETag(newETag)
+		return version, nil
+	}
 
 	f.mu.Lock()
 	f.body, f.version, f.asset, f.tag, f.etag, f.changelog = manifest, parsed.Version, asset, tag, newETag, nil
@@ -217,17 +225,24 @@ func (f *Feed) setETag(etag string) {
 }
 
 func newestManifest(releases []release) (string, string) {
+	var best []int
+	url, tag := "", ""
 	for _, release := range releases {
 		if release.Draft {
 			continue
 		}
+		version, ok := parseVersion(strings.TrimPrefix(release.Tag, "v"))
+		if !ok || (best != nil && compareVersions(version, best) <= 0) {
+			continue
+		}
 		for _, asset := range release.Assets {
 			if asset.Name == manifestName {
-				return asset.URL, release.Tag
+				best, url, tag = version, asset.URL, release.Tag
+				break
 			}
 		}
 	}
-	return "", ""
+	return url, tag
 }
 
 func (f *Feed) get(ctx context.Context, url, accept, etag string, limits func(http.Header)) ([]byte, string, error) {

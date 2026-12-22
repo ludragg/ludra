@@ -16,6 +16,7 @@ const noticeDurationMs = 6000;
 const errorDurationMs = 5000;
 const clockSyncSamples = 4;
 const clockSyncSpacingMs = 120;
+const maxThumbs = 150;
 
 type MediaKind = "music" | "video";
 
@@ -403,7 +404,7 @@ export abstract class MediaRoom {
     if (!this.room?.current) {
       return;
     }
-    await this.#control(MusicAction.SKIP);
+    await this.#control(MusicAction.SKIP, this.room.current.itemId);
   }
 
   openPopup(anchor: HTMLElement | null = null) {
@@ -443,12 +444,30 @@ export abstract class MediaRoom {
         }
         const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: mime || "image/jpeg" }));
         this.thumbs[videoId] = url;
+        this.#trimThumbs();
       })
       .catch(() => undefined)
       .finally(() => {
         this.#thumbRequests.delete(videoId);
       });
     this.#thumbRequests.set(videoId, request);
+  }
+
+  #trimThumbs() {
+    const ids = Object.keys(this.thumbs);
+    if (ids.length <= maxThumbs) {
+      return;
+    }
+    const kept = new Set([this.room?.current?.videoId, ...(this.room?.queue ?? []).map(({ videoId }) => videoId)]);
+    for (const id of ids) {
+      if (Object.keys(this.thumbs).length <= maxThumbs) {
+        break;
+      }
+      if (!kept.has(id)) {
+        URL.revokeObjectURL(this.thumbs[id]);
+        delete this.thumbs[id];
+      }
+    }
   }
 
   protected async listen(conversationId: string, listening: boolean) {

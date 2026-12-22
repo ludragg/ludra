@@ -177,15 +177,22 @@ func (q *Queries) GetVerifiedUserByUsername(ctx context.Context, lower string) (
 }
 
 const listContactIDs = `-- name: ListContactIDs :many
-SELECT other.user_id FROM participants me
-JOIN participants other ON other.conversation_id = me.conversation_id AND other.user_id <> me.user_id
-WHERE me.user_id = $1
-UNION
-SELECT friend_id FROM friendships WHERE user_id = $1
-UNION
-SELECT recipient_id FROM friend_requests WHERE sender_id = $1
-UNION
-SELECT sender_id FROM friend_requests WHERE recipient_id = $1
+SELECT contacts.id::uuid FROM (
+    SELECT other.user_id AS id FROM participants me
+    JOIN participants other ON other.conversation_id = me.conversation_id AND other.user_id <> me.user_id
+    WHERE me.user_id = $1
+    UNION
+    SELECT friend_id FROM friendships WHERE user_id = $1
+    UNION
+    SELECT recipient_id FROM friend_requests WHERE sender_id = $1
+    UNION
+    SELECT sender_id FROM friend_requests WHERE recipient_id = $1
+) contacts
+WHERE NOT EXISTS (
+    SELECT 1 FROM blocks b
+    WHERE (b.user_id = $1 AND b.blocked_id = contacts.id)
+       OR (b.user_id = contacts.id AND b.blocked_id = $1)
+)
 `
 
 func (q *Queries) ListContactIDs(ctx context.Context, userID string) ([]string, error) {
@@ -196,11 +203,11 @@ func (q *Queries) ListContactIDs(ctx context.Context, userID string) ([]string, 
 	defer rows.Close()
 	var items []string
 	for rows.Next() {
-		var user_id string
-		if err := rows.Scan(&user_id); err != nil {
+		var contacts_id string
+		if err := rows.Scan(&contacts_id); err != nil {
 			return nil, err
 		}
-		items = append(items, user_id)
+		items = append(items, contacts_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -239,11 +246,18 @@ func (q *Queries) ListIdentityKeys(ctx context.Context, userIds []string) ([]Lis
 }
 
 const listPresenceIDs = `-- name: ListPresenceIDs :many
-SELECT other.user_id FROM participants me
-JOIN participants other ON other.conversation_id = me.conversation_id AND other.user_id <> me.user_id
-WHERE me.user_id = $1
-UNION
-SELECT friend_id FROM friendships WHERE user_id = $1
+SELECT contacts.id::uuid FROM (
+    SELECT other.user_id AS id FROM participants me
+    JOIN participants other ON other.conversation_id = me.conversation_id AND other.user_id <> me.user_id
+    WHERE me.user_id = $1
+    UNION
+    SELECT friend_id FROM friendships WHERE user_id = $1
+) contacts
+WHERE NOT EXISTS (
+    SELECT 1 FROM blocks b
+    WHERE (b.user_id = $1 AND b.blocked_id = contacts.id)
+       OR (b.user_id = contacts.id AND b.blocked_id = $1)
+)
 `
 
 func (q *Queries) ListPresenceIDs(ctx context.Context, userID string) ([]string, error) {
@@ -254,11 +268,11 @@ func (q *Queries) ListPresenceIDs(ctx context.Context, userID string) ([]string,
 	defer rows.Close()
 	var items []string
 	for rows.Next() {
-		var user_id string
-		if err := rows.Scan(&user_id); err != nil {
+		var contacts_id string
+		if err := rows.Scan(&contacts_id); err != nil {
 			return nil, err
 		}
-		items = append(items, user_id)
+		items = append(items, contacts_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

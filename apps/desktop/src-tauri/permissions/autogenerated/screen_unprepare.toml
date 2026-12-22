@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-unprepare"
+description = "Enables the screen_unprepare command without any pre-configured scope."
+commands.allow = ["screen_unprepare"]
+
+[[permission]]
+identifier = "deny-screen-unprepare"
+description = "Denies the screen_unprepare command without any pre-configured scope."
+commands.deny = ["screen_unprepare"]

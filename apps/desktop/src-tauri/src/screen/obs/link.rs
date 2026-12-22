@@ -69,6 +69,22 @@ impl Link {
         unsafe { WriteFile(self.0, Some(command.as_bytes()), None, None) }
     }
 
+    pub fn drain(&self) {
+        let mut buffer = [0u8; 4096];
+        loop {
+            let mut available = 0;
+            let peeked =
+                unsafe { PeekNamedPipe(self.0, None, 0, None, Some(&mut available), None) };
+            if peeked.is_err() || available == 0 {
+                return;
+            }
+            let mut read = 0;
+            if unsafe { ReadFile(self.0, Some(&mut buffer), Some(&mut read), None) }.is_err() {
+                return;
+            }
+        }
+    }
+
     pub fn receive(&self) -> Result<Option<Message>> {
         let mut available = 0;
         unsafe { PeekNamedPipe(self.0, None, 0, None, Some(&mut available), None)? };

@@ -59,7 +59,8 @@ func run() error {
 	slog.Info("voice relay listening", "url", relay.URL())
 
 	chats := chat.NewService(pool)
-	if err := chats.CloseStaleCalls(ctx); err != nil {
+	ongoing, err := chats.OngoingCalls(ctx)
+	if err != nil {
 		return err
 	}
 
@@ -71,6 +72,7 @@ func run() error {
 		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), tracks, history.NewService(pool), links,
 		cfg.Origins, cfg.Proxies,
 	)
+	gateway.Recover(ongoing)
 	go links.Run(ctx)
 	go gateway.WatchStreams(ctx)
 	feed := updates.NewFeed(cfg.UpdatesRepo)

@@ -21,7 +21,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::Interface;
 
-pub use guard::set_directory as set_guard_directory;
+pub use guard::{disarm_all, set_directory as set_guard_directory};
 pub use profile::{Backend, Mode};
 
 use guard::Guard;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"slices"
+	"time"
 
 	"ludra/internal/imaging"
 	"ludra/internal/protocol"
@@ -22,11 +23,25 @@ var badgeOrder = []struct {
 }
 
 type imageUpload struct {
-	kind  protocol.ProfileImageKind
-	total int
-	data  []byte
-	still []byte
-	crop  image.Rectangle
+	kind    protocol.ProfileImageKind
+	total   int
+	data    []byte
+	still   []byte
+	crop    image.Rectangle
+	started time.Time
+}
+
+func (s *session) dropUpload() {
+	if s.upload != nil {
+		s.upload = nil
+		s.guard.uploads.Release("")
+	}
+}
+
+func (s *session) expireUpload() {
+	if s.upload != nil && time.Since(s.upload.started) > uploadTimeout {
+		s.dropUpload()
+	}
 }
 
 func (s *session) getProfile(ctx context.Context, req *protocol.GetProfile) *protocol.ServerFrame {
@@ -52,22 +67,29 @@ func (s *session) removeBanner(ctx context.Context) *protocol.ServerFrame {
 
 func (s *session) setProfileImage(ctx context.Context, req *protocol.SetProfileImage) *protocol.ServerFrame {
 	if req.Offset == 0 {
-		s.upload = nil
+		s.dropUpload()
 		known := req.Kind == protocol.ProfileImageKind_PROFILE_IMAGE_KIND_PHOTO ||
 			req.Kind == protocol.ProfileImageKind_PROFILE_IMAGE_KIND_BANNER
 		if !known || req.Total == 0 || req.Total > imaging.MaxAnimationBytes || len(req.Still) > maxStillBytes {
 			return invalidUpload()
 		}
-		if !s.guard.avatarChanges.Allow(s.user.Id) {
+		if !s.guard.avatarChanges.Allow(s.user.Id) || !s.guard.uploads.Acquire("") {
 			return tooManyRequests()
 		}
-		s.upload = &imageUpload{kind: req.Kind, total: int(req.Total), still: req.Still, crop: cropArea(req.Crop)}
+		s.upload = &imageUpload{
+			kind:    req.Kind,
+			total:   int(req.Total),
+			data:    make([]byte, 0, req.Total),
+			still:   req.Still,
+			crop:    cropArea(req.Crop),
+			started: time.Now(),
+		}
 	}
 
 	upload := s.upload
 	if upload == nil || upload.kind != req.Kind || int(req.Offset) != len(upload.data) ||
 		len(req.Data) == 0 || len(req.Data) > upload.total-len(upload.data) {
-		s.upload = nil
+		s.dropUpload()
 		return invalidUpload()
 	}
 	upload.data = append(upload.data, req.Data...)
@@ -75,7 +97,7 @@ func (s *session) setProfileImage(ctx context.Context, req *protocol.SetProfileI
 		return ackFrame()
 	}
 
-	s.upload = nil
+	s.dropUpload()
 	if upload.kind == protocol.ProfileImageKind_PROFILE_IMAGE_KIND_BANNER {
 		if err := s.account.SetBanner(ctx, s.user.Id, upload.data, upload.crop); err != nil {
 			return failed(err)

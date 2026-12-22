@@ -34,6 +34,7 @@ import {
 import { markup } from "@/helpers/text";
 import { ErrorCode } from "@/protocol/ludra/v1/server_pb";
 import { playMessageSound, windowFocused } from "@/services/desktop";
+import { gameActivity } from "@/services/game-activity";
 import { serverUrl } from "@/services/server";
 import { clearSessionToken, readSessionToken, saveSessionToken } from "@/services/session-token";
 import { friendsTarget, onToastOpen, showToast } from "@/services/toast";
@@ -64,6 +65,7 @@ export type Next = { verify: string } | { twoFactor: string } | null;
 const retryDelays = [1000, 2000, 4000, 8000, 15_000];
 const offlineAfter = 15_000;
 const maxCachedImages = 40;
+const imageBudget = 48 * 1024 * 1024;
 
 class ChatStore {
   user = $state<User | null>(null);
@@ -101,11 +103,15 @@ class ChatStore {
 
   #client: Client | null = null;
   #images = new Map<string, Promise<{ url: string; blob: Blob }>>();
+  #imageSizes = new Map<string, number>();
+  #imageHolds = new Map<string, number>();
+  #droppedImages = new Map<string, Promise<{ url: string; blob: Blob }>>();
   #gifPreviews = new Map<string, Promise<string>>();
   #challenge: Client | null = null;
   #photoTimer: number | undefined;
   #offlineTimer: number | undefined;
   #generation = 0;
+  #voice: ReturnType<typeof groupCall.snapshot> = null;
 
   constructor() {
     this.#restore();
@@ -224,7 +230,7 @@ class ChatStore {
         return { twoFactor: result.twoFactorEmail };
       }
 
-      await this.#open(client, result.account);
+      await this.#open(client, result.account, wanted);
       return null;
     } catch (error) {
       if (!existing) {
@@ -248,12 +254,15 @@ class ChatStore {
     }
   }
 
-  async #open(client: Client, account: Account) {
+  async #open(client: Client, account: Account, wanted: () => boolean) {
     const [conversations, friends, blocked] = await Promise.all([
       client.listConversations(),
       client.listFriends(),
       client.listBlocked(),
     ]);
+    if (!wanted()) {
+      throw new Error(t("common.connectionLost"));
+    }
     void saveSessionToken(account.token);
 
     client.onMessage = (message) => this.#receive(message);
@@ -280,12 +289,15 @@ class ChatStore {
       }
     };
     client.onUpdateAvailable = () => updates.check();
-    client.onClose = () => this.#reconnect();
     updates.check();
     await trust.attach(client, account.user.id).catch(() => undefined);
+    if (!wanted()) {
+      throw new Error(t("common.connectionLost"));
+    }
+    client.onClose = () => this.#reconnect();
     groupCall.attach(client);
     attachCallMedia(client);
-    files.attach(client);
+    files.attach(client, (userId) => this.isFriend(userId) && !this.isBlocked(userId));
     connections.attach(client);
     groupCall.friendly = (userId) => this.isFriend(userId);
     groupCall.nameOf = (userId) => this.nameOf(userId);
@@ -300,6 +312,7 @@ class ChatStore {
     this.connectionsVisibility = account.connectionsVisibility;
     this.activityVisibility = account.activityVisibility;
     void this.#keepSharedActivity().catch(() => undefined);
+    gameActivity.republish();
     this.names = {};
     this.#remember(account.user);
     for (const friend of friends) {
@@ -334,11 +347,13 @@ class ChatStore {
       return;
     }
 
-    const voice = groupCall.snapshot();
+    const voice = groupCall.snapshot() ?? this.#voice;
+    this.#voice = voice;
     this.#suspend();
     const generation = this.#generation;
     const wanted = () => generation === this.#generation;
     this.reconnecting = true;
+    window.clearTimeout(this.#offlineTimer);
     this.#offlineTimer = window.setTimeout(() => (this.offline = true), offlineAfter);
 
     let view = this.view;
@@ -376,6 +391,7 @@ class ChatStore {
     } else {
       this.activeId = null;
     }
+    this.#voice = null;
     if (voice && this.conversations.some(({ id, call }) => id === voice.conversationId && call)) {
       await groupCall.restore(voice, user.id);
     }
@@ -428,26 +444,26 @@ class ChatStore {
   }
 
   async createGroup(name: string, memberIds: string[]) {
-    const conversation = await this.#client!.createGroup(name, memberIds);
+    const conversation = await this.#live().createGroup(name, memberIds);
     this.#upsert(conversation);
     this.sidebarTab = "group";
     await this.select(conversation.id);
   }
 
   async addGroupMembers(conversationId: string, userIds: string[]) {
-    this.#upsert(await this.#client!.addGroupMembers(conversationId, userIds));
+    this.#upsert(await this.#live().addGroupMembers(conversationId, userIds));
   }
 
   async removeGroupMember(conversationId: string, userId: string) {
-    this.#upsert(await this.#client!.removeGroupMember(conversationId, userId));
+    this.#upsert(await this.#live().removeGroupMember(conversationId, userId));
   }
 
   async transferGroup(conversationId: string, userId: string) {
-    this.#upsert(await this.#client!.transferGroup(conversationId, userId));
+    this.#upsert(await this.#live().transferGroup(conversationId, userId));
   }
 
   async renameGroup(conversationId: string, name: string) {
-    this.#upsert(await this.#client!.renameGroup(conversationId, name));
+    this.#upsert(await this.#live().renameGroup(conversationId, name));
   }
 
   async setGroupPhoto(conversationId: string, file: File) {
@@ -459,7 +475,7 @@ class ChatStore {
       if (file.size > maxUploadBytes) {
         throw new Error(t("settings.photoSize"));
       }
-      this.#upsert(await this.#client!.setGroupAvatar(conversationId, await toAvatar(file)));
+      this.#upsert(await this.#live().setGroupAvatar(conversationId, await toAvatar(file)));
     } catch (cause) {
       this.#groupPhotoFailed(conversationId, cause);
     }
@@ -468,7 +484,7 @@ class ChatStore {
   async removeGroupPhoto(conversationId: string) {
     this.groupPhotoError = null;
     try {
-      this.#upsert(await this.#client!.setGroupAvatar(conversationId, new Uint8Array()));
+      this.#upsert(await this.#live().setGroupAvatar(conversationId, new Uint8Array()));
     } catch (cause) {
       this.#groupPhotoFailed(conversationId, cause);
     }
@@ -489,12 +505,12 @@ class ChatStore {
   }
 
   async deleteGroup(conversationId: string) {
-    await this.#client!.deleteGroup(conversationId);
+    await this.#live().deleteGroup(conversationId);
     this.#removeConversation(conversationId);
   }
 
   async leaveGroup(conversationId: string) {
-    await this.#client!.leaveGroup(conversationId);
+    await this.#live().leaveGroup(conversationId);
     this.#removeConversation(conversationId);
   }
 
@@ -516,17 +532,24 @@ class ChatStore {
     this.settingsTab = "account";
   }
 
+  #live(): Client {
+    if (!this.#client) {
+      throw new Error(t("common.connectionLost"));
+    }
+    return this.#client;
+  }
+
   isBlocked(userId: string) {
     return this.blocked.some(({ id }) => id === userId);
   }
 
   async block(userId: string) {
-    this.blocked = await this.#client!.blockUser(userId);
-    this.#unfriend(userId);
+    this.blocked = await this.#live().blockUser(userId);
+    this.#unfriend(userId, true);
   }
 
   async unblock(userId: string) {
-    this.blocked = await this.#client!.unblockUser(userId);
+    this.blocked = await this.#live().unblockUser(userId);
   }
 
   isFriend(userId: string) {
@@ -534,111 +557,116 @@ class ChatStore {
   }
 
   async addFriend(username: string): Promise<Friend> {
-    const friend = await this.#client!.addFriend(username);
+    const friend = await this.#live().addFriend(username);
     this.#friend(friend);
     return friend;
   }
 
   async acceptFriend(userId: string) {
-    this.#friend(await this.#client!.acceptFriend(userId));
+    this.#friend(await this.#live().acceptFriend(userId));
   }
 
   async removeFriend(userId: string) {
-    await this.#client!.removeFriend(userId);
+    await this.#live().removeFriend(userId);
     this.#unfriend(userId);
   }
 
   async setPresence(presence: Presence) {
-    await this.#client!.setPresence(presence);
+    await this.#live().setPresence(presence);
     this.#presence(this.user!.id, presence);
   }
 
   async setActivity(name: string, icon: Uint8Array = new Uint8Array()) {
     if (!this.#client || !this.user) {
-      return;
+      throw new Error("offline");
     }
     const effective = await this.#client.setActivity(name, icon);
     this.#activity(this.user.id, effective.name, effective.icon);
   }
 
   async changePassword(currentPassword: string, newPassword: string) {
-    await this.#client!.changePassword(currentPassword, newPassword);
+    await this.#live().changePassword(currentPassword, newPassword);
   }
 
   async requestEmailChange(email: string, password: string) {
-    await this.#client!.startEmailChange(email, password, preferences.values.language);
+    await this.#live().startEmailChange(email, password, preferences.values.language);
   }
 
   async confirmEmailChange(code: string) {
-    this.email = await this.#client!.confirmEmailChange(code, preferences.values.language);
+    this.email = await this.#live().confirmEmailChange(code, preferences.values.language);
   }
 
   async setConnectionsVisibility(visibility: Visibility) {
-    this.connectionsVisibility = await this.#client!.setConnectionsVisibility(visibility);
+    this.connectionsVisibility = await this.#live().setConnectionsVisibility(visibility);
   }
 
   async setActivityVisibility(visibility: Visibility) {
-    this.activityVisibility = await this.#client!.setActivityVisibility(visibility);
+    this.activityVisibility = await this.#live().setActivityVisibility(visibility);
   }
 
   async #keepSharedActivity() {
     if (!preferences.values.gameActivity || this.activityVisibility === Visibility.UNSPECIFIED) {
       return;
     }
-    this.activityVisibility = await this.#client!.setActivityVisibility(Visibility.PUBLIC, true);
+    this.activityVisibility = await this.#live().setActivityVisibility(Visibility.PUBLIC, true);
     preferences.set("gameActivity", false);
   }
 
   async setTwoFactor(enabled: boolean, password = "") {
-    await this.#client!.setTwoFactor(enabled, password);
+    await this.#live().setTwoFactor(enabled, password);
     this.twoFactor = enabled;
   }
 
   async setAvatar(image: Uint8Array) {
-    this.#userUpdated(await this.#client!.setAvatar(image));
+    this.#userUpdated(await this.#live().setAvatar(image));
   }
 
   async removeAvatar() {
-    this.#userUpdated(await this.#client!.removeAvatar());
+    this.#userUpdated(await this.#live().removeAvatar());
   }
 
   profile(userId: string): Promise<Profile> {
-    return this.#client!.getProfile(userId);
+    return this.#live().getProfile(userId);
   }
 
   setBio(bio: string): Promise<Profile> {
-    return this.#client!.setBio(bio);
+    return this.#live().setBio(bio);
   }
 
   async setAnimatedAvatar(animation: Uint8Array, still: Uint8Array, crop: Area): Promise<Profile> {
-    const profile = await this.#client!.uploadProfileImage(ProfileImageKind.PHOTO, animation, still, crop);
+    const profile = await this.#live().uploadProfileImage(ProfileImageKind.PHOTO, animation, still, crop);
     this.#userUpdated(profile.user!);
     return profile;
   }
 
   setBanner(image: Uint8Array, crop?: Area): Promise<Profile> {
-    return this.#client!.uploadProfileImage(ProfileImageKind.BANNER, image, undefined, crop);
+    return this.#live().uploadProfileImage(ProfileImageKind.BANNER, image, undefined, crop);
   }
 
   removeBanner(): Promise<Profile> {
-    return this.#client!.removeBanner();
+    return this.#live().removeBanner();
   }
 
   async setUsername(username: string) {
-    this.#userUpdated(await this.#client!.setUsername(username));
+    this.#userUpdated(await this.#live().setUsername(username));
     this.renamedAt = Date.now();
   }
 
   async editMessage(messageId: string, content: string) {
-    this.#update(await this.#client!.editMessage(messageId, content));
+    this.#update(await this.#live().editMessage(messageId, content));
   }
 
   async deleteMessage(messageId: string) {
-    const { conversationId, lastMessage } = await this.#client!.deleteMessage(messageId);
+    const { conversationId, lastMessage } = await this.#live().deleteMessage(messageId);
     this.#deleted(conversationId, messageId, lastMessage);
   }
 
   async select(conversationId: string) {
+    const previous = this.activeId ? this.threads[this.activeId] : null;
+    if (previous && this.activeId !== conversationId && previous.messages.length > keptMessages && !previous.loading) {
+      previous.messages = previous.messages.slice(-keptMessages);
+      previous.hasMore = true;
+    }
     this.activeId = conversationId;
     delete this.unread[conversationId];
     delete this.mentions[conversationId];
@@ -649,7 +677,7 @@ class ChatStore {
   }
 
   async start(username: string) {
-    const conversation = await this.#client!.openConversation(username);
+    const conversation = await this.#live().openConversation(username);
 
     if (!this.conversations.some(({ id }) => id === conversation.id)) {
       this.conversations.unshift(conversation);
@@ -678,7 +706,7 @@ class ChatStore {
   }
 
   async send(content: string) {
-    const message = await this.#client!.sendMessage(this.activeId!, content, this.replyTarget?.id);
+    const message = await this.#live().sendMessage(this.activeId!, content, this.replyTarget?.id);
     this.replyingTo = null;
     this.#receive(message);
   }
@@ -766,7 +794,7 @@ class ChatStore {
     this.photoError = "";
     this.sending = picked.length === 1 ? picked[0].name : t("chat.files");
     try {
-      const message = await this.#client!.sendDirectFiles(
+      const message = await this.#live().sendDirectFiles(
         conversationId,
         picked.map((file) => ({
           name: file.name,
@@ -777,11 +805,17 @@ class ChatStore {
         content,
         this.replyTarget?.id,
       );
-      for (const [index, file] of picked.entries()) {
-        await invoke("share_file", { id: fileKey(message.id, index), path: file.path });
-      }
       this.replyingTo = null;
       this.#receive(message);
+      const failed: string[] = [];
+      for (const [index, file] of picked.entries()) {
+        await invoke("share_file", { id: fileKey(message.id, index), path: file.path }).catch(() =>
+          failed.push(file.name),
+        );
+      }
+      if (failed.length > 0) {
+        this.photoError = t("chat.fileFailed", { name: failed.join(", ") });
+      }
       return true;
     } catch (cause) {
       this.photoError = this.#sendError(cause, t("chat.fileFailed", { name: this.sending }));
@@ -811,16 +845,20 @@ class ChatStore {
   }
 
   searchGifs(query: string, pos = "") {
-    return this.#client!.searchGifs(query, pos, preferences.values.language === "en" ? "en_US" : "pt_BR");
+    return this.#live().searchGifs(query, pos, preferences.values.language === "en" ? "en_US" : "pt_BR");
   }
 
   gifPreview(id: string): Promise<string> {
     let pending = this.#gifPreviews.get(id);
     if (!pending) {
-      pending = this.#client!.gifPreview(id).then(({ data, mime }) =>
-        URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: mime })),
-      );
-      pending.catch(() => this.#gifPreviews.delete(id));
+      pending = this.#live()
+        .gifPreview(id)
+        .then(({ data, mime }) => URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: mime })));
+      pending.catch(() => {
+        if (this.#gifPreviews.get(id) === pending) {
+          this.#gifPreviews.delete(id);
+        }
+      });
       this.#gifPreviews.set(id, pending);
     }
     return pending;
@@ -841,7 +879,7 @@ class ChatStore {
     this.photoError = "";
     this.sending = "GIF";
     try {
-      const message = await this.#client!.sendGif(conversationId, id, this.replyTarget?.id);
+      const message = await this.#live().sendGif(conversationId, id, this.replyTarget?.id);
       this.replyingTo = null;
       this.#receive(message);
     } catch (cause) {
@@ -852,7 +890,7 @@ class ChatStore {
   }
 
   async removePreview(messageId: string) {
-    this.#update(await this.#client!.removePreview(messageId));
+    this.#update(await this.#live().removePreview(messageId));
   }
 
   async image(id: string): Promise<string> {
@@ -870,7 +908,7 @@ class ChatStore {
     let total = 1;
     let mime = "";
     while (offset < total) {
-      const chunk = await this.#client!.getImage(id, offset);
+      const chunk = await this.#live().getImage(id, offset);
       if (chunk.data.length === 0) {
         break;
       }
@@ -883,26 +921,69 @@ class ChatStore {
     return { url: URL.createObjectURL(blob), blob };
   }
 
+  holdImage(id: string) {
+    this.#imageHolds.set(id, (this.#imageHolds.get(id) ?? 0) + 1);
+  }
+
+  releaseImage(id: string) {
+    const left = (this.#imageHolds.get(id) ?? 1) - 1;
+    if (left > 0) {
+      this.#imageHolds.set(id, left);
+      return;
+    }
+    this.#imageHolds.delete(id);
+    const dropped = this.#droppedImages.get(id);
+    if (dropped) {
+      this.#droppedImages.delete(id);
+      revokeImage(dropped);
+    }
+  }
+
   #loadImage(id: string) {
-    let pending = this.#images.get(id);
+    let pending = this.#images.get(id) ?? this.#droppedImages.get(id);
+    this.#droppedImages.delete(id);
     if (pending) {
       this.#images.delete(id);
     } else {
-      pending = this.#downloadImage(id);
-      pending.catch(() => this.#images.delete(id));
+      const loading = this.#downloadImage(id);
+      pending = loading;
+      loading.then(
+        ({ blob }) => {
+          if (this.#images.get(id) === loading) {
+            this.#imageSizes.set(id, blob.size);
+            this.#trimImages(id);
+          }
+        },
+        () => {
+          if (this.#images.get(id) === loading) {
+            this.#images.delete(id);
+          }
+        },
+      );
     }
     this.#images.set(id, pending);
+    this.#trimImages(id);
+    return pending;
+  }
+
+  #trimImages(keep: string) {
+    let bytes = 0;
+    for (const id of this.#images.keys()) {
+      bytes += this.#imageSizes.get(id) ?? 0;
+    }
     for (const [oldest, cached] of this.#images) {
-      if (this.#images.size <= maxCachedImages) {
+      if ((this.#images.size <= maxCachedImages && bytes <= imageBudget) || oldest === keep) {
         break;
       }
       this.#images.delete(oldest);
-      cached.then(
-        ({ url }) => URL.revokeObjectURL(url),
-        () => undefined,
-      );
+      bytes -= this.#imageSizes.get(oldest) ?? 0;
+      this.#imageSizes.delete(oldest);
+      if (this.#imageHolds.has(oldest)) {
+        this.#droppedImages.set(oldest, cached);
+      } else {
+        revokeImage(cached);
+      }
     }
-    return pending;
   }
 
   async #load(conversationId: string, beforeId = "") {
@@ -911,9 +992,14 @@ class ChatStore {
     thread.loading = true;
 
     try {
-      const history = await this.#client!.loadMessages(conversationId, beforeId);
+      const history = await this.#live().loadMessages(conversationId, beforeId);
       thread.messages = merge(thread.messages, history.messages);
       thread.hasMore = history.hasMore;
+    } catch (cause) {
+      if (!beforeId && thread.messages.length === 0 && this.threads[conversationId] === thread) {
+        delete this.threads[conversationId];
+      }
+      throw cause;
     } finally {
       thread.loading = false;
     }
@@ -923,12 +1009,17 @@ class ChatStore {
     this.#rememberMessage(message);
     const thread = this.threads[message.conversationId];
     if (thread) {
-      thread.messages = merge(thread.messages, [message]);
+      const last = thread.messages.at(-1);
+      if (!last || last.id < message.id) {
+        thread.messages.push(message);
+      } else {
+        thread.messages = merge(thread.messages, [message]);
+      }
     }
 
     const index = this.conversations.findIndex(({ id }) => id === message.conversationId);
     if (index === -1) {
-      this.conversations = await this.#client!.listConversations();
+      this.conversations = await this.#live().listConversations();
     } else {
       const [conversation] = this.conversations.splice(index, 1);
       conversation.lastMessage = message;
@@ -999,16 +1090,14 @@ class ChatStore {
 
   #update(message: Message) {
     const thread = this.threads[message.conversationId];
-    if (thread) {
-      thread.messages = thread.messages.map((current) =>
-        current.id === message.id
-          ? {
-              ...message,
-              senderName: message.senderName || current.senderName,
-              targetName: message.targetName || current.targetName,
-            }
-          : current,
-      );
+    const position = thread?.messages.findIndex(({ id }) => id === message.id) ?? -1;
+    if (thread && position !== -1) {
+      const current = thread.messages[position];
+      thread.messages[position] = {
+        ...message,
+        senderName: message.senderName || current.senderName,
+        targetName: message.targetName || current.targetName,
+      };
     }
 
     const conversation = this.conversations.find(({ id }) => id === message.conversationId);
@@ -1143,9 +1232,11 @@ class ChatStore {
     }
   }
 
-  #unfriend(userId: string) {
+  #unfriend(userId: string, blocked = false) {
     this.friends = this.friends.filter(({ user }) => user?.id !== userId);
-    this.#peerPresence(userId, Presence.OFFLINE);
+    if (blocked) {
+      this.#peerPresence(userId, Presence.OFFLINE);
+    }
     this.#peerActivity(userId, "", new Uint8Array());
   }
 
@@ -1194,6 +1285,7 @@ class ChatStore {
   }
 
   #suspend() {
+    this.#generation++;
     groupCall.detach();
     detachCallMedia();
     trust.detach();
@@ -1209,6 +1301,7 @@ class ChatStore {
 
   #reset(notice: string) {
     this.#generation++;
+    this.#voice = null;
     this.#online();
     focus.busy = false;
     this.groupPhotoError = null;
@@ -1236,16 +1329,24 @@ class ChatStore {
     this.replyingTo = null;
     this.photoError = "";
     this.sending = "";
-    for (const pending of this.#images.values()) {
-      pending.then(
-        ({ url }) => URL.revokeObjectURL(url),
-        () => undefined,
-      );
+    for (const pending of [...this.#images.values(), ...this.#droppedImages.values()]) {
+      revokeImage(pending);
     }
     this.#images.clear();
+    this.#droppedImages.clear();
+    this.#imageSizes.clear();
     this.releaseGifPreviews();
     this.notice = notice;
   }
+}
+
+const keptMessages = 100;
+
+function revokeImage(pending: Promise<{ url: string; blob: Blob }>) {
+  pending.then(
+    ({ url }) => URL.revokeObjectURL(url),
+    () => undefined,
+  );
 }
 
 function merge(current: Message[], incoming: Message[]): Message[] {

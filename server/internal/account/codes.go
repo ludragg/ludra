@@ -69,25 +69,34 @@ func (s *Service) deliverCode(
 }
 
 func (s *Service) checkCode(ctx context.Context, userID string, purpose Purpose, code string) (string, error) {
-	key := database.GetCodeParams{UserID: userID, Purpose: string(purpose)}
-	row, err := s.queries.GetCode(ctx, key)
+	row, err := s.queries.TakeCodeAttempt(ctx, database.TakeCodeAttemptParams{
+		UserID:      userID,
+		Purpose:     string(purpose),
+		MaxAttempts: maxCodeAttempts,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrInvalidCode
+		return "", errors.Join(ErrInvalidCode, s.deleteCode(ctx, userID, purpose))
 	}
 	if err != nil {
 		return "", err
 	}
 
-	if time.Now().After(row.ExpiresAt) || row.Attempts >= maxCodeAttempts {
-		return "", errors.Join(ErrInvalidCode, s.deleteCode(ctx, userID, purpose))
-	}
-
 	if subtle.ConstantTimeCompare(hashCode(userID, code), row.CodeHash) != 1 {
-		attempt := database.CountCodeAttemptParams{UserID: userID, Purpose: string(purpose)}
-		return "", errors.Join(ErrInvalidCode, s.queries.CountCodeAttempt(ctx, attempt))
+		return "", ErrInvalidCode
 	}
 
-	return row.Target, s.deleteCode(ctx, userID, purpose)
+	consumed, err := s.queries.ConsumeCode(ctx, database.ConsumeCodeParams{
+		UserID:   userID,
+		Purpose:  string(purpose),
+		CodeHash: row.CodeHash,
+	})
+	if err != nil {
+		return "", err
+	}
+	if consumed != 1 {
+		return "", ErrInvalidCode
+	}
+	return row.Target, nil
 }
 
 func (s *Service) deleteCode(ctx context.Context, userID string, purpose Purpose) error {

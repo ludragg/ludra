@@ -1,16 +1,17 @@
 use crate::failure::Failure;
-use std::path::{Path, PathBuf};
+use crate::release::Installer;
+use std::env;
+use std::path::PathBuf;
 use std::process::Command;
-use std::{env, fs};
 
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Ludra";
 
-pub fn run(installer: &Path) -> Result<(), Failure> {
-    let status = Command::new(installer)
+pub fn run(installer: Installer) -> Result<(), Failure> {
+    let status = Command::new(installer.path())
         .arg("/S")
         .status()
         .map_err(|_| Failure::Install);
-    let _ = fs::remove_file(installer);
+    drop(installer);
     if status?.success() && installed().is_some() {
         Ok(())
     } else {

@@ -185,7 +185,22 @@ impl Target {
         if !shared || process == std::process::id() || !covers(front, &info) {
             return None;
         }
-        executable(front)
+        thread_local! {
+            static LAST: std::cell::RefCell<Option<(isize, u32, Option<String>)>> =
+                const { std::cell::RefCell::new(None) };
+        }
+        let window = front.0 as isize;
+        LAST.with_borrow_mut(|last| {
+            if let Some((known, owner, name)) = last
+                && *known == window
+                && *owner == process
+            {
+                return name.clone();
+            }
+            let name = executable(front);
+            *last = Some((window, process, name.clone()));
+            name
+        })
     }
 }
 

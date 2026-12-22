@@ -24,6 +24,7 @@ export class VoiceRoom {
   #latencies = new Map<string, number>();
   #connecting = new Set<string>();
   #camera: MediaStreamTrack | null = null;
+  #cameraWanted = new Map<string, boolean>();
   #remoteCameras = new Map<string, string>();
   #meter: number | undefined;
   #muted = false;
@@ -36,7 +37,7 @@ export class VoiceRoom {
   }
 
   async start() {
-    const microphone = await Microphone.open();
+    const microphone = await Microphone.open(this.#links.size === 0);
     if (this.#closed) {
       microphone.close();
       throw new Error("closed");
@@ -63,6 +64,8 @@ export class VoiceRoom {
   remove(peerId: string) {
     this.#links.get(peerId)?.close();
     this.#links.delete(peerId);
+    this.#cameraWanted.delete(peerId);
+    this.#microphone?.setIdle(this.#links.size === 0);
     this.#remoteCameras.delete(peerId);
     this.#latencies.delete(peerId);
     this.#setConnecting(peerId, false);
@@ -89,6 +92,11 @@ export class VoiceRoom {
   async setCamera(track: MediaStreamTrack | null) {
     this.#camera = track;
     await Promise.all([...this.#links.values()].map((link) => link.setCamera(track)));
+  }
+
+  setCameraWanted(peerId: string, wanted: boolean) {
+    this.#cameraWanted.set(peerId, wanted);
+    void this.#links.get(peerId)?.setCameraWanted(wanted);
   }
 
   setRemoteCamera(peerId: string, streamId: string) {
@@ -149,6 +157,7 @@ export class VoiceRoom {
     link.onScreen = (stream) => this.onScreen(peerId, stream);
     link.onCamera = (stream) => this.onCamera(peerId, stream);
     link.setRemoteCamera(this.#remoteCameras.get(peerId) ?? "");
+    void link.setCameraWanted(this.#cameraWanted.get(peerId) ?? true);
     if (this.#camera) {
       link.setCamera(this.#camera);
     }
@@ -166,6 +175,7 @@ export class VoiceRoom {
     link.setDeafened(this.#deafened);
     link.setOutputDevice(preferences.values.outputDevice);
     this.#links.set(peerId, link);
+    this.#microphone?.setIdle(false);
     this.#setConnecting(peerId, true);
     return link;
   }

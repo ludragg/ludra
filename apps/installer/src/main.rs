@@ -74,7 +74,7 @@ async fn install(progress: Channel<Step>) -> Result<(), Failure> {
     })
     .await?;
     let _ = progress.send(Step::Installing);
-    tauri::async_runtime::spawn_blocking(move || install::run(&installer))
+    tauri::async_runtime::spawn_blocking(move || install::run(installer))
         .await
         .map_err(|_| Failure::Install)?
 }
@@ -135,6 +135,26 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("failed to run the Ludra setup");
+        .build(tauri::generate_context!())
+        .expect("failed to run the Ludra setup")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                clean_temp();
+            }
+        });
+}
+
+fn clean_temp() {
+    use std::os::windows::process::CommandExt;
+    let folder = std::env::temp_dir().join("ludra-setup");
+    if !folder.is_dir() {
+        return;
+    }
+    let _ = Command::new("cmd")
+        .raw_arg(format!(
+            "/c ping -n 6 127.0.0.1 >nul & rmdir /s /q \"{}\"",
+            folder.display()
+        ))
+        .creation_flags(0x0800_0000)
+        .spawn();
 }

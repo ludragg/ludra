@@ -59,7 +59,7 @@ impl Feed {
                     slot.release();
                     let _ = flags.app.emit(FAILED_EVENT, code);
                 }
-                if desktop.resume().is_err() {
+                if closed(target) || desktop.resume().is_err() {
                     let _ = flags.app.emit(ENDED_EVENT, ());
                 }
             });
@@ -178,6 +178,7 @@ fn run(turn: &Turn, target: Target, flags: &Flags, fps: u32) -> Result<(), &'sta
     if !turn.live() {
         return Ok(());
     }
+    link.drain();
     if link.send(&start).is_err() {
         slot.clear();
         link = connect(turn, fps)?;
@@ -196,7 +197,6 @@ fn run(turn: &Turn, target: Target, flags: &Flags, fps: u32) -> Result<(), &'sta
         if looked.is_none_or(|looked| looked.elapsed() >= LOOK) {
             looked = Some(Instant::now());
             if closed(target) {
-                let _ = flags.app.emit(ENDED_EVENT, ());
                 return Ok(());
             }
             if minimized(target) {
@@ -260,7 +260,10 @@ fn run(turn: &Turn, target: Target, flags: &Flags, fps: u32) -> Result<(), &'sta
         match source.as_mut() {
             Some((frames, capture)) => {
                 capture.deliver(false);
-                if let Some(texture) = frames.read() {
+                if capture.resting() {
+                    alive = Instant::now();
+                    thread::sleep(IDLE);
+                } else if let Some(texture) = frames.read() {
                     alive = Instant::now();
                     arrived = true;
                     silences = 0;

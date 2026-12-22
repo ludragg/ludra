@@ -16,6 +16,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use windows::core::{HSTRING, Interface, Result};
 
 const INTERVAL: Duration = Duration::from_secs(2);
+const QUIET_INTERVAL: Duration = Duration::from_secs(10);
 const ICON_RESOURCE: i32 = -32512;
 const WEBVIEW_PROCESS: &str = "msedgewebview2.exe";
 const MAX_DEPTH: usize = 8;
@@ -53,9 +54,16 @@ fn watch(label: &Label) {
         return;
     };
     let mut owned = HashMap::new();
+    let mut wait = INTERVAL;
     loop {
-        owned = pass(&devices, label, &owned);
-        std::thread::sleep(INTERVAL);
+        let next = pass(&devices, label, &owned);
+        wait = if next == owned {
+            (wait * 2).min(QUIET_INTERVAL)
+        } else {
+            INTERVAL
+        };
+        owned = next;
+        std::thread::sleep(wait);
     }
 }
 

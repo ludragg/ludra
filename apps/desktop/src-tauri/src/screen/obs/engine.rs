@@ -25,6 +25,7 @@ const ARGUMENTS: [&str; 5] = [
 ];
 const SETTINGS: &str = "[General]
 FirstRun=true
+Language=en-US
 
 [Basic]
 Profile=Ludra

@@ -66,13 +66,17 @@ ORDER BY message_id, position;
 -- name: LockUploads :exec
 SELECT pg_advisory_xact_lock(hashtext(sqlc.arg(user_id)::text));
 
--- name: CountRecentPhotos :one
+-- name: CountRecentGifs :one
 SELECT count(*)::int
-FROM images i
-JOIN messages m ON m.id = i.message_id
-WHERE m.sender_id = sqlc.arg(user_id)::uuid
-  AND i.role = 'photo'
-  AND i.created_at > now() - interval '24 hours';
+FROM gif_sends
+WHERE user_id = sqlc.arg(user_id)::uuid
+  AND sent_at > now() - interval '24 hours';
+
+-- name: RecordGifSend :exec
+INSERT INTO gif_sends (user_id) VALUES (sqlc.arg(user_id)::uuid);
+
+-- name: PruneGifSends :exec
+DELETE FROM gif_sends WHERE sent_at < now() - interval '24 hours';
 
 -- name: ExpireImages :execrows
 UPDATE images SET data = ''::bytea, expired = true

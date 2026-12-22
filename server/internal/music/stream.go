@@ -114,11 +114,23 @@ func (c *Client) stream(ctx context.Context, id string) (cachedStream, error) {
 	if c.fetcher == nil {
 		return cachedStream{}, ErrUnavailable
 	}
-	value, err, _ := c.streamWork.Do(id, func() (any, error) {
+	result := c.streamWork.DoChan(id, func() (any, error) {
 		return c.fetchStream(context.WithoutCancel(ctx), id)
 	})
-	fresh, _ := value.(cachedStream)
-	return fresh, err
+	select {
+	case done := <-result:
+		fresh, _ := done.Val.(cachedStream)
+		return fresh, done.Err
+	case <-ctx.Done():
+		return cachedStream{}, ErrUnavailable
+	}
+}
+
+func (c *Client) KnownStream(id string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.streams[id]
+	return ok && time.Now().Before(entry.expires)
 }
 
 func (c *Client) fetchStream(ctx context.Context, id string) (cachedStream, error) {
@@ -139,7 +151,7 @@ func (c *Client) fetchStream(ctx context.Context, id string) (cachedStream, erro
 	fresh.expires = time.Now().Add(streamTTL)
 	c.mu.Lock()
 	if len(c.streams) >= streamMax {
-		clear(c.streams)
+		c.evictStreamsLocked()
 	}
 	c.streams[id] = fresh
 	c.mu.Unlock()
@@ -381,4 +393,21 @@ func streamTitle(title, fallback string) string {
 		return cleaned
 	}
 	return cleanText(fallback, 200)
+}
+
+func (c *Client) evictStreamsLocked() {
+	now := time.Now()
+	oldest, at := "", time.Time{}
+	for id, entry := range c.streams {
+		if now.After(entry.expires) {
+			delete(c.streams, id)
+			continue
+		}
+		if oldest == "" || entry.expires.Before(at) {
+			oldest, at = id, entry.expires
+		}
+	}
+	if len(c.streams) >= streamMax {
+		delete(c.streams, oldest)
+	}
 }

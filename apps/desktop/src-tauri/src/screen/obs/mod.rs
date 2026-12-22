@@ -58,10 +58,14 @@ impl Slot {
     }
 
     fn launch(&self, fps: u32) -> Result<(), &'static str> {
-        let process = engine::launch(fps)?;
-        if let Ok(mut engine) = self.engine.lock() {
-            *engine = Some(process);
+        let mut engine = self.engine.lock().map_err(|_| "blocked")?;
+        if engine
+            .as_mut()
+            .is_some_and(|process| matches!(process.try_wait(), Ok(None)))
+        {
+            return Ok(());
         }
+        *engine = Some(engine::launch(fps)?);
         Ok(())
     }
 

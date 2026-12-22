@@ -120,7 +120,8 @@
     position: fixed;
     inset: 32px 0 0;
     z-index: 50;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     display: flex;
     background: var(--dark-background-color);
   }

@@ -163,6 +163,10 @@ func (s *Service) EditMessage(ctx context.Context, userID, messageID, content st
 		if err != nil {
 			return err
 		}
+		excerpt := database.SetReplyExcerptsParams{ReplyTo: messageID, Excerpt: truncate(content, maxExcerptLength)}
+		if err := q.SetReplyExcerpts(ctx, excerpt); err != nil {
+			return err
+		}
 		return q.DeletePreviewImage(ctx, messageID)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -203,6 +207,9 @@ func (s *Service) DeleteMessage(ctx context.Context, userID, messageID string) (
 		return Deletion{}, ErrMessageForbidden
 	}
 
+	if err := s.queries.SetReplyExcerpts(ctx, database.SetReplyExcerptsParams{ReplyTo: messageID, Excerpt: ""}); err != nil {
+		return Deletion{}, err
+	}
 	if err := s.queries.DeleteMessage(ctx, messageID); err != nil {
 		return Deletion{}, err
 	}
@@ -345,6 +352,26 @@ func (s *Service) FinishCallMessage(ctx context.Context, id, outcome string, dur
 	})
 }
 
-func (s *Service) CloseStaleCalls(ctx context.Context) error {
-	return s.queries.CloseStaleCalls(ctx)
+type OngoingCall struct {
+	MessageID      string
+	ConversationID string
+	StartedAt      time.Time
+	Group          bool
+}
+
+func (s *Service) OngoingCalls(ctx context.Context) ([]OngoingCall, error) {
+	rows, err := s.queries.ListOngoingCalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	calls := make([]OngoingCall, 0, len(rows))
+	for _, row := range rows {
+		calls = append(calls, OngoingCall{
+			MessageID:      row.ID,
+			ConversationID: row.ConversationID,
+			StartedAt:      row.CreatedAt,
+			Group:          row.Grouped,
+		})
+	}
+	return calls, nil
 }

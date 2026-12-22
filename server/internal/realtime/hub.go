@@ -49,8 +49,10 @@ func (h *hub) register(userID string, s *session, chosen protocol.Presence) (app
 	if h.sessions[userID] == nil {
 		h.sessions[userID] = make(map[*session]struct{})
 	}
+	if len(h.sessions[userID]) == 0 {
+		h.chosen[userID] = chosen
+	}
 	h.sessions[userID][s] = struct{}{}
-	h.chosen[userID] = chosen
 	return !before && h.visible(userID)
 }
 

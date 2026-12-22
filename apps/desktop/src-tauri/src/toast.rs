@@ -1,9 +1,10 @@
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, State,
-    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 use crate::{front, popup};
@@ -28,6 +29,7 @@ pub struct Toast {
 #[derive(Default)]
 pub struct ToastState {
     queue: Mutex<Vec<Toast>>,
+    closing: AtomicBool,
 }
 
 #[cfg(windows)]
@@ -55,6 +57,9 @@ pub async fn toast_push<R: Runtime>(
     }
     let mut queue = state.queue.lock().map_err(|error| error.to_string())?;
     queue.push(toast);
+    if state.closing.load(Ordering::Acquire) {
+        return Ok(());
+    }
     match app.get_webview_window(LABEL) {
         Some(window) => window.emit("toast", ()).map_err(|error| error.to_string()),
         None => create(&app).map(|_| ()),
@@ -76,7 +81,11 @@ pub async fn toast_layout<R: Runtime>(
     let queue = state.queue.lock().map_err(|error| error.to_string())?;
     if height <= 0.0 {
         if queue.is_empty() {
-            return window.destroy().map_err(|error| error.to_string());
+            state.closing.store(true, Ordering::Release);
+            return window.destroy().map_err(|error| {
+                state.closing.store(false, Ordering::Release);
+                error.to_string()
+            });
         }
         return window.emit("toast", ()).map_err(|error| error.to_string());
     }
@@ -122,5 +131,25 @@ fn create<R: Runtime>(app: &AppHandle<R>) -> Result<WebviewWindow<R>, String> {
         .skip_taskbar(true)
         .always_on_top(true)
         .focusable(false);
-    popup::create(builder).map_err(|error| error.to_string())
+    let window = popup::create(builder).map_err(|error| error.to_string())?;
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            reopen(handle.clone());
+        }
+    });
+    Ok(window)
+}
+
+fn reopen<R: Runtime>(app: AppHandle<R>) {
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<ToastState>();
+        let Ok(queue) = state.queue.lock() else {
+            return;
+        };
+        state.closing.store(false, Ordering::Release);
+        if !queue.is_empty() && app.get_webview_window(LABEL).is_none() {
+            let _ = create(&app);
+        }
+    });
 }

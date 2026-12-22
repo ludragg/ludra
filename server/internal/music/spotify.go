@@ -16,6 +16,7 @@ const (
 	maxSpotify        = 100
 	spotifyWorkers    = 16
 	spotifyMatchTTL   = 24 * time.Hour
+	spotifyMissTTL    = 10 * time.Minute
 	spotifyMatchMax   = 4000
 	spotifyCandidates = 5
 	spotifySlack      = 15
@@ -103,7 +104,7 @@ func (c *Client) Spotify(ctx context.Context, link SpotifyLink) ([]TrackInfo, er
 	if err != nil {
 		return nil, err
 	}
-	matched := c.matchSpotify(ctx, tracks)
+	matched := c.matchSpotify(ctx, tracks, len(tracks) == 1)
 	if len(matched) == 0 {
 		if ctx.Err() != nil {
 			return nil, ErrUnavailable
@@ -111,9 +112,7 @@ func (c *Client) Spotify(ctx context.Context, link SpotifyLink) ([]TrackInfo, er
 		return nil, ErrNotFound
 	}
 	c.remember(matched)
-	if len(matched) == len(tracks) {
-		c.storePlaylist(link.key(), matched)
-	}
+	c.storePlaylist(link.key(), matched)
 	return matched, nil
 }
 
@@ -187,7 +186,7 @@ func (c *Client) spotifyTracks(ctx context.Context, link SpotifyLink) ([]spotify
 	return named, nil
 }
 
-func (c *Client) matchSpotify(ctx context.Context, tracks []spotifyTrack) []TrackInfo {
+func (c *Client) matchSpotify(ctx context.Context, tracks []spotifyTrack, fallback bool) []TrackInfo {
 	results := make([]TrackInfo, len(tracks))
 	found := make([]bool, len(tracks))
 	slots := make(chan struct{}, spotifyWorkers)
@@ -206,8 +205,11 @@ func (c *Client) matchSpotify(ctx context.Context, tracks []spotifyTrack) []Trac
 				return
 			}
 			defer func() { <-slots }()
-			info, ok, err := c.matchSpotifyTrack(ctx, track)
+			info, ok, err := c.matchSpotifyTrack(ctx, track, fallback)
 			if err != nil {
+				if ctx.Err() == nil {
+					c.storeSpotifyMiss(track.uri)
+				}
 				return
 			}
 			results[i], found[i] = info, ok
@@ -224,13 +226,13 @@ func (c *Client) matchSpotify(ctx context.Context, tracks []spotifyTrack) []Trac
 	return matched
 }
 
-func (c *Client) matchSpotifyTrack(ctx context.Context, track spotifyTrack) (TrackInfo, bool, error) {
+func (c *Client) matchSpotifyTrack(ctx context.Context, track spotifyTrack, fallback bool) (TrackInfo, bool, error) {
 	query := track.title
 	if artist, _, _ := strings.Cut(track.artists, ","); strings.TrimSpace(artist) != "" {
 		query = strings.TrimSpace(artist) + " - " + track.title
 	}
 	candidates, err := c.searchWeb(ctx, query)
-	if err != nil && c.apiKey != "" && !errors.Is(err, context.Canceled) && ctx.Err() == nil {
+	if err != nil && fallback && c.apiKey != "" && !errors.Is(err, context.Canceled) && ctx.Err() == nil {
 		candidates, err = c.searchDataAPI(ctx, query)
 	}
 	if err != nil {
@@ -295,4 +297,13 @@ func (c *Client) storeSpotifyMatch(uri string, info TrackInfo, found bool) {
 		clear(c.spotifyMatches)
 	}
 	c.spotifyMatches[uri] = spotifyMatch{info: info, found: found, expires: time.Now().Add(spotifyMatchTTL)}
+}
+
+func (c *Client) storeSpotifyMiss(uri string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.spotifyMatches) >= spotifyMatchMax {
+		clear(c.spotifyMatches)
+	}
+	c.spotifyMatches[uri] = spotifyMatch{expires: time.Now().Add(spotifyMissTTL)}
 }

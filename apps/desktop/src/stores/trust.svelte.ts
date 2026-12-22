@@ -6,6 +6,8 @@ type Sealed = { d: string; s: string };
 
 const signedKinds = new Set([SignalKind.OFFER, SignalKind.ANSWER, SignalKind.STREAM_OFFER, SignalKind.STREAM_ANSWER]);
 
+export class KeyChangedError extends Error {}
+
 function pinsKey(userId: string): string {
   return `ludra.pins.${userId}`;
 }
@@ -64,7 +66,7 @@ class TrustStore {
     return JSON.stringify({ d: payload, s: proof } satisfies Sealed);
   }
 
-  async open(callId: string, peerId: string, kind: SignalKind, payload: string): Promise<string> {
+  async open(callId: string, peerId: string, kind: SignalKind, payload: string, strict = false): Promise<string> {
     if (!signedKinds.has(kind)) {
       return payload;
     }
@@ -74,13 +76,21 @@ class TrustStore {
     }
     const statement = this.#statement(callId, peerId, this.#selfId, kind, sealed.d);
     if (this.#keys.has(peerId) && (await this.#verify(peerId, statement, sealed.s))) {
-      return sealed.d;
+      return this.#trusted(peerId, sealed.d, strict);
     }
     await this.prepare([peerId]);
     if (await this.#verify(peerId, statement, sealed.s)) {
-      return sealed.d;
+      return this.#trusted(peerId, sealed.d, strict);
     }
     throw new Error("invalid signature");
+  }
+
+  #trusted(peerId: string, data: string, strict: boolean): string {
+    const pinned = this.#pins[peerId];
+    if (strict && pinned && pinned !== this.#keys.get(peerId)) {
+      throw new KeyChangedError("key changed");
+    }
+    return data;
   }
 
   async #verify(peerId: string, statement: string, proof: string): Promise<boolean> {

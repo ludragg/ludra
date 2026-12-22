@@ -26,6 +26,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (current && event.key === "Escape") {
+      event.preventDefault();
       event.stopPropagation();
       imageMenu.close();
     }

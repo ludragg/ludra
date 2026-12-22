@@ -21,6 +21,7 @@ const (
 	cacheTTL     = time.Hour
 	cacheSize    = 512
 	parallel     = 4
+	perHost      = 2
 	userAgent    = "Mozilla/5.0 (compatible; LudraBot/1.0; +https://github.com/ludragg/ludra)"
 )
 
@@ -45,6 +46,37 @@ type Fetcher struct {
 	slots  chan struct{}
 	mu     sync.Mutex
 	cache  map[string]cached
+	hosts  map[string]int
+}
+
+func (f *Fetcher) Cached(rawURL string) bool {
+	_, ok := f.cached(rawURL)
+	return ok
+}
+
+func (f *Fetcher) enterHost(rawURL string) (string, bool) {
+	target, err := url.Parse(rawURL)
+	if err != nil {
+		return "", false
+	}
+	host := strings.TrimPrefix(strings.ToLower(target.Hostname()), "www.")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.hosts[host] >= perHost {
+		return "", false
+	}
+	f.hosts[host]++
+	return host, true
+}
+
+func (f *Fetcher) leaveHost(host string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.hosts[host] <= 1 {
+		delete(f.hosts, host)
+		return
+	}
+	f.hosts[host]--
 }
 
 func New() *Fetcher {
@@ -70,6 +102,7 @@ func New() *Fetcher {
 		},
 		slots: make(chan struct{}, parallel),
 		cache: map[string]cached{},
+		hosts: map[string]int{},
 	}
 }
 
@@ -77,6 +110,12 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string) (Preview, bool) {
 	if entry, ok := f.cached(rawURL); ok {
 		return entry.preview, entry.ok
 	}
+
+	host, ok := f.enterHost(rawURL)
+	if !ok {
+		return Preview{}, false
+	}
+	defer f.leaveHost(host)
 
 	select {
 	case f.slots <- struct{}{}:
@@ -160,7 +199,7 @@ func (f *Fetcher) get(ctx context.Context, address string, limit int64, accept s
 func (f *Fetcher) read(req *http.Request, limit int64, accept string) ([]byte, *url.URL, error) {
 	res, err := f.client.Do(req)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, withoutQuery(err)
 	}
 	defer res.Body.Close()
 
@@ -283,4 +322,18 @@ func bareHost(target *url.URL) string {
 
 func allowedScheme(target *url.URL) bool {
 	return target.Scheme == "http" || target.Scheme == "https"
+}
+
+func withoutQuery(err error) error {
+	var failure *url.Error
+	if !errors.As(err, &failure) {
+		return err
+	}
+	if parsed, parseErr := url.Parse(failure.URL); parseErr == nil {
+		parsed.RawQuery = ""
+		failure.URL = parsed.String()
+	} else {
+		failure.URL = ""
+	}
+	return failure
 }

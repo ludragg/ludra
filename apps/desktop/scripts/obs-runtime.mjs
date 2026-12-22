@@ -34,6 +34,17 @@ async function download(folder) {
   return folder;
 }
 
+const unused = new Set(["datachannel.dll", "libobs-opengl.dll", "obs-nvenc-test.exe", "obs-qsv-test.exe"]);
+
+function wanted(path) {
+  const parts = path.replaceAll("\\", "/").split("/");
+  const name = parts.at(-1);
+  if (name.endsWith(".pdb") || unused.has(name) || parts.includes("luma_wipes")) {
+    return false;
+  }
+  return !(parts.at(-2) === "locale" && name.endsWith(".ini") && name !== "en-US.ini");
+}
+
 function replace(source, target) {
   try {
     copyFileSync(source, target);
@@ -65,7 +76,7 @@ async function addObs() {
     rmSync(output, { recursive: true, force: true });
     mkdirSync(output, { recursive: true });
     for (const part of parts) {
-      cpSync(join(source, part), join(output, part), { recursive: true, filter: (path) => !path.endsWith(".pdb") });
+      cpSync(join(source, part), join(output, part), { recursive: true, filter: wanted });
     }
     writeFileSync(join(output, "portable_mode.txt"), "");
     writeFileSync(

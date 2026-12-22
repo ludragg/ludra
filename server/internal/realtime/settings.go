@@ -12,7 +12,7 @@ func (s *session) verifyTwoFactor(ctx context.Context, req *protocol.VerifyTwoFa
 	if challenge == nil {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_CODE, "no pending sign in")
 	}
-	if !s.guard.allowCodeCheck(s.ip, challenge.Email) {
+	if !s.guard.allowTwoFactor(s.ip, challenge.UserID) {
 		return tooManyRequests()
 	}
 
