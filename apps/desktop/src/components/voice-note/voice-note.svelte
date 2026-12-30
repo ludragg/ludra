@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sliderDrag } from "@/helpers/slider-drag";
   import { valueTip } from "@/helpers/value-tip";
   import FolderButton from "@/components/folder-button/folder-button.svelte";
   import { audioDuration } from "@/helpers/audio-duration";
@@ -268,6 +269,7 @@
       disabled={!source}
       aria-label={t("chat.volume")}
       {@attach valueTip()}
+      {@attach sliderDrag()}
       oninput={changeVolume}
     />
   </div>
@@ -411,7 +413,7 @@
   .voice-note__range {
     --fill: 0%;
     width: 0;
-    height: 16px;
+    height: 28px;
     margin: 0;
     appearance: none;
     background: transparent;
@@ -423,7 +425,8 @@
   }
 
   .voice-note__volume:hover .voice-note__range:not(:disabled),
-  .voice-note__range:focus-visible {
+  .voice-note__range:focus-visible,
+  .voice-note__range:global([data-dragging]) {
     width: 64px;
     margin-left: 4px;
     opacity: 1;

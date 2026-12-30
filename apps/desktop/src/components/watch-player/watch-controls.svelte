@@ -171,7 +171,7 @@
       visibility 0s linear 0s;
   }
 
-  .watch-controls--hidden {
+  .watch-controls--hidden:not(:has(:global([data-dragging]))) {
     visibility: hidden;
     opacity: 0;
     pointer-events: none;

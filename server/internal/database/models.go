@@ -62,6 +62,7 @@ type GithubLink struct {
 	CheckedAt time.Time
 	CreatedAt time.Time
 	Pioneer   bool
+	Stargazer bool
 }
 
 type GroupAvatar struct {

@@ -66,6 +66,10 @@
   }
 
   const names = $derived(new Set(people.map(({ username }) => username.toLowerCase())));
+  const spans = $derived(markup(content, names));
+  const spaced = $derived(
+    spans.some((span, index) => span.mention && spans[index + 1]?.text === " " && spans[index + 2]?.mention),
+  );
 
   function sync() {
     if (mirror && input) {
@@ -349,10 +353,9 @@
         {/if}
       </div>
       <label for="message" class="sr-only">{t("chat.message")}</label>
-      <div class="chat-composer__field">
+      <div class="chat-composer__field" class:chat-composer__field--spaced={spaced}>
         <div class="chat-composer__text chat-composer__mirror" aria-hidden="true" bind:this={mirror}>
-          {#each markup(content, names) as span}{#if span.mention}<span class="chat-composer__highlight"
-                >{span.text}</span
+          {#each spans as span}{#if span.mention}<span class="chat-composer__highlight">{span.text}</span
               >{:else}{span.text}{/if}{/each}{"\u200b"}
         </div>
         <textarea
@@ -673,6 +676,10 @@
     scrollbar-gutter: stable;
   }
 
+  .chat-composer__field--spaced .chat-composer__text {
+    word-spacing: 1.5px;
+  }
+
   .chat-composer__mirror {
     position: absolute;
     inset: 0;
@@ -682,8 +689,8 @@
   }
 
   .chat-composer__highlight {
-    padding: 1px 3px;
-    margin: -1px -3px;
+    padding: 1px;
+    margin: -1px;
     border-radius: 4px;
     background: color-mix(in srgb, var(--brand-color) 22%, transparent);
     color: color-mix(in srgb, var(--brand-color) 45%, #ffffff);

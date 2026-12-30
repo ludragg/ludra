@@ -21,7 +21,7 @@ func (q *Queries) DeleteGitHubLink(ctx context.Context, userID string) error {
 }
 
 const getGitHubLink = `-- name: GetGitHubLink :one
-SELECT user_id, github_id, login, developer, bug_hunter, checked_at, created_at, pioneer FROM github_links
+SELECT user_id, github_id, login, developer, bug_hunter, checked_at, created_at, pioneer, stargazer FROM github_links
 WHERE user_id = $1
 `
 
@@ -37,12 +37,13 @@ func (q *Queries) GetGitHubLink(ctx context.Context, userID string) (GithubLink,
 		&i.CheckedAt,
 		&i.CreatedAt,
 		&i.Pioneer,
+		&i.Stargazer,
 	)
 	return i, err
 }
 
 const listStaleGitHubLinks = `-- name: ListStaleGitHubLinks :many
-SELECT user_id, github_id, login, developer, bug_hunter, checked_at, created_at, pioneer FROM github_links
+SELECT user_id, github_id, login, developer, bug_hunter, checked_at, created_at, pioneer, stargazer FROM github_links
 WHERE checked_at < $1
 ORDER BY checked_at
 LIMIT $2
@@ -71,6 +72,7 @@ func (q *Queries) ListStaleGitHubLinks(ctx context.Context, arg ListStaleGitHubL
 			&i.CheckedAt,
 			&i.CreatedAt,
 			&i.Pioneer,
+			&i.Stargazer,
 		); err != nil {
 			return nil, err
 		}
@@ -98,14 +100,15 @@ func (q *Queries) PostponeGitHubCheck(ctx context.Context, arg PostponeGitHubChe
 }
 
 const saveGitHubLink = `-- name: SaveGitHubLink :exec
-INSERT INTO github_links (user_id, github_id, login, developer, bug_hunter, pioneer, checked_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO github_links (user_id, github_id, login, developer, bug_hunter, pioneer, stargazer, checked_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (user_id) DO UPDATE SET
     github_id = EXCLUDED.github_id,
     login = EXCLUDED.login,
     developer = EXCLUDED.developer,
     bug_hunter = EXCLUDED.bug_hunter,
     pioneer = EXCLUDED.pioneer,
+    stargazer = EXCLUDED.stargazer,
     checked_at = EXCLUDED.checked_at
 `
 
@@ -116,6 +119,7 @@ type SaveGitHubLinkParams struct {
 	Developer bool
 	BugHunter bool
 	Pioneer   bool
+	Stargazer bool
 	CheckedAt time.Time
 }
 
@@ -127,13 +131,14 @@ func (q *Queries) SaveGitHubLink(ctx context.Context, arg SaveGitHubLinkParams) 
 		arg.Developer,
 		arg.BugHunter,
 		arg.Pioneer,
+		arg.Stargazer,
 		arg.CheckedAt,
 	)
 	return err
 }
 
 const updateGitHubLink = `-- name: UpdateGitHubLink :execrows
-UPDATE github_links SET login = $3, developer = $4, bug_hunter = $5, pioneer = $6, checked_at = now()
+UPDATE github_links SET login = $3, developer = $4, bug_hunter = $5, pioneer = $6, stargazer = $7, checked_at = now()
 WHERE user_id = $1 AND github_id = $2
 `
 
@@ -144,6 +149,7 @@ type UpdateGitHubLinkParams struct {
 	Developer bool
 	BugHunter bool
 	Pioneer   bool
+	Stargazer bool
 }
 
 func (q *Queries) UpdateGitHubLink(ctx context.Context, arg UpdateGitHubLinkParams) (int64, error) {
@@ -154,6 +160,7 @@ func (q *Queries) UpdateGitHubLink(ctx context.Context, arg UpdateGitHubLinkPara
 		arg.Developer,
 		arg.BugHunter,
 		arg.Pioneer,
+		arg.Stargazer,
 	)
 	if err != nil {
 		return 0, err

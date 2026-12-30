@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends string">
+  import Hint from "@/components/hint/hint.svelte";
+
   type Option = { value: T; label: string; display?: string; locked?: string };
 
   let {
@@ -80,13 +82,7 @@
   {#if hint}
     <div class="select__heading">
       {@render caption()}
-      <button type="button" class="select__hint" aria-label={hint} data-tooltip={hint}>
-        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
-          <circle cx="7" cy="7" r="6.5" />
-          <path d="M5.25 5.3a1.75 1.75 0 1 1 2.6 1.53c-.55.32-.85.62-.85 1.22" stroke-width="1.3" />
-          <path d="M7 10.15h.01" stroke-width="1.7" />
-        </svg>
-      </button>
+      <Hint text={hint} />
     </div>
   {:else}
     {@render caption()}
@@ -182,22 +178,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-
-  .select__hint {
-    width: 14px;
-    height: 14px;
-    padding: 0;
-    display: flex;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--subtle-color);
-    cursor: help;
-  }
-
-  .select__hint:hover {
-    color: var(--muted-color);
   }
 
   .select__control {

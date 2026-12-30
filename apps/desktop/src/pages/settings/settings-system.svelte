@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Checkbox, Select } from "@/components";
+  import Hint from "@/components/hint/hint.svelte";
   import { localeTag, locales, t } from "@/i18n";
   import { syncAutostart, syncTray } from "@/services/desktop";
   import { setDirectCalls } from "@/stores/direct-calls";
@@ -64,21 +65,21 @@
 
   <SettingsGroup title={t("settings.downloads")}>
     <div class="settings-system__downloads">
-      <span class="settings-system__label" id="download-folder">{t("settings.downloadFolder")}</span>
+      <div class="settings-system__heading">
+        <span class="settings-system__label" id="download-folder">{t("settings.downloadFolder")}</span>
+        <Hint text={t("settings.voiceFolderHint")} />
+      </div>
       <div class="settings-system__folder">
         <span class="settings-system__path" aria-labelledby="download-folder" data-tooltip={folder}>{folder}</span>
         <Button theme="outline" size="small" onclick={changeFolder}>{t("settings.changeFolder")}</Button>
         <Button theme="outline" size="small" onclick={restoreFolder}>{t("settings.defaultFolder")}</Button>
       </div>
-      <span class="settings-system__hint">{t("settings.voiceFolderHint")}</span>
       <Checkbox
         label={t("settings.askDownloadLocation")}
+        hint={t("settings.askDownloadLocationHint")}
         checked={preferences.values.askDownloadLocation}
         onchange={(checked) => preferences.set("askDownloadLocation", checked)}
       />
-      <span class="settings-system__hint settings-system__hint--indented">
-        {t("settings.askDownloadLocationHint")}
-      </span>
       <Checkbox
         label={t("settings.autoDownload")}
         checked={preferences.values.autoDownload}
@@ -94,8 +95,12 @@
 
   <SettingsGroup title={t("settings.connection")}>
     <div class="settings-system__connection">
-      <Checkbox label={t("settings.directCalls")} checked={preferences.values.directCalls} onchange={setDirectCalls} />
-      <span class="settings-system__hint">{t("settings.directCallsHint")}</span>
+      <Checkbox
+        label={t("settings.directCalls")}
+        hint={t("settings.directCallsHint")}
+        checked={preferences.values.directCalls}
+        onchange={setDirectCalls}
+      />
       <Checkbox
         sub
         label={t("settings.directDownloads")}
@@ -137,9 +142,14 @@
     gap: 6px;
   }
 
-  .settings-system__hint {
-    font-size: var(--small-font-size);
-    color: var(--subtle-color);
+  .settings-system__heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .settings-system__heading > :global(.hint) {
+    translate: 0 1px;
   }
 
   .settings-system__downloads {
@@ -150,6 +160,7 @@
 
   .settings-system__label {
     font-size: 13px;
+    line-height: 20px;
     color: var(--muted-color);
   }
 
@@ -173,10 +184,6 @@
     color: var(--muted-color);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .settings-system__hint--indented {
-    margin: -4px 0 4px 32px;
   }
 
   .settings-system__limit {

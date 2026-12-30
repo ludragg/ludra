@@ -119,7 +119,7 @@
 
   .sidebar-profile__identity {
     min-width: 0;
-    margin: -4px;
+    margin: -4px -1px -4px -4px;
     padding: 4px;
     flex-grow: 1;
     display: flex;

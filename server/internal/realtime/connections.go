@@ -95,6 +95,7 @@ func connectionsFrame(gh github.State, st steam.State) *protocol.ServerFrame {
 			Developer: gh.Link.Developer,
 			BugHunter: gh.Link.BugHunter,
 			Pioneer:   gh.Link.Pioneer,
+			Stargazer: gh.Link.Stargazer,
 		}
 	}
 	if gh.Code != nil {

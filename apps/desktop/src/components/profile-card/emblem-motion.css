@@ -1,0 +1,589 @@
+@property --emblem-x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --emblem-y {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --emblem-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --emblem-width {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --emblem-height {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --emblem-opacity {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+[class*="emblem-part"] {
+  transform: translate(var(--emblem-x), var(--emblem-y)) rotate(var(--emblem-angle))
+    scale(var(--emblem-width), var(--emblem-height));
+  opacity: var(--emblem-opacity);
+}
+[class*="emblem-part--claw"] {
+  transform: rotate(calc(-1 * var(--claw-tilt))) scale(var(--emblem-width), var(--emblem-height))
+    rotate(var(--claw-tilt));
+}
+.emblem-part--claw-1 {
+  --claw-tilt: 25deg;
+  transform-origin: 0.8px 3px;
+}
+.emblem-part--claw-2 {
+  --claw-tilt: 21deg;
+  transform-origin: 8.6px 1px;
+}
+.emblem-part--claw-3 {
+  --claw-tilt: 17.5deg;
+  transform-origin: 16.6px 2px;
+}
+.emblem-part--eye-ball {
+  transform-origin: 12px 14px;
+}
+.emblem-part--fire-in {
+  transform-origin: 12px 22px;
+}
+.emblem-part--egg-all {
+  transform-origin: 12px 22.5px;
+}
+.emblem-part--egg-eyes {
+  transform-origin: 12px 11.2px;
+}
+.emblem-part--star-body {
+  transform-origin: 12px 8.8px;
+}
+.emblem-part--star-glint {
+  --emblem-opacity: 0;
+}
+.emblem-part--star-g1 {
+  transform-origin: 21px 3px;
+}
+.emblem-part--star-g2 {
+  transform-origin: 3px 3px;
+}
+.profile-emblem--playing .emblem-part--eye-brow {
+  animation: emblem-eye-brow 3.36s;
+}
+.profile-emblem--playing .emblem-part--eye-ball {
+  animation: emblem-eye-ball 3.36s;
+}
+.profile-emblem--playing .emblem-part--eye-pupil {
+  animation: emblem-eye-pupil 3.36s;
+}
+.profile-emblem--playing .emblem-part--eye-lid {
+  animation: emblem-eye-lid 3.36s;
+}
+@keyframes emblem-eye-brow {
+  0%,
+  9.5% {
+    --emblem-y: 0px;
+  }
+  20.2%,
+  25% {
+    --emblem-y: 5px;
+  }
+  36.9%,
+  47.6% {
+    --emblem-y: 0px;
+  }
+  51.2% {
+    --emblem-y: 5px;
+  }
+  57.1%,
+  100% {
+    --emblem-y: 0px;
+  }
+}
+@keyframes emblem-eye-ball {
+  0%,
+  9.5% {
+    --emblem-opacity: 1;
+    --emblem-height: 1;
+  }
+  15.5% {
+    --emblem-opacity: 1;
+    --emblem-height: 0.45;
+  }
+  17.9%,
+  27.4% {
+    --emblem-opacity: 0;
+    --emblem-height: 0.25;
+  }
+  29.8% {
+    --emblem-opacity: 1;
+    --emblem-height: 0.45;
+  }
+  36.9%,
+  47.6% {
+    --emblem-opacity: 1;
+    --emblem-height: 1;
+  }
+  49.5% {
+    --emblem-opacity: 1;
+    --emblem-height: 0.45;
+  }
+  50.5%,
+  52.1% {
+    --emblem-opacity: 0;
+    --emblem-height: 0.25;
+  }
+  53.6% {
+    --emblem-opacity: 1;
+    --emblem-height: 0.45;
+  }
+  57.1%,
+  100% {
+    --emblem-opacity: 1;
+    --emblem-height: 1;
+  }
+}
+@keyframes emblem-eye-lid {
+  0%,
+  9.5% {
+    --emblem-y: 0px;
+  }
+  20.2%,
+  25% {
+    --emblem-y: -3.4px;
+  }
+  36.9%,
+  47.6% {
+    --emblem-y: 0px;
+  }
+  51.2% {
+    --emblem-y: -3.4px;
+  }
+  57.1%,
+  100% {
+    --emblem-y: 0px;
+  }
+}
+@keyframes emblem-eye-pupil {
+  0%,
+  57.1% {
+    --emblem-x: 0px;
+  }
+  65.5%,
+  73.8% {
+    --emblem-x: -2.4px;
+  }
+  82.1%,
+  91.7% {
+    --emblem-x: 2.4px;
+  }
+  100% {
+    --emblem-x: 0px;
+  }
+}
+.profile-emblem--playing .emblem-part--fire-out {
+  animation: emblem-fire-out 1.6s ease-in-out 2;
+}
+.profile-emblem--playing .emblem-part--fire-mid {
+  animation: emblem-fire-mid 1.6s ease-in-out 2;
+}
+.profile-emblem--playing .emblem-part--fire-in {
+  animation: emblem-fire-in 0.8s ease-in-out 4;
+}
+@keyframes emblem-fire-out {
+  0%,
+  100% {
+    d: path("M12.5 1L17.5 7.5L16.5 11L20.5 8.5L21 15.5L16.5 22.5L7.5 22.5L3 15.5L4.5 8L8 12L7.5 6.5Z");
+  }
+  25% {
+    d: path("M14.2 2.2L17 8L16.8 11.6L21.2 6.8L21 15.5L16.5 22.5L7.5 22.5L3 15.5L3.6 9.4L7.6 12.4L6.6 5Z");
+  }
+  50% {
+    d: path("M11 0.6L16.6 7.2L16.2 10.6L19.8 9.8L21 15.5L16.5 22.5L7.5 22.5L3 15.5L5 6.6L8.2 11.6L8.4 7.4Z");
+  }
+  75% {
+    d: path("M12 2.4L17.8 8L16.6 11.4L21 7.4L21 15.5L16.5 22.5L7.5 22.5L3 15.5L3.8 8.8L7.8 12.2L7 5.4Z");
+  }
+}
+@keyframes emblem-fire-mid {
+  0%,
+  100% {
+    d: path("M12.5 8L16.8 14L15.5 20L12 22.5L8.5 20L7.2 14.5L10.2 15.2Z");
+  }
+  30% {
+    d: path("M11.2 9.4L16.4 13.2L15.5 20L12 22.5L8.5 20L7.8 13.2L10 15.4Z");
+  }
+  65% {
+    d: path("M13.6 7.4L17 14.8L15.5 20L12 22.5L8.5 20L6.8 15.2L10.6 14.8Z");
+  }
+}
+@keyframes emblem-fire-in {
+  0%,
+  100% {
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  50% {
+    --emblem-width: 0.88;
+    --emblem-height: 1.16;
+  }
+}
+.profile-emblem--playing [class*="emblem-part--claw"] {
+  animation: emblem-claw 2.18s;
+}
+@keyframes emblem-claw {
+  0%,
+  12.5% {
+    --emblem-width: 1;
+    --emblem-height: 1;
+    animation-timing-function: ease-in-out;
+  }
+  31.2%,
+  71.9% {
+    --emblem-width: 0.9;
+    --emblem-height: 0.42;
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  78.1% {
+    --emblem-width: 1.04;
+    --emblem-height: 1.1;
+    animation-timing-function: ease-out;
+  }
+  84.4% {
+    --emblem-width: 1;
+    --emblem-height: 1.02;
+  }
+  96.9%,
+  100% {
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+}
+.profile-emblem--playing .emblem-part--egg-all {
+  animation: emblem-egg-all 3.52s ease-in-out;
+}
+.profile-emblem--playing .emblem-part--egg-cap {
+  animation: emblem-egg-cap 3.52s ease-in-out;
+}
+.profile-emblem--playing .emblem-part--egg-eyes {
+  animation: emblem-egg-eyes 3.52s ease-in-out;
+}
+@keyframes emblem-egg-all {
+  0%,
+  22.5% {
+    --emblem-angle: 0deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  26.2% {
+    --emblem-angle: -7deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  31.2% {
+    --emblem-angle: 7deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  35% {
+    --emblem-angle: -3deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  37.5%,
+  46.2% {
+    --emblem-angle: 0deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  50% {
+    --emblem-angle: 8deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  55% {
+    --emblem-angle: -8deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  60% {
+    --emblem-angle: 5deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  63.8%,
+  67.5% {
+    --emblem-angle: 0deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  71.2% {
+    --emblem-angle: 0deg;
+    --emblem-width: 1.07;
+    --emblem-height: 0.9;
+  }
+  76.2% {
+    --emblem-angle: 0deg;
+    --emblem-width: 0.96;
+    --emblem-height: 1.05;
+  }
+  82.5%,
+  100% {
+    --emblem-angle: 0deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+}
+@keyframes emblem-egg-cap {
+  0%,
+  6.2% {
+    d: path("M7 7.5L9.5 3L13 1L16.8 4L18 7.8L15.2 6.8L13 9L10.8 6.2Z");
+  }
+  13.8%,
+  46.2% {
+    d: path("M4.6 12L7.4 5.8L12 3L16.8 5.8L19.4 12.2L15 14.2L12.5 10.2L9.5 14.2Z");
+  }
+  52.5%,
+  68.8% {
+    d: path("M4.9 11L7.6 5L12.2 2.2L17 5L19.2 11.2L15 13L12.6 9.2L9.6 13Z");
+  }
+  76.2% {
+    d: path("M7 6.3L9.5 1.8L13 .1L16.8 2.8L18 6.6L15.2 5.6L13 7.8L10.8 5Z");
+  }
+  83.8%,
+  100% {
+    d: path("M7 7.5L9.5 3L13 1L16.8 4L18 7.8L15.2 6.8L13 9L10.8 6.2Z");
+  }
+}
+@keyframes emblem-egg-eyes {
+  0%,
+  6.2% {
+    --emblem-opacity: 1;
+    --emblem-height: 1;
+    --emblem-y: 0px;
+  }
+  11.2% {
+    --emblem-opacity: 1;
+    --emblem-height: 0.05;
+    --emblem-y: 0px;
+  }
+  11.4%,
+  73.8% {
+    --emblem-opacity: 0;
+    --emblem-height: 0.05;
+    --emblem-y: 2px;
+  }
+  73.9% {
+    --emblem-opacity: 1;
+    --emblem-height: 0.05;
+    --emblem-y: 2px;
+  }
+  81.2%,
+  95% {
+    --emblem-opacity: 1;
+    --emblem-height: 1;
+    --emblem-y: 0px;
+  }
+  97.5% {
+    --emblem-height: 0.08;
+    --emblem-y: 0px;
+  }
+  100% {
+    --emblem-opacity: 1;
+    --emblem-height: 1;
+    --emblem-y: 0px;
+  }
+}
+.profile-emblem--playing .emblem-part--star-body {
+  animation: emblem-star-body 1.34s ease-in-out;
+}
+.profile-emblem--playing .emblem-part--star-f {
+  animation: emblem-star-f 0.64s;
+}
+.profile-emblem--playing .emblem-part--star-f2 {
+  animation-delay: 0.11s;
+}
+.profile-emblem--playing .emblem-part--star-f3 {
+  animation-delay: 0.22s;
+}
+.profile-emblem--playing .emblem-part--star-f4 {
+  animation-delay: 0.33s;
+}
+.profile-emblem--playing .emblem-part--star-f5 {
+  animation-delay: 0.44s;
+}
+.profile-emblem--playing .emblem-part--star-g1 {
+  animation: emblem-star-glint 0.64s ease-in-out 0.7s;
+}
+.profile-emblem--playing .emblem-part--star-g2 {
+  animation: emblem-star-glint 0.64s ease-in-out 0.95s;
+}
+@keyframes emblem-star-body {
+  0%,
+  52.4% {
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+  71.4% {
+    --emblem-width: 1.09;
+    --emblem-height: 1.09;
+  }
+  100% {
+    --emblem-width: 1;
+    --emblem-height: 1;
+  }
+}
+@keyframes emblem-star-f {
+  0%,
+  20% {
+    fill: #e09a1a;
+  }
+  45% {
+    fill: #fff6d0;
+  }
+  100% {
+    fill: #e09a1a;
+  }
+}
+@keyframes emblem-star-glint {
+  0% {
+    --emblem-opacity: 0;
+    --emblem-width: 0;
+    --emblem-height: 0;
+    --emblem-angle: -45deg;
+  }
+  45% {
+    --emblem-opacity: 1;
+    --emblem-width: 1;
+    --emblem-height: 1;
+    --emblem-angle: 0deg;
+  }
+  100% {
+    --emblem-opacity: 0;
+    --emblem-width: 0;
+    --emblem-height: 0;
+    --emblem-angle: 45deg;
+  }
+}
+.emblem-part--bug,
+.emblem-part--shard {
+  --emblem-opacity: 0;
+}
+.profile-emblem--playing .emblem-part--bug {
+  animation: emblem-bug 2.18s;
+}
+@keyframes emblem-bug {
+  0%,
+  26.6% {
+    --emblem-x: 27px;
+    --emblem-y: 19.5px;
+    --emblem-angle: 0deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+    --emblem-opacity: 0;
+  }
+  34.4% {
+    --emblem-x: 23px;
+    --emblem-y: 18.8px;
+    --emblem-angle: -8deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+    --emblem-opacity: 1;
+  }
+  40.6% {
+    --emblem-x: 20px;
+    --emblem-y: 19.6px;
+    --emblem-angle: 6deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+    --emblem-opacity: 1;
+  }
+  46.9% {
+    --emblem-x: 17.2px;
+    --emblem-y: 18.8px;
+    --emblem-angle: -8deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+    --emblem-opacity: 1;
+  }
+  53.1%,
+  75% {
+    --emblem-x: 14.4px;
+    --emblem-y: 19.5px;
+    --emblem-angle: 0deg;
+    --emblem-width: 1;
+    --emblem-height: 1;
+    --emblem-opacity: 1;
+  }
+  78.1% {
+    --emblem-x: 14.4px;
+    --emblem-y: 21px;
+    --emblem-angle: 0deg;
+    --emblem-width: 1.4;
+    --emblem-height: 0.35;
+    --emblem-opacity: 1;
+  }
+  78.3%,
+  100% {
+    --emblem-x: 14.4px;
+    --emblem-y: 21px;
+    --emblem-angle: 0deg;
+    --emblem-width: 1.4;
+    --emblem-height: 0.35;
+    --emblem-opacity: 0;
+  }
+}
+.emblem-part--shard-1 {
+  --shard-x: 5.4px;
+  --shard-y: 15px;
+}
+.emblem-part--shard-2 {
+  --shard-x: 21.4px;
+  --shard-y: 13px;
+}
+.emblem-part--shard-3 {
+  --shard-x: 22.4px;
+  --shard-y: 19px;
+}
+.profile-emblem--playing .emblem-part--shard {
+  animation: emblem-shard 2.18s;
+}
+@keyframes emblem-shard {
+  0%,
+  78% {
+    --emblem-x: 14.4px;
+    --emblem-y: 20px;
+    --emblem-angle: 0deg;
+    --emblem-width: 1.2;
+    --emblem-height: 1.2;
+    --emblem-opacity: 0;
+  }
+  78.1% {
+    --emblem-x: 14.4px;
+    --emblem-y: 20px;
+    --emblem-angle: 0deg;
+    --emblem-width: 1.2;
+    --emblem-height: 1.2;
+    --emblem-opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  100% {
+    --emblem-x: var(--shard-x);
+    --emblem-y: var(--shard-y);
+    --emblem-angle: 160deg;
+    --emblem-width: 0.6;
+    --emblem-height: 0.6;
+    --emblem-opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-emblem--playing [class*="emblem-part"] {
+    animation: none;
+  }
+}

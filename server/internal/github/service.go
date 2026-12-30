@@ -20,7 +20,7 @@ const (
 	checkEvery     = 24 * time.Hour
 	retryAfter     = time.Hour
 	sweepEvery     = 10 * time.Minute
-	sweepSize      = 3
+	sweepSize      = 2
 )
 
 var ErrUnavailable = failure.New(failure.Unavailable, "github is not available")
@@ -30,6 +30,7 @@ type Link struct {
 	Developer bool
 	BugHunter bool
 	Pioneer   bool
+	Stargazer bool
 }
 
 type Code struct {
@@ -93,7 +94,13 @@ func (s *Service) State(ctx context.Context, userID string) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	state.Link = &Link{Login: row.Login, Developer: row.Developer, BugHunter: row.BugHunter, Pioneer: row.Pioneer}
+	state.Link = &Link{
+		Login:     row.Login,
+		Developer: row.Developer,
+		BugHunter: row.BugHunter,
+		Pioneer:   row.Pioneer,
+		Stargazer: row.Stargazer,
+	}
 	if state.Available && time.Since(row.CheckedAt) > staleAfter && s.attempts.Allow(userID) {
 		go s.refresh(s.base, row)
 	}
@@ -165,7 +172,8 @@ func (s *Service) refresh(ctx context.Context, row database.GithubLink) error {
 	}
 
 	changed := updated.Login != row.Login || updated.Developer != row.Developer ||
-		updated.BugHunter != row.BugHunter || updated.Pioneer != row.Pioneer
+		updated.BugHunter != row.BugHunter || updated.Pioneer != row.Pioneer ||
+		updated.Stargazer != row.Stargazer
 	saved, err := s.queries.UpdateGitHubLink(ctx, updated)
 	if err != nil {
 		slog.Error("save github check", "error", err)
@@ -186,7 +194,8 @@ func (s *Service) check(ctx context.Context, row database.GithubLink) (database.
 	}
 	result.Login = current.Login
 	found, err := s.client.contributions(ctx, current)
-	result.Developer, result.BugHunter, result.Pioneer = found.developer, found.bugHunter, found.pioneer
+	result.Developer, result.BugHunter = found.developer, found.bugHunter
+	result.Pioneer, result.Stargazer = found.pioneer, found.stargazer
 	return result, err
 }
 

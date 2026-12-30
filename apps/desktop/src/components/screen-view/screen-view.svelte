@@ -2,7 +2,6 @@
   import Spinner from "@/components/spinner/spinner.svelte";
   import PlayerVolume from "@/components/player-volume/player-volume.svelte";
   import ViewerBadge from "@/components/viewer-badge/viewer-badge.svelte";
-  import { followPointerArea } from "@/helpers/pointer-area";
   import { t } from "@/i18n";
   import { preferences } from "@/stores/preferences.svelte";
 
@@ -24,16 +23,18 @@
     onclose: () => void;
   } = $props();
 
+  let hovered = $state(false);
   let idle = $state(false);
   let holding = $state(false);
   let idleTimer: number | undefined;
   let unmuted = 100;
 
   const volume = $derived(preferences.values.streamVolumes[userId] ?? 100);
-  const hidden = $derived(idle && !holding && !!stream);
+  const hidden = $derived(!holding && (!hovered || (idle && !!stream)));
   const label = $derived(quality.replace(/\s+/g, "").replace(/^(\d+)p(\d+)$/, "$1 $2FPS"));
 
   function wake() {
+    hovered = true;
     idle = false;
     window.clearTimeout(idleTimer);
     idleTimer = window.setTimeout(() => (idle = true), idleAfter);
@@ -41,18 +42,11 @@
 
   function rest() {
     window.clearTimeout(idleTimer);
-    idle = true;
+    hovered = false;
     holding = false;
   }
 
-  $effect(() => {
-    wake();
-    return () => window.clearTimeout(idleTimer);
-  });
-
-  function follow(element: HTMLElement) {
-    return followPointerArea(element, wake, rest);
-  }
+  $effect(() => () => window.clearTimeout(idleTimer));
 
   function changeVolume(percent: number) {
     const { [userId]: _previous, ...others } = preferences.values.streamVolumes;
@@ -106,8 +100,10 @@
   class:screen-view--idle={hidden}
   style:--ratio={Math.max(ratio, 16 / 9)}
   role="presentation"
+  onpointermove={wake}
+  onpointerdown={wake}
+  onpointerleave={rest}
   bind:this={frame}
-  {@attach follow}
 >
   <video
     class="screen-view__video"
@@ -358,7 +354,7 @@
 
   .screen-view--idle .screen-view__labels,
   .screen-view--idle .screen-view__close:not(:focus-visible),
-  .screen-view--idle .screen-view__controls:not(:has(:focus-visible)) {
+  .screen-view--idle .screen-view__controls:not(:has(:focus-visible, :global([data-dragging]))) {
     opacity: 0;
     pointer-events: none;
   }

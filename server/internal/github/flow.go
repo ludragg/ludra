@@ -137,7 +137,8 @@ func (s *Service) link(ctx context.Context, userID string, pending *flow, token 
 
 	row := database.SaveGitHubLinkParams{UserID: userID, GithubID: owner.ID, Login: owner.Login, CheckedAt: time.Now()}
 	found, err := s.client.contributions(ctx, owner)
-	row.Developer, row.BugHunter, row.Pioneer = found.developer, found.bugHunter, found.pioneer
+	row.Developer, row.BugHunter = found.developer, found.bugHunter
+	row.Pioneer, row.Stargazer = found.pioneer, found.stargazer
 	if err != nil {
 		slog.Warn("github check failed", "error", err)
 		row.CheckedAt = time.Unix(0, 0)

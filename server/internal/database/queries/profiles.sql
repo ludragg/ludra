@@ -5,6 +5,7 @@ SELECT
         || CASE WHEN g.pioneer THEN ARRAY['pioneer'] ELSE ARRAY[]::text[] END
         || CASE WHEN g.developer THEN ARRAY['developer'] ELSE ARRAY[]::text[] END
         || CASE WHEN g.bug_hunter THEN ARRAY['bug_hunter'] ELSE ARRAY[]::text[] END
+        || CASE WHEN g.stargazer THEN ARRAY['stargazer'] ELSE ARRAY[]::text[] END
     )::text[] AS badges,
     u.connections_visibility,
     coalesce(g.login, '')::text AS github_login

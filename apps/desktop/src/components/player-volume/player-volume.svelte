@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sliderDrag } from "@/helpers/slider-drag";
   import { valueTip } from "@/helpers/value-tip";
   let {
     value,
@@ -28,6 +29,7 @@
     style:--fill="{(value / max) * 100}%"
     aria-label={label}
     {@attach valueTip()}
+    {@attach sliderDrag()}
     oninput={(event) => onchange(Number(event.currentTarget.value))}
   />
   <button type="button" class="player-volume__button" aria-label={toggleLabel} onclick={ontoggle}>
@@ -80,7 +82,7 @@
 
   .player-volume__range {
     width: 0;
-    height: 16px;
+    height: 32px;
     margin: 0;
     appearance: none;
     background: transparent;
@@ -108,7 +110,7 @@
 
   .player-volume:hover .player-volume__range,
   .player-volume__range:focus-visible,
-  .player-volume__range:active {
+  .player-volume__range:global([data-dragging]) {
     width: 64px;
     margin-right: 4px;
     opacity: 1;

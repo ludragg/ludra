@@ -1,5 +1,6 @@
 <script lang="ts">
   import ProfileEmblem from "@/components/profile-card/profile-emblem.svelte";
+  import { Hover } from "@/helpers/hover.svelte";
   import { t, type Key } from "@/i18n";
   import { Badge } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
@@ -31,6 +32,13 @@
       how: "badgeGuide.bugHunterHow",
     },
     {
+      badge: Badge.STARGAZER,
+      name: "badgeGuide.stargazerName",
+      meaning: "badgeGuide.stargazer",
+      kind: "badgeGuide.stargazerKind",
+      how: "badgeGuide.stargazerHow",
+    },
+    {
       badge: Badge.ALPHA,
       name: "badgeGuide.alphaName",
       meaning: "badgeGuide.alpha",
@@ -39,6 +47,7 @@
     },
   ];
 
+  const hover = new Hover();
   const owned = $derived(chat.user ? profiles.loaded[chat.user.id]?.badges : undefined);
 </script>
 
@@ -47,8 +56,14 @@
     {#each entries as entry (entry.badge)}
       {@const has = !!owned?.includes(entry.badge)}
       <li class="settings-badges__badge" class:settings-badges__badge--missing={!has}>
-        <span class="settings-badges__row" data-tooltip={has ? t(entry.meaning) : undefined}>
-          <span class="settings-badges__emblem"><ProfileEmblem badge={entry.badge} /></span>
+        <span
+          class="settings-badges__row"
+          data-tooltip={has ? t(entry.meaning) : undefined}
+          {@attach hover.on(entry.name)}
+        >
+          <span class="settings-badges__emblem"
+            ><ProfileEmblem badge={entry.badge} hovered={hover.is(entry.name)} /></span
+          >
           <span class="settings-badges__name">{t(entry.name)}</span>
         </span>
         {#if owned && !has}

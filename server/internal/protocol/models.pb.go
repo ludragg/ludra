@@ -140,6 +140,7 @@ const (
 	Badge_BADGE_DEVELOPER   Badge = 2
 	Badge_BADGE_BUG_HUNTER  Badge = 3
 	Badge_BADGE_ALPHA       Badge = 4
+	Badge_BADGE_STARGAZER   Badge = 5
 )
 
 // Enum value maps for Badge.
@@ -150,6 +151,7 @@ var (
 		2: "BADGE_DEVELOPER",
 		3: "BADGE_BUG_HUNTER",
 		4: "BADGE_ALPHA",
+		5: "BADGE_STARGAZER",
 	}
 	Badge_value = map[string]int32{
 		"BADGE_UNSPECIFIED": 0,
@@ -157,6 +159,7 @@ var (
 		"BADGE_DEVELOPER":   2,
 		"BADGE_BUG_HUNTER":  3,
 		"BADGE_ALPHA":       4,
+		"BADGE_STARGAZER":   5,
 	}
 )
 
@@ -1180,6 +1183,7 @@ type GitHubConnection struct {
 	Developer     bool                   `protobuf:"varint,2,opt,name=developer,proto3" json:"developer,omitempty"`
 	BugHunter     bool                   `protobuf:"varint,3,opt,name=bug_hunter,json=bugHunter,proto3" json:"bug_hunter,omitempty"`
 	Pioneer       bool                   `protobuf:"varint,4,opt,name=pioneer,proto3" json:"pioneer,omitempty"`
+	Stargazer     bool                   `protobuf:"varint,5,opt,name=stargazer,proto3" json:"stargazer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1238,6 +1242,13 @@ func (x *GitHubConnection) GetBugHunter() bool {
 func (x *GitHubConnection) GetPioneer() bool {
 	if x != nil {
 		return x.Pioneer
+	}
+	return false
+}
+
+func (x *GitHubConnection) GetStargazer() bool {
+	if x != nil {
+		return x.Stargazer
 	}
 	return false
 }
@@ -2803,13 +2814,14 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\x10playtime_minutes\x18\x05 \x01(\x04R\x0fplaytimeMinutes\x12+\n" +
 	"\x11achievements_done\x18\x06 \x01(\rR\x10achievementsDone\x12-\n" +
 	"\x12achievements_total\x18\a \x01(\rR\x11achievementsTotal\x12/\n" +
-	"\x13achievements_hidden\x18\b \x01(\bR\x12achievementsHidden\"\x7f\n" +
+	"\x13achievements_hidden\x18\b \x01(\bR\x12achievementsHidden\"\x9d\x01\n" +
 	"\x10GitHubConnection\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12\x1c\n" +
 	"\tdeveloper\x18\x02 \x01(\bR\tdeveloper\x12\x1d\n" +
 	"\n" +
 	"bug_hunter\x18\x03 \x01(\bR\tbugHunter\x12\x18\n" +
-	"\apioneer\x18\x04 \x01(\bR\apioneer\"U\n" +
+	"\apioneer\x18\x04 \x01(\bR\apioneer\x12\x1c\n" +
+	"\tstargazer\x18\x05 \x01(\bR\tstargazer\"U\n" +
 	"\x0fSteamConnection\x12!\n" +
 	"\fpersona_name\x18\x01 \x01(\tR\vpersonaName\x12\x1f\n" +
 	"\vprofile_url\x18\x02 \x01(\tR\n" +
@@ -2981,13 +2993,14 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\x18FRIEND_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15FRIEND_STATE_ACCEPTED\x10\x01\x12\x19\n" +
 	"\x15FRIEND_STATE_INCOMING\x10\x02\x12\x19\n" +
-	"\x15FRIEND_STATE_OUTGOING\x10\x03*m\n" +
+	"\x15FRIEND_STATE_OUTGOING\x10\x03*\x82\x01\n" +
 	"\x05Badge\x12\x15\n" +
 	"\x11BADGE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rBADGE_PIONEER\x10\x01\x12\x13\n" +
 	"\x0fBADGE_DEVELOPER\x10\x02\x12\x14\n" +
 	"\x10BADGE_BUG_HUNTER\x10\x03\x12\x0f\n" +
-	"\vBADGE_ALPHA\x10\x04*o\n" +
+	"\vBADGE_ALPHA\x10\x04\x12\x13\n" +
+	"\x0fBADGE_STARGAZER\x10\x05*o\n" +
 	"\n" +
 	"Visibility\x12\x1a\n" +
 	"\x16VISIBILITY_UNSPECIFIED\x10\x00\x12\x15\n" +

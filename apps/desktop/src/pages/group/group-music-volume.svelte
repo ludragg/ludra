@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sliderDrag } from "@/helpers/slider-drag";
   import { valueTip } from "@/helpers/value-tip";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import { t } from "@/i18n";
@@ -18,6 +19,7 @@
     value={volume}
     aria-label={t("music.volume")}
     {@attach valueTip()}
+    {@attach sliderDrag()}
     style:--fill="{volume / 2}%"
     oninput={(event) => music.setVolume(Number(event.currentTarget.value))}
     onchange={() => music.keepVolume()}
@@ -62,7 +64,7 @@
 
   .group-music-volume__slider {
     width: 0;
-    height: 16px;
+    height: 24px;
     margin: 0;
     appearance: none;
     background: transparent;
@@ -76,7 +78,7 @@
 
   .group-music-volume:hover .group-music-volume__slider,
   .group-music-volume__slider:focus-visible,
-  .group-music-volume__slider:active {
+  .group-music-volume__slider:global([data-dragging]) {
     width: 64px;
     margin: 0 4px;
     opacity: 1;

@@ -1,7 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
 const thumb = 12;
-const gap = 10;
+const gap = 18;
 
 export function valueTip(scale = 1): Attachment<HTMLInputElement> {
   return (input) => {
@@ -29,7 +29,7 @@ export function valueTip(scale = 1): Attachment<HTMLInputElement> {
       const share = max > min ? (value - min) / (max - min) : 0;
       bubble.textContent = `${Math.round(value * scale)}%`;
       bubble.style.left = `${rect.left + thumb / 2 + share * Math.max(rect.width - thumb, 0)}px`;
-      bubble.style.top = `${rect.top - gap}px`;
+      bubble.style.top = `${rect.top + rect.height / 2 - gap}px`;
       bubble.style.opacity = rect.width < thumb * 3 ? "0" : "";
       if (hovering || dragging) {
         frame = requestAnimationFrame(place);

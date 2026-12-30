@@ -55,6 +55,7 @@ type earned struct {
 	developer bool
 	bugHunter bool
 	pioneer   bool
+	stargazer bool
 }
 
 func NewClient(clientID, repo string) *Client {
@@ -117,6 +118,9 @@ func (c *Client) contributions(ctx context.Context, owner account) (earned, erro
 	if result.bugHunter, err = c.reportedBug(ctx, owner.Login); err != nil {
 		return earned{}, err
 	}
+	if result.stargazer, err = c.starred(ctx, owner.Login); err != nil {
+		return earned{}, err
+	}
 	return result, nil
 }
 
@@ -161,11 +165,15 @@ func (c *Client) get(ctx context.Context, path, token string, result any) error 
 }
 
 func (c *Client) fetch(ctx context.Context, path, token string, result any) (http.Header, error) {
+	return c.fetchAs(ctx, path, token, "application/vnd.github+json", result)
+}
+
+func (c *Client) fetchAs(ctx context.Context, path, token, media string, result any) (http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiURL+path, nil)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("Accept", media)
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}

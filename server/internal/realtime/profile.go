@@ -19,6 +19,7 @@ var badgeOrder = []struct {
 	{"pioneer", protocol.Badge_BADGE_PIONEER},
 	{"developer", protocol.Badge_BADGE_DEVELOPER},
 	{"bug_hunter", protocol.Badge_BADGE_BUG_HUNTER},
+	{"stargazer", protocol.Badge_BADGE_STARGAZER},
 	{"alpha", protocol.Badge_BADGE_ALPHA},
 }
 

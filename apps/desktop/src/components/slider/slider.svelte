@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { sliderDrag } from "@/helpers/slider-drag";
+
   let {
     id,
     label,
@@ -31,6 +33,7 @@
     {max}
     {value}
     style:--fill="{fill}%"
+    {@attach sliderDrag(16)}
     oninput={(event) => onchange(Number(event.currentTarget.value))}
   />
 </div>
@@ -59,17 +62,23 @@
 
   .slider__input {
     width: 100%;
-    height: 6px;
-    margin: 6px 0;
+    height: 18px;
+    margin: 0;
     appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .slider__input::-webkit-slider-runnable-track {
+    height: 6px;
     border-radius: 3px;
     background: linear-gradient(to right, var(--brand-color) var(--fill), rgba(255, 255, 255, 0.08) var(--fill));
-    cursor: pointer;
   }
 
   .slider__input::-webkit-slider-thumb {
     width: 16px;
     height: 16px;
+    margin-top: -5px;
     appearance: none;
     border-radius: 50%;
     background: var(--muted-color);

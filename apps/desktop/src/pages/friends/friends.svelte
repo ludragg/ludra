@@ -1,5 +1,4 @@
 <script lang="ts">
-  import dragon from "@/assets/dragon.png";
   import { t, type Key } from "@/i18n";
   import { isAround } from "@/helpers/presence";
   import { FriendState, type Friend } from "@/protocol/ludra/v1/models_pb";
@@ -7,6 +6,7 @@
   import FriendAction from "./friend-action.svelte";
   import FriendRow from "./friend-row.svelte";
   import FriendsAdd from "./friends-add.svelte";
+  import FriendsEmpty from "./friends-empty.svelte";
 
   type Tab = "online" | "all" | "pending" | "blocked" | "add";
 
@@ -45,10 +45,7 @@
 
 {#snippet emptyState(message: string)}
   {#key tab}
-    <div class="friends__empty">
-      <img class="friends__empty-dragon" src={dragon} alt="" aria-hidden="true" draggable="false" />
-      <p class="friends__empty-text">{message}</p>
-    </div>
+    <FriendsEmpty {message} />
   {/key}
 {/snippet}
 
@@ -334,46 +331,5 @@
     flex-direction: column;
     gap: 4px;
     list-style: none;
-  }
-
-  .friends__empty {
-    flex: 1;
-    min-height: 0;
-    padding: 24px 16px 48px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    text-align: center;
-    animation: friends-empty-in 0.18s ease-out;
-  }
-
-  .friends__empty-dragon {
-    width: 72px;
-    height: 72px;
-    opacity: 0.45;
-    user-select: none;
-  }
-
-  .friends__empty-text {
-    margin: 0;
-    max-width: 300px;
-    font-size: var(--body-font-size);
-    color: var(--subtle-color);
-    line-height: 1.5;
-  }
-
-  @keyframes friends-empty-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .friends__empty {
-      animation: none;
-    }
   }
 </style>

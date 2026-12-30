@@ -35,7 +35,13 @@
   });
 </script>
 
-<span class="marquee" class:marquee--moving={moving} class:marquee--bounce={moving && bounce} bind:this={box}>
+<span
+  class="marquee"
+  class:marquee--clipped={overflow}
+  class:marquee--moving={moving}
+  class:marquee--bounce={moving && bounce}
+  bind:this={box}
+>
   <span class="marquee__probe" aria-hidden="true" bind:this={probe}>{text}</span><span
     class="marquee__track"
     style:--period="{period}px"
@@ -53,8 +59,11 @@
     position: relative;
     display: block;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .marquee--clipped {
+    text-overflow: ellipsis;
   }
 
   .marquee__probe {

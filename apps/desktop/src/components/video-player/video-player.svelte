@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sliderDrag } from "@/helpers/slider-drag";
   import { valueTip } from "@/helpers/value-tip";
   import FolderButton from "@/components/folder-button/folder-button.svelte";
   import MediaHint from "@/components/media-hint/media-hint.svelte";
@@ -321,6 +322,7 @@
           style:--fill="{(muted ? 0 : volume) / 2}%"
           aria-label={t("chat.volume")}
           {@attach valueTip()}
+          {@attach sliderDrag()}
           oninput={changeVolume}
         />
       </div>
@@ -433,7 +435,7 @@
       visibility 0s linear 0s;
   }
 
-  .video-player--idle .video-player__controls {
+  .video-player--idle .video-player__controls:not(:has(:global([data-dragging]))) {
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
@@ -547,6 +549,7 @@
 
   .video-player__range--volume {
     width: 0;
+    height: 28px;
     opacity: 0;
     transition:
       width ease 0.15s,
@@ -554,7 +557,8 @@
   }
 
   .video-player__volume:hover .video-player__range--volume,
-  .video-player__range--volume:focus-visible {
+  .video-player__range--volume:focus-visible,
+  .video-player__range--volume:global([data-dragging]) {
     width: 64px;
     margin-left: 4px;
     opacity: 1;

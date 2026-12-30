@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Hover } from "@/helpers/hover.svelte";
   import { t } from "@/i18n";
   import type { Badge } from "@/protocol/ludra/v1/models_pb";
   import { emblems } from "./emblems";
@@ -6,15 +7,19 @@
 
   let { badges }: { badges: Badge[] } = $props();
 
+  const openingDelay = 250;
+  const openingStep = 150;
+
+  const hover = new Hover();
   const shown = $derived(badges.filter((badge) => emblems[badge]));
 </script>
 
 {#if shown.length > 0}
   <ul class="profile-badges">
-    {#each shown as badge (badge)}
+    {#each shown as badge, index (badge)}
       {@const label = t(emblems[badge]!.label)}
-      <li class="profile-badges__badge" aria-label={label} data-tooltip={label}>
-        <ProfileEmblem {badge} />
+      <li class="profile-badges__badge" aria-label={label} data-tooltip={label} {@attach hover.on(String(badge))}>
+        <ProfileEmblem {badge} hovered={hover.is(String(badge))} opening={openingDelay + index * openingStep} />
       </li>
     {/each}
   </ul>

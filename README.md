@@ -88,8 +88,9 @@ The GIF picker uses [KLIPY](https://klipy.com/developers). Create a free key in 
 `LUDRA_KLIPY_KEY`; without it, the picker says GIFs are not available on that server.
 
 Linking a GitHub account in the settings gives the developer badge for a commit of yours on the `main` branch, the
-pioneer badge if you are one of the first five people to author a commit on it (bots and AI assistants do not count)
-and the bug hunter badge for an issue you opened that has the `valid bug` label. Create a [GitHub OAuth app](https://github.com/settings/developers), turn on
+pioneer badge if you are one of the first five people to author a commit on it (bots and AI assistants do not count),
+the bug hunter badge for an issue you opened that has the `valid bug` label and the fan badge while you star the
+repository. Create a [GitHub OAuth app](https://github.com/settings/developers), turn on
 **Enable Device Flow** and set `LUDRA_GITHUB_CLIENT_ID` to its client ID. No client secret is used. The repository
 checked is `ludragg/ludra`, or `LUDRA_GITHUB_REPO` if set.
 

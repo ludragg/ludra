@@ -1,5 +1,92 @@
 [
   {
+    "version": "0.8.7",
+    "notes": {
+      "pt": {
+        "summary": "Insígnias animadas, uma nova para quem dá estrela ao Ludra e correções nos players e nas menções.",
+        "features": [
+          {
+            "icon": "sparkle",
+            "title": "Nova insígnia: Estrela-Guia",
+            "brief": "Dê uma estrela ao Ludra no GitHub e ganhe a insígnia.",
+            "text": "Dê uma estrela ao repositório do Ludra no GitHub e conecte sua conta em Configurações para ganhar a Estrela-Guia. Se você tirar a estrela, a insígnia sai do perfil."
+          },
+          {
+            "icon": "profile",
+            "title": "Insígnias animadas",
+            "brief": "Elas ganham vida ao abrir o perfil e ao passar o mouse.",
+            "text": "O olho pisca, o fogo se mexe, a garra caça um bug, a estrela brilha e o ovo choca. A animação toca ao abrir um perfil e ao passar o mouse na insígnia, também em Configurações."
+          },
+          {
+            "icon": "screen",
+            "title": "Configurações mais limpas",
+            "brief": "Explicações longas agora ficam no ícone de interrogação.",
+            "text": "Em Sistema, passe o mouse no ícone de interrogação para ler a explicação de uma opção. O limite de download automático ganhou setas: segure para mudar mais rápido."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Barra de volume que sumia",
+            "text": "Ao arrastar o volume, a barra continua aberta e segue o mouse mesmo fora dela."
+          },
+          {
+            "title": "Controles sobre o vídeo",
+            "text": "Nas chamadas, os controles do vídeo e da transmissão só aparecem com o mouse em cima da imagem."
+          },
+          {
+            "title": "Menções cortadas",
+            "text": "Na lista de conversas, uma menção que não cabe inteira mantém o destaque e mostra os três pontos."
+          },
+          {
+            "title": "Menções coladas ao digitar",
+            "text": "Duas menções seguidas agora têm um espaço visível entre elas no campo de mensagem."
+          }
+        ]
+      },
+      "en": {
+        "summary": "Animated badges, a new one for starring Ludra, and fixes to the players and mentions.",
+        "features": [
+          {
+            "icon": "sparkle",
+            "title": "New badge: Guiding Star",
+            "brief": "Star Ludra on GitHub and earn the badge.",
+            "text": "Star the Ludra repository on GitHub and connect your account in Settings to earn the Guiding Star. If you remove the star, the badge leaves your profile."
+          },
+          {
+            "icon": "profile",
+            "title": "Animated badges",
+            "brief": "They come alive when a profile opens and on hover.",
+            "text": "The eye blinks, the fire moves, the claw hunts a bug, the star shines and the egg hatches. The animation plays when a profile opens and when you hover a badge, in Settings too."
+          },
+          {
+            "icon": "screen",
+            "title": "Cleaner settings",
+            "brief": "Long explanations now live in the question mark icon.",
+            "text": "Under System, hover the question mark icon to read what an option does. The automatic download limit gained arrows: hold one to change it faster."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Volume bar that disappeared",
+            "text": "While you drag the volume, the bar stays open and follows the mouse even outside it."
+          },
+          {
+            "title": "Controls over the video",
+            "text": "In calls, the video and stream controls only show while the mouse is over the picture."
+          },
+          {
+            "title": "Cut off mentions",
+            "text": "In the conversation list, a mention that does not fit keeps its highlight and shows the three dots."
+          },
+          {
+            "title": "Mentions stuck together while typing",
+            "text": "Two mentions in a row now have a visible space between them in the message field."
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.6",
     "notes": {
       "pt": {

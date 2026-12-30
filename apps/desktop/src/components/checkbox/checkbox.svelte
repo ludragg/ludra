@@ -1,44 +1,59 @@
 <script lang="ts">
+  import Hint from "@/components/hint/hint.svelte";
+
   let {
     label,
     checked,
     disabled = false,
     sub = false,
+    hint,
     onchange,
   }: {
     label: string;
     checked: boolean;
     disabled?: boolean;
     sub?: boolean;
+    hint?: string;
     onchange: (checked: boolean) => void;
   } = $props();
 </script>
 
-<button
-  class="checkbox"
-  class:checkbox--sub={sub}
-  role="checkbox"
-  aria-checked={checked}
-  {disabled}
-  onclick={() => onchange(!checked)}
->
-  <span class="checkbox__box" class:checkbox__box--checked={checked}>
-    {#if checked}
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="3"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M5 12l5 5L20 7" />
-      </svg>
-    {/if}
-  </span>
-  {label}
-</button>
+{#snippet box()}
+  <button
+    class="checkbox"
+    class:checkbox--sub={sub}
+    role="checkbox"
+    aria-checked={checked}
+    {disabled}
+    onclick={() => onchange(!checked)}
+  >
+    <span class="checkbox__box" class:checkbox__box--checked={checked}>
+      {#if checked}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12l5 5L20 7" />
+        </svg>
+      {/if}
+    </span>
+    {label}
+  </button>
+{/snippet}
+
+{#if hint}
+  <div class="checkbox-row">
+    {@render box()}
+    <Hint text={hint} />
+  </div>
+{:else}
+  {@render box()}
+{/if}
 
 <style>
   .checkbox {
@@ -52,6 +67,20 @@
     color: var(--body-color);
     text-align: left;
     transition: color ease 0.1s;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .checkbox-row .checkbox {
+    width: auto;
+  }
+
+  .checkbox-row > :global(.hint) {
+    translate: 0 1px;
   }
 
   .checkbox--sub {

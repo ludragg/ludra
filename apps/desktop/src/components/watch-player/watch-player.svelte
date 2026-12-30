@@ -3,7 +3,6 @@
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import Spinner from "@/components/spinner/spinner.svelte";
   import ViewerBadge from "@/components/viewer-badge/viewer-badge.svelte";
-  import { followPointerArea } from "@/helpers/pointer-area";
   import { stageTransition } from "@/helpers/transition";
   import { t } from "@/i18n";
   import { MusicAction } from "@/protocol/ludra/v1/models_pb";
@@ -18,6 +17,7 @@
   let box = $state<HTMLElement>();
   let browseButton = $state<HTMLButtonElement | null>(null);
   let dismissing = false;
+  let hovered = $state(false);
   let idle = $state(false);
   let holding = $state(false);
   let peeking = $state(false);
@@ -26,10 +26,11 @@
 
   const current = $derived(video.room?.current ?? null);
   const browsing = $derived(video.popupOpen && browseButton !== null && video.popupAnchor === browseButton);
-  const hidden = $derived(idle && !holding && !peeking && !browsing && video.playing);
+  const hidden = $derived(!holding && !peeking && !browsing && (!hovered || (idle && video.playing)));
   const viewers = $derived((video.room?.listenerIds ?? []).map((id) => chat.nameOf(id)));
 
   function wake() {
+    hovered = true;
     idle = false;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => (idle = true), hideAfter);
@@ -37,15 +38,10 @@
 
   function rest() {
     window.clearTimeout(timer);
-    idle = true;
+    hovered = false;
   }
 
-  $effect(() => {
-    wake();
-    return () => window.clearTimeout(timer);
-  });
-
-  $effect(() => (video.area ? followPointerArea(video.area, wake, rest) : undefined));
+  $effect(() => () => window.clearTimeout(timer));
 
   function mount(host: HTMLElement) {
     return untrack(() => video.mount(host));

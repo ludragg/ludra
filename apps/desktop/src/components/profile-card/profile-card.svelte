@@ -104,7 +104,7 @@
                 target="_blank"
                 rel="noreferrer"
                 aria-label={t("profile.github", { name: user.username })}
-                data-tooltip="github.com/{profile.github}"
+                data-tooltip={profile.github}
                 onclick={openExternal}
               >
                 <GithubMark />

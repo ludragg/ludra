@@ -36,6 +36,7 @@ enum Badge {
   BADGE_DEVELOPER = 2;
   BADGE_BUG_HUNTER = 3;
   BADGE_ALPHA = 4;
+  BADGE_STARGAZER = 5;
 }
 
 enum Visibility {
@@ -87,6 +88,7 @@ message GitHubConnection {
   bool developer = 2;
   bool bug_hunter = 3;
   bool pioneer = 4;
+  bool stargazer = 5;
 }
 
 message SteamConnection {

@@ -303,6 +303,7 @@ input::-ms-clear {
     .spinner,
     .update-emblem__ring,
     .embers__spark,
+    .friends-empty__z,
     .update-emblem__dragon
   ),
 :root[data-background] .reconnecting__spinner::before {

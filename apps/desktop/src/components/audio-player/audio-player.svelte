@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sliderDrag } from "@/helpers/slider-drag";
   import { valueTip } from "@/helpers/value-tip";
   import { clock } from "@/helpers/time";
   import { t } from "@/i18n";
@@ -194,6 +195,7 @@
         style:--fill="{(muted ? 0 : volume) / 2}%"
         aria-label={t("chat.volume")}
         {@attach valueTip()}
+        {@attach sliderDrag()}
         oninput={changeVolume}
       />
     </div>
@@ -292,6 +294,7 @@
 
   .audio-player__range--volume {
     width: 0;
+    height: 28px;
     opacity: 0;
     transition:
       width ease 0.15s,
@@ -299,7 +302,8 @@
   }
 
   .audio-player__volume:hover .audio-player__range--volume,
-  .audio-player__range--volume:focus-visible {
+  .audio-player__range--volume:focus-visible,
+  .audio-player__range--volume:global([data-dragging]) {
     width: 64px;
     margin-left: 4px;
     opacity: 1;
