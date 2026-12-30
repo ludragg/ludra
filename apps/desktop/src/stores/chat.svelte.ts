@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { t } from "@/i18n";
-import type { CodePurpose } from "@/protocol/ludra/v1/client_pb";
-import type { GameLibraryStatus, GameTrailerData } from "@/protocol/ludra/v1/server_pb";
+import type { CodePurpose, GameChoiceSchema } from "@/protocol/ludra/v1/client_pb";
+import type { GameLibraryStatus } from "@/protocol/ludra/v1/server_pb";
 import {
   ConversationKind,
   FriendState,
@@ -11,9 +11,7 @@ import {
   ProfileImageKind,
   type Conversation,
   type Friend,
-  type GameDetails,
   type GameEntry,
-  type GameWallSchema,
   type GroupCall,
   type Message,
   type Profile,
@@ -47,7 +45,7 @@ import { connections } from "@/stores/connections.svelte";
 import { files } from "@/stores/files.svelte";
 import { focus } from "@/stores/focus";
 import { groupCall } from "@/stores/group-call.svelte";
-import { attachCallMedia, detachCallMedia } from "@/stores/call-media";
+import { attachCallMedia, detachCallMedia, suspendCallMedia } from "@/stores/call-media";
 import { muted } from "@/stores/muted.svelte";
 import { preferences } from "@/stores/preferences.svelte";
 import { trust } from "@/stores/trust.svelte";
@@ -69,6 +67,7 @@ export type Next = { verify: string } | { twoFactor: string } | null;
 
 const retryDelays = [1000, 2000, 4000, 8000, 15_000];
 const offlineAfter = 15_000;
+const offlineInCallAfter = 60_000;
 const maxCachedImages = 40;
 const imageBudget = 48 * 1024 * 1024;
 
@@ -337,7 +336,9 @@ class ChatStore {
     this.friends = friends;
     this.blocked = blocked;
     this.threads = {};
-    this.view = "friends";
+    if (!this.reconnecting) {
+      this.view = "friends";
+    }
     this.notice = "";
   }
 
@@ -359,11 +360,12 @@ class ChatStore {
     const wanted = () => generation === this.#generation;
     this.reconnecting = true;
     window.clearTimeout(this.#offlineTimer);
-    this.#offlineTimer = window.setTimeout(() => (this.offline = true), offlineAfter);
+    this.#offlineTimer = window.setTimeout(
+      () => (this.offline = true),
+      groupCall.current ? offlineInCallAfter : offlineAfter,
+    );
 
-    let view = this.view;
     for (let attempt = 0; wanted(); attempt++) {
-      view = this.view;
       try {
         await this.#authenticate((client) => client.resume(token), undefined, wanted);
         break;
@@ -389,7 +391,7 @@ class ChatStore {
     if (!user) {
       return;
     }
-    this.view = view;
+    this.#resumeCall(user.id);
     const activeId = this.activeId;
     if (activeId && this.conversations.some(({ id }) => id === activeId)) {
       await this.select(activeId).catch(() => undefined);
@@ -399,6 +401,21 @@ class ChatStore {
     this.#voice = null;
     if (voice && this.conversations.some(({ id, call }) => id === voice.conversationId && call)) {
       await groupCall.restore(voice, user.id);
+    }
+  }
+
+  #resumeCall(selfId: string) {
+    const current = groupCall.current;
+    const kept = this.conversations.find(({ id }) => id === current?.conversationId);
+    if (current && kept?.call) {
+      void groupCall.resume();
+    } else if (current) {
+      void groupCall.leave();
+    } else if (!this.#voice) {
+      const left = this.conversations.find(({ call }) => call?.participantIds.includes(selfId))?.call;
+      if (left) {
+        this.#client?.leaveGroupCall(left.id).catch(() => undefined);
+      }
     }
   }
 
@@ -642,16 +659,12 @@ class ChatStore {
     return this.#client!.searchGames(query);
   }
 
-  setGameWall(wall: MessageInitShape<typeof GameWallSchema>): Promise<Profile> {
-    return this.#client!.setGameWall(wall);
+  setGames(games: MessageInitShape<typeof GameChoiceSchema>[]): Promise<Profile> {
+    return this.#client!.setGames(games);
   }
 
-  gameDetails(id: string, locale: string): Promise<GameDetails> {
-    return this.#client!.getGameDetails(id, locale);
-  }
-
-  gameTrailer(id: string, index: number, track = "", segment = 0): Promise<GameTrailerData> {
-    return this.#client!.getGameTrailer(id, index, track, segment);
+  gameArt(id: string): Promise<string[]> {
+    return this.#client!.getGameArt(id);
   }
 
   async setAnimatedAvatar(animation: Uint8Array, still: Uint8Array, crop: Area): Promise<Profile> {
@@ -1307,8 +1320,12 @@ class ChatStore {
 
   #suspend() {
     this.#generation++;
-    groupCall.detach();
-    detachCallMedia();
+    if (groupCall.suspend()) {
+      suspendCallMedia();
+    } else {
+      groupCall.detach();
+      detachCallMedia();
+    }
     trust.detach();
     connections.detach();
     this.#client = null;

@@ -3,13 +3,12 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"ludra/internal/steam"
 )
 
-func TestSteamCallbackHeadersAndRateLimit(t *testing.T) {
+func TestSteamCallbackNeverShowsAPage(t *testing.T) {
 	svc := steam.NewService(nil, steam.NewClient("test-key", "https://ludra.example"))
 	defer svc.Close()
 
@@ -20,8 +19,8 @@ func TestSteamCallbackHeadersAndRateLimit(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", rec.Code)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
 	}
 	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
 		t.Fatalf("Cache-Control = %q, want no-store", got)
@@ -29,26 +28,15 @@ func TestSteamCallbackHeadersAndRateLimit(t *testing.T) {
 	if got := rec.Header().Get("Referrer-Policy"); got != "no-referrer" {
 		t.Fatalf("Referrer-Policy = %q, want no-referrer", got)
 	}
-	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
-		t.Fatalf("X-Frame-Options = %q, want DENY", got)
-	}
-	if got := rec.Header().Get("Content-Security-Policy"); !strings.Contains(got, "default-src 'none'") {
-		t.Fatalf("CSP = %q", got)
-	}
 
-	var limited bool
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		r := httptest.NewRequest(http.MethodGet, "/auth/steam/callback?state=expired-token", nil)
 		r.RemoteAddr = "198.51.100.10:12345"
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
-		if w.Code == http.StatusTooManyRequests {
-			limited = true
-			break
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != steamHome || w.Body.Len() != 0 {
+			t.Fatalf("status = %d, body = %q", w.Code, w.Body)
 		}
-	}
-	if !limited {
-		t.Fatalf("expected callback route to enforce IP rate limit")
 	}
 }
 
@@ -62,7 +50,7 @@ func TestSteamCallbackUnavailable(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want 503", rec.Code)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
 	}
 }

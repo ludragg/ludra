@@ -4,26 +4,20 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"time"
 
 	"ludra/internal/games"
 	"ludra/internal/limit"
 )
 
-func gameCovers(catalog *games.Service, proxies []netip.Prefix) http.HandlerFunc {
-	limiter := limit.New(180, time.Minute)
+func gameImages(catalog *games.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if catalog == nil {
 			http.NotFound(w, r)
 			return
 		}
-		if !limiter.Allow(clientIP(r, proxies)) {
-			http.Error(w, "too many requests", http.StatusTooManyRequests)
-			return
-		}
-		data, mime, err := catalog.Cover(r.Context(), r.PathValue("id"))
-		if errors.Is(err, games.ErrCoverNotFound) {
+		data, err := catalog.Image(r.Context(), r.PathValue("id"))
+		if errors.Is(err, games.ErrNotFound) {
 			http.NotFound(w, r)
 			return
 		}
@@ -31,14 +25,11 @@ func gameCovers(catalog *games.Service, proxies []netip.Prefix) http.HandlerFunc
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", mime)
-		w.Header().Set("Cache-Control", "public, max-age=604800")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Write(data)
+		writeGameImage(w, "image/jpeg", data)
 	}
 }
 
-func gameMedia(catalog *games.Service, proxies []netip.Prefix) http.HandlerFunc {
+func gameArt(catalog *games.Service, proxies []netip.Prefix) http.HandlerFunc {
 	limiter := limit.New(240, time.Minute)
 	return func(w http.ResponseWriter, r *http.Request) {
 		if catalog == nil {
@@ -49,23 +40,19 @@ func gameMedia(catalog *games.Service, proxies []netip.Prefix) http.HandlerFunc 
 			http.Error(w, "too many requests", http.StatusTooManyRequests)
 			return
 		}
-		index, err := strconv.Atoi(r.PathValue("index"))
-		if err != nil || index < 0 {
-			http.NotFound(w, r)
-			return
-		}
-		data, mime, err := catalog.Media(r.Context(), r.PathValue("id"), r.PathValue("kind"), index)
-		if errors.Is(err, games.ErrMediaNotFound) {
-			http.NotFound(w, r)
-			return
-		}
+		data, mime, err := catalog.Preview(r.Context(), r.PathValue("id"), r.PathValue("art"))
 		if err != nil {
-			http.Error(w, "internal error", http.StatusInternalServerError)
+			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", mime)
-		w.Header().Set("Cache-Control", "public, max-age=604800")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Write(data)
+		writeGameImage(w, mime, data)
 	}
+}
+
+func writeGameImage(w http.ResponseWriter, mime string, data []byte) {
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Cache-Control", "public, max-age=604800")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	w.Write(data)
 }

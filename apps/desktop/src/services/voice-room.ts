@@ -12,6 +12,7 @@ export class VoiceRoom {
   onPeerLatency: (peerId: string, milliseconds: number | null) => void = () => {};
   onPeerFailed: (peerId: string) => void = () => {};
   onPeerConnected: (peerId: string) => void = () => {};
+  onPeerReplaced: (peerId: string) => void = () => {};
   onScreen: (peerId: string, stream: MediaStream | null) => void = () => {};
   onCamera: (peerId: string, stream: MediaStream | null) => void = () => {};
   onConnecting: (connecting: boolean) => void = () => {};
@@ -56,9 +57,27 @@ export class VoiceRoom {
 
   async receive(peerId: string, kind: SignalKind, payload: string) {
     if (kind === SignalKind.OFFER && this.#links.get(peerId)?.replacedBy(payload)) {
-      this.onPeerFailed(peerId);
+      this.#retire(peerId);
+      this.onPeerReplaced(peerId);
     }
     await this.#link(peerId)?.receive(kind, payload);
+  }
+
+  retire() {
+    for (const peerId of this.#links.keys()) {
+      this.#retire(peerId);
+    }
+  }
+
+  renew(iceServers: IceServer[]) {
+    this.#iceServers = iceServers;
+  }
+
+  #retire(peerId: string) {
+    this.#links.get(peerId)?.retire();
+    this.#latencies.delete(peerId);
+    this.onPeerLatency(peerId, null);
+    this.#setConnecting(peerId, true);
   }
 
   remove(peerId: string) {
@@ -75,6 +94,10 @@ export class VoiceRoom {
 
   refreshDirect(peerId: string, restart: boolean) {
     this.#links.get(peerId)?.setDirect(this.directWith(peerId), restart);
+  }
+
+  camera(peerId: string): MediaStream | null {
+    return this.#links.get(peerId)?.camera ?? null;
   }
 
   screen(peerId: string): MediaStream | null {
@@ -146,12 +169,13 @@ export class VoiceRoom {
 
   #link(peerId: string): PeerLink | null {
     const existing = this.#links.get(peerId);
-    if (existing) {
+    if (existing && !existing.retired) {
       return existing;
     }
     if (this.#closed || !this.#microphone) {
       return null;
     }
+    existing?.close();
 
     const link = new PeerLink(this.#iceServers, this.#microphone.track, this.#selfId > peerId, this.directWith(peerId));
     link.onScreen = (stream) => this.onScreen(peerId, stream);

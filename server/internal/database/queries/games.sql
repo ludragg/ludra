@@ -1,72 +1,42 @@
--- name: GetUserGameWall :one
-SELECT
-    user_id,
-    favorite_game_id,
-    favorite_game_name,
-    favorite_note,
-    favorite_tags,
-    liked_games,
-    hidden_stats_games
-FROM user_game_walls
+-- name: GetSteamLibrary :one
+SELECT * FROM steam_libraries
 WHERE user_id = $1;
 
--- name: SaveUserGameWall :exec
-INSERT INTO user_game_walls (
-    user_id,
-    favorite_game_id,
-    favorite_game_name,
-    favorite_note,
-    favorite_tags,
-    liked_games,
-    hidden_stats_games,
-    updated_at
-) VALUES (
-    sqlc.arg(user_id),
-    sqlc.arg(favorite_game_id),
-    sqlc.arg(favorite_game_name),
-    sqlc.arg(favorite_note),
-    sqlc.arg(favorite_tags),
-    sqlc.arg(liked_games),
-    sqlc.arg(hidden_stats_games),
-    now()
-)
+-- name: SaveSteamLibrary :exec
+INSERT INTO steam_libraries (user_id, visible, games, checked_at)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (user_id) DO UPDATE SET
-    favorite_game_id = EXCLUDED.favorite_game_id,
-    favorite_game_name = EXCLUDED.favorite_game_name,
-    favorite_note = EXCLUDED.favorite_note,
-    favorite_tags = EXCLUDED.favorite_tags,
-    liked_games = EXCLUDED.liked_games,
-    hidden_stats_games = EXCLUDED.hidden_stats_games,
-    updated_at = now();
-
--- name: DeleteUserGameWall :exec
-DELETE FROM user_game_walls
-WHERE user_id = $1;
-
--- name: GetSteamOwnedGames :one
-SELECT
-    l.user_id,
-    l.steam_id,
-    o.status,
-    o.games,
-    o.checked_at
-FROM steam_links l
-LEFT JOIN steam_owned_games o ON o.user_id = l.user_id
-WHERE l.user_id = $1;
-
--- name: SaveSteamOwnedGames :exec
-INSERT INTO steam_owned_games (
-    user_id,
-    status,
-    games,
-    checked_at
-) VALUES (
-    sqlc.arg(user_id),
-    sqlc.arg(status),
-    sqlc.arg(games),
-    sqlc.arg(checked_at)
-)
-ON CONFLICT (user_id) DO UPDATE SET
-    status = EXCLUDED.status,
+    visible = EXCLUDED.visible,
     games = EXCLUDED.games,
     checked_at = EXCLUDED.checked_at;
+
+-- name: ListProfileGames :many
+SELECT user_id, position, app_id, name, art, image_id,
+    playtime_minutes, achievements_done, achievements_total, checked_at
+FROM profile_games
+WHERE user_id = $1
+ORDER BY position;
+
+-- name: GetProfileGameData :one
+SELECT image FROM profile_games
+WHERE user_id = $1 AND app_id = $2;
+
+-- name: GetGameImage :one
+SELECT image FROM profile_games
+WHERE image_id = $1 AND image_id <> '';
+
+-- name: DeleteProfileGames :exec
+DELETE FROM profile_games
+WHERE user_id = $1;
+
+-- name: AddProfileGame :exec
+INSERT INTO profile_games (
+    user_id, position, app_id, name, art, image_id, image,
+    playtime_minutes, achievements_done, achievements_total, checked_at
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+
+-- name: UpdateProfileGameStats :exec
+UPDATE profile_games
+SET playtime_minutes = $3, achievements_done = $4, achievements_total = $5, checked_at = $6
+WHERE user_id = $1 AND app_id = $2;

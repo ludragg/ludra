@@ -10,171 +10,202 @@ import (
 	"time"
 )
 
-const deleteUserGameWall = `-- name: DeleteUserGameWall :exec
-DELETE FROM user_game_walls
-WHERE user_id = $1
+const addProfileGame = `-- name: AddProfileGame :exec
+INSERT INTO profile_games (
+    user_id, position, app_id, name, art, image_id, image,
+    playtime_minutes, achievements_done, achievements_total, checked_at
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
-func (q *Queries) DeleteUserGameWall(ctx context.Context, userID string) error {
-	_, err := q.db.Exec(ctx, deleteUserGameWall, userID)
+type AddProfileGameParams struct {
+	UserID            string
+	Position          int16
+	AppID             string
+	Name              string
+	Art               string
+	ImageID           string
+	Image             []byte
+	PlaytimeMinutes   int64
+	AchievementsDone  int32
+	AchievementsTotal int32
+	CheckedAt         time.Time
+}
+
+func (q *Queries) AddProfileGame(ctx context.Context, arg AddProfileGameParams) error {
+	_, err := q.db.Exec(ctx, addProfileGame,
+		arg.UserID,
+		arg.Position,
+		arg.AppID,
+		arg.Name,
+		arg.Art,
+		arg.ImageID,
+		arg.Image,
+		arg.PlaytimeMinutes,
+		arg.AchievementsDone,
+		arg.AchievementsTotal,
+		arg.CheckedAt,
+	)
 	return err
 }
 
-const getSteamOwnedGames = `-- name: GetSteamOwnedGames :one
-SELECT
-    l.user_id,
-    l.steam_id,
-    o.status,
-    o.games,
-    o.checked_at
-FROM steam_links l
-LEFT JOIN steam_owned_games o ON o.user_id = l.user_id
-WHERE l.user_id = $1
+const deleteProfileGames = `-- name: DeleteProfileGames :exec
+DELETE FROM profile_games
+WHERE user_id = $1
 `
 
-type GetSteamOwnedGamesRow struct {
-	UserID    string
-	SteamID   string
-	Status    *string
-	Games     []byte
-	CheckedAt *time.Time
+func (q *Queries) DeleteProfileGames(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, deleteProfileGames, userID)
+	return err
 }
 
-func (q *Queries) GetSteamOwnedGames(ctx context.Context, userID string) (GetSteamOwnedGamesRow, error) {
-	row := q.db.QueryRow(ctx, getSteamOwnedGames, userID)
-	var i GetSteamOwnedGamesRow
+const getGameImage = `-- name: GetGameImage :one
+SELECT image FROM profile_games
+WHERE image_id = $1 AND image_id <> ''
+`
+
+func (q *Queries) GetGameImage(ctx context.Context, imageID string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getGameImage, imageID)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
+const getProfileGameData = `-- name: GetProfileGameData :one
+SELECT image FROM profile_games
+WHERE user_id = $1 AND app_id = $2
+`
+
+type GetProfileGameDataParams struct {
+	UserID string
+	AppID  string
+}
+
+func (q *Queries) GetProfileGameData(ctx context.Context, arg GetProfileGameDataParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getProfileGameData, arg.UserID, arg.AppID)
+	var image []byte
+	err := row.Scan(&image)
+	return image, err
+}
+
+const getSteamLibrary = `-- name: GetSteamLibrary :one
+SELECT user_id, visible, games, checked_at FROM steam_libraries
+WHERE user_id = $1
+`
+
+func (q *Queries) GetSteamLibrary(ctx context.Context, userID string) (SteamLibrary, error) {
+	row := q.db.QueryRow(ctx, getSteamLibrary, userID)
+	var i SteamLibrary
 	err := row.Scan(
 		&i.UserID,
-		&i.SteamID,
-		&i.Status,
+		&i.Visible,
 		&i.Games,
 		&i.CheckedAt,
 	)
 	return i, err
 }
 
-const getUserGameWall = `-- name: GetUserGameWall :one
-SELECT
-    user_id,
-    favorite_game_id,
-    favorite_game_name,
-    favorite_note,
-    favorite_tags,
-    liked_games,
-    hidden_stats_games
-FROM user_game_walls
+const listProfileGames = `-- name: ListProfileGames :many
+SELECT user_id, position, app_id, name, art, image_id,
+    playtime_minutes, achievements_done, achievements_total, checked_at
+FROM profile_games
 WHERE user_id = $1
+ORDER BY position
 `
 
-type GetUserGameWallRow struct {
-	UserID           string
-	FavoriteGameID   string
-	FavoriteGameName string
-	FavoriteNote     string
-	FavoriteTags     []string
-	LikedGames       []byte
-	HiddenStatsGames []string
+type ListProfileGamesRow struct {
+	UserID            string
+	Position          int16
+	AppID             string
+	Name              string
+	Art               string
+	ImageID           string
+	PlaytimeMinutes   int64
+	AchievementsDone  int32
+	AchievementsTotal int32
+	CheckedAt         time.Time
 }
 
-func (q *Queries) GetUserGameWall(ctx context.Context, userID string) (GetUserGameWallRow, error) {
-	row := q.db.QueryRow(ctx, getUserGameWall, userID)
-	var i GetUserGameWallRow
-	err := row.Scan(
-		&i.UserID,
-		&i.FavoriteGameID,
-		&i.FavoriteGameName,
-		&i.FavoriteNote,
-		&i.FavoriteTags,
-		&i.LikedGames,
-		&i.HiddenStatsGames,
-	)
-	return i, err
+func (q *Queries) ListProfileGames(ctx context.Context, userID string) ([]ListProfileGamesRow, error) {
+	rows, err := q.db.Query(ctx, listProfileGames, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProfileGamesRow
+	for rows.Next() {
+		var i ListProfileGamesRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Position,
+			&i.AppID,
+			&i.Name,
+			&i.Art,
+			&i.ImageID,
+			&i.PlaytimeMinutes,
+			&i.AchievementsDone,
+			&i.AchievementsTotal,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const saveSteamOwnedGames = `-- name: SaveSteamOwnedGames :exec
-INSERT INTO steam_owned_games (
-    user_id,
-    status,
-    games,
-    checked_at
-) VALUES (
-    $1,
-    $2,
-    $3,
-    $4
-)
+const saveSteamLibrary = `-- name: SaveSteamLibrary :exec
+INSERT INTO steam_libraries (user_id, visible, games, checked_at)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (user_id) DO UPDATE SET
-    status = EXCLUDED.status,
+    visible = EXCLUDED.visible,
     games = EXCLUDED.games,
     checked_at = EXCLUDED.checked_at
 `
 
-type SaveSteamOwnedGamesParams struct {
+type SaveSteamLibraryParams struct {
 	UserID    string
-	Status    string
+	Visible   bool
 	Games     []byte
 	CheckedAt time.Time
 }
 
-func (q *Queries) SaveSteamOwnedGames(ctx context.Context, arg SaveSteamOwnedGamesParams) error {
-	_, err := q.db.Exec(ctx, saveSteamOwnedGames,
+func (q *Queries) SaveSteamLibrary(ctx context.Context, arg SaveSteamLibraryParams) error {
+	_, err := q.db.Exec(ctx, saveSteamLibrary,
 		arg.UserID,
-		arg.Status,
+		arg.Visible,
 		arg.Games,
 		arg.CheckedAt,
 	)
 	return err
 }
 
-const saveUserGameWall = `-- name: SaveUserGameWall :exec
-INSERT INTO user_game_walls (
-    user_id,
-    favorite_game_id,
-    favorite_game_name,
-    favorite_note,
-    favorite_tags,
-    liked_games,
-    hidden_stats_games,
-    updated_at
-) VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6,
-    $7,
-    now()
-)
-ON CONFLICT (user_id) DO UPDATE SET
-    favorite_game_id = EXCLUDED.favorite_game_id,
-    favorite_game_name = EXCLUDED.favorite_game_name,
-    favorite_note = EXCLUDED.favorite_note,
-    favorite_tags = EXCLUDED.favorite_tags,
-    liked_games = EXCLUDED.liked_games,
-    hidden_stats_games = EXCLUDED.hidden_stats_games,
-    updated_at = now()
+const updateProfileGameStats = `-- name: UpdateProfileGameStats :exec
+UPDATE profile_games
+SET playtime_minutes = $3, achievements_done = $4, achievements_total = $5, checked_at = $6
+WHERE user_id = $1 AND app_id = $2
 `
 
-type SaveUserGameWallParams struct {
-	UserID           string
-	FavoriteGameID   string
-	FavoriteGameName string
-	FavoriteNote     string
-	FavoriteTags     []string
-	LikedGames       []byte
-	HiddenStatsGames []string
+type UpdateProfileGameStatsParams struct {
+	UserID            string
+	AppID             string
+	PlaytimeMinutes   int64
+	AchievementsDone  int32
+	AchievementsTotal int32
+	CheckedAt         time.Time
 }
 
-func (q *Queries) SaveUserGameWall(ctx context.Context, arg SaveUserGameWallParams) error {
-	_, err := q.db.Exec(ctx, saveUserGameWall,
+func (q *Queries) UpdateProfileGameStats(ctx context.Context, arg UpdateProfileGameStatsParams) error {
+	_, err := q.db.Exec(ctx, updateProfileGameStats,
 		arg.UserID,
-		arg.FavoriteGameID,
-		arg.FavoriteGameName,
-		arg.FavoriteNote,
-		arg.FavoriteTags,
-		arg.LikedGames,
-		arg.HiddenStatsGames,
+		arg.AppID,
+		arg.PlaytimeMinutes,
+		arg.AchievementsDone,
+		arg.AchievementsTotal,
+		arg.CheckedAt,
 	)
 	return err
 }

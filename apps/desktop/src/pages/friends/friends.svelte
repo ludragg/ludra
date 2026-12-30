@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Logo } from "@/components";
+  import dragon from "@/assets/dragon.png";
   import { t, type Key } from "@/i18n";
   import { isAround } from "@/helpers/presence";
   import { FriendState, type Friend } from "@/protocol/ludra/v1/models_pb";
@@ -46,9 +46,7 @@
 {#snippet emptyState(message: string)}
   {#key tab}
     <div class="friends__empty">
-      <span class="friends__empty-logo">
-        <Logo size="large" />
-      </span>
+      <img class="friends__empty-dragon" src={dragon} alt="" aria-hidden="true" draggable="false" />
       <p class="friends__empty-text">{message}</p>
     </div>
   {/key}
@@ -351,10 +349,11 @@
     animation: friends-empty-in 0.18s ease-out;
   }
 
-  .friends__empty-logo {
-    display: grid;
-    place-items: center;
+  .friends__empty-dragon {
+    width: 72px;
+    height: 72px;
     opacity: 0.45;
+    user-select: none;
   }
 
   .friends__empty-text {

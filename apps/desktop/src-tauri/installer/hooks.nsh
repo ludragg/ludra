@@ -1,3 +1,62 @@
+!define LUDRA_SETUP "${__FILEDIR__}\..\target\release\ludra-setup.exe"
+!define LUDRA_UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ludra"
+!define MUI_CUSTOMFUNCTION_GUIINIT LudraInstaller
+
+!if /FileExists "${LUDRA_SETUP}"
+  ReserveFile "${LUDRA_SETUP}"
+
+  Function LudraUpdate
+    CreateDirectory "$TEMP\ludra-setup"
+    SetOutPath "$TEMP\ludra-setup"
+    SetOverwrite try
+    File "${LUDRA_SETUP}"
+    SetOverwrite on
+    SetOutPath "$TEMP"
+    ${If} ${FileExists} "$TEMP\ludra-setup\ludra-setup.exe"
+      ClearErrors
+      Exec '"$TEMP\ludra-setup\ludra-setup.exe" --update "$EXEPATH"'
+      ${IfNot} ${Errors}
+        Quit
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+    Exec '"$EXEPATH" /S $R0'
+    ${IfNot} ${Errors}
+      Quit
+    ${EndIf}
+  FunctionEnd
+!else
+  !warning "ludra-setup.exe was not built, so updates open the default NSIS window"
+!endif
+
+Function LudraInstaller
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    !if /FileExists "${LUDRA_SETUP}"
+      Call LudraUpdate
+    !endif
+    Return
+  ${EndIf}
+  ReadRegStr $R1 HKCU "${LUDRA_UNINSTALL_KEY}" "UninstallString"
+  ${If} $R1 != ""
+    StrCpy $R2 $R1 "" -8
+    ${If} $R2 != " /NATIVE"
+      WriteRegStr HKCU "${LUDRA_UNINSTALL_KEY}" "UninstallString" "$R1 /NATIVE"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+Function .onGUIEnd
+  ReadRegStr $R1 HKCU "${LUDRA_UNINSTALL_KEY}" "UninstallString"
+  StrCpy $R2 $R1 "" -8
+  ${If} $R2 == " /NATIVE"
+    StrCpy $R1 $R1 -8
+    WriteRegStr HKCU "${LUDRA_UNINSTALL_KEY}" "UninstallString" $R1
+  ${EndIf}
+FunctionEnd
+
 !define MUI_CUSTOMFUNCTION_UNGUIINIT un.LudraUninstaller
 
 Function un.LudraUninstaller

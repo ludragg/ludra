@@ -19,6 +19,7 @@ import {
 } from "./paths.mjs";
 import { killTree, listening, output, pidOnPort, run, succeeds, waitFor } from "./process.mjs";
 import { saveSettings, settings } from "./settings.mjs";
+import { trimBuildCache } from "./target.mjs";
 
 const devConfig = JSON.stringify({ identifier: "app.ludra.dev", productName: "Ludra Dev" });
 const dockerDesktop = join(process.env.ProgramFiles ?? "C:\\Program Files", "Docker", "Docker", "Docker Desktop.exe");
@@ -249,6 +250,7 @@ export function stopInterface() {
 
 export function buildApp() {
   return task("app", "building", async () => {
+    await trimBuildCache();
     log("app", "> cargo build");
     const env = { ...process.env, TAURI_CONFIG: devConfig };
     app.failed = !(await succeeds("cargo", ["build", "--color", "never"], { cwd: tauriDir, env, channel: "app" }));

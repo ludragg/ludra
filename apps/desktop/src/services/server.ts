@@ -26,10 +26,10 @@ export function bannerUrl(userId: string, banner: string): string {
   return `${httpBase}/banners/${userId}?v=${banner}`;
 }
 
-export function gameCoverUrl(gameId: string): string {
-  return `${httpBase}/game-covers/${encodeURIComponent(gameId)}`;
+export function gameImageUrl(imageId: string): string {
+  return `${httpBase}/game-images/${encodeURIComponent(imageId)}`;
 }
 
-export function gameMediaUrl(gameId: string, kind: "hero" | "shot" | "trailer", index = 0): string {
-  return `${httpBase}/game-media/${encodeURIComponent(gameId)}/${kind}/${index}`;
+export function gameArtUrl(gameId: string, art: string): string {
+  return `${httpBase}/game-art/${encodeURIComponent(gameId)}/${encodeURIComponent(art)}`;
 }

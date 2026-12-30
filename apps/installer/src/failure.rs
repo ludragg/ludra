@@ -9,6 +9,7 @@ pub enum Failure {
     Disk,
     Verify,
     Install,
+    Update,
     Launch,
     Missing,
     Uninstall,

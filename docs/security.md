@@ -101,11 +101,16 @@ but the pinned Tauri CLI. Details, required repository settings and how to verif
 - `GET /auth/steam/callback` consumes the state token once, verifies `openid.ns`, `openid.mode`, `openid.op_endpoint`,
   exact `openid.return_to`, `openid.claimed_id == openid.identity` against `https://steamcommunity.com/openid/id/<17 digits>`,
   required `openid.signed` fields, fresh non-replayed `openid.response_nonce`, and server-to-server `check_authentication`
-  requiring `is_valid:true`.
+  requiring `is_valid:true`. It shows no page: it always redirects to a fixed `steamcommunity.com` address, and only the app
+  shows the result.
 - `steam_links.steam_id` is unique so one Steam account can only be linked to one Ludra account.
 - `LUDRA_STEAM_KEY` is only used server-side with redirects disabled and URL error redaction so it never reaches the
-  desktop app or logs. Profile reads enforce `connections_visibility` on the server before querying or returning Steam
-  links and CS2 stats.
+  desktop app or logs. Profile reads enforce `connections_visibility` on the server before returning the Steam link and
+  the chosen games.
+- Game pictures: the app only names a game and an art id, and the server resolves the address itself (Steam's image
+  host or `*.steamgriddb.com` over HTTPS), so no client can make it fetch an arbitrary URL. Downloaded
+  pictures are decoded and re-encoded as 256x256 JPEG, and are served with `nosniff` and a sandboxing
+  `Content-Security-Policy`. `LUDRA_STEAMGRIDDB_KEY` is only used server-side.
 
 ## Files and images from other people
 

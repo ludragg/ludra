@@ -53,7 +53,22 @@ working. A draft is invisible to the feed; installed apps only see the release o
 the `ludra-installer.exe` that `latest.json` points to, checks it against the updater signature with the public key
 from `tauri.conf.json`, and runs it silently (`/S`), so the install, the uninstaller and the updater stay the NSIS
 ones. It always installs the newest published release, so an old copy of the setup still works. The setup itself is
-not signed by the updater key; it never runs anything the key did not sign.
+not signed by the updater key. Whatever it downloads must match that signature before it runs.
+
+Neither the setup nor an update ever shows the NSIS window. `ludra-installer.exe` carries the setup inside, and when the
+updater starts it (`/UPDATE`) its hook (`installer/hooks.nsh`) opens `ludra-setup.exe --update <path>` and quits before
+anything shows; the setup installs that file and opens Ludra again. If the setup cannot open, the update installs
+silently (`/S`). The file is not checked again, because the updater already verified it. The hook never runs in silent
+mode, which is how the setup calls the installer back. Keep the updater's `installMode` as `passive`: with `quiet` the
+hook would not run.
+
+Opened by hand, `ludra-installer.exe` is the plain NSIS installer. Its window removes the old version first by default, so
+while it is open the hook adds `/NATIVE` to the registered uninstall command; otherwise the old uninstaller would open
+its own screen in the middle of the install.
+
+During an update the app first opens a copy of the setup with `--updating` (`src-tauri/src/handoff.rs`), so its window is
+already there when Ludra closes. The one started by the hook then hands the installer path to it. Versions up to 0.8.5
+don't do this, but the hook still gives them the new window.
 
 The same exe is also the uninstaller. It is built before the app and bundled into the install folder, and the NSIS
 uninstaller hands off to `ludra-setup.exe --uninstall` when someone uninstalls from Windows (`installer/hooks.nsh`; not

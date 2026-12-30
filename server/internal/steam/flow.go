@@ -19,8 +19,9 @@ func (s *Service) Connect(ctx context.Context, userID string) (State, error) {
 	if !s.client.Available() {
 		return State{}, ErrUnavailable
 	}
-	if pending := s.pendingOf(userID); pending != nil {
-		return s.State(ctx, userID)
+	state, err := s.State(ctx, userID)
+	if err != nil || state.Link != nil || state.Pending != nil {
+		return state, err
 	}
 
 	token, err := randomToken()

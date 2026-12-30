@@ -14,6 +14,8 @@
   let error = $state("");
   let saving = $state(false);
 
+  const changed = $derived(draft.trim() !== bio.trim());
+
   function start() {
     draft = bio;
     error = "";
@@ -62,7 +64,7 @@
   }
 
   async function save() {
-    if (saving) {
+    if (saving || !changed) {
       return;
     }
     saving = true;
@@ -107,7 +109,7 @@
         class="profile-bio__icon profile-bio__icon--save"
         aria-label={t("profile.saveBio")}
         data-tooltip={t("profile.saveBio")}
-        disabled={saving}
+        disabled={saving || !changed}
       >
         <svg
           viewBox="0 0 24 24"
@@ -142,7 +144,6 @@
     </div>
     <textarea
       class="profile-bio__input"
-      class:profile-bio__input--changed={draft !== bio}
       rows="3"
       maxlength={limit}
       aria-label={t("profile.bio")}
@@ -155,48 +156,71 @@
   </form>
 {:else}
   <button type="button" class="profile-bio__view" aria-label={t("profile.editBio")} onclick={start}>
-    <span class="profile-bio__text" class:profile-bio__text--empty={!bio}>{bio || t("profile.bioPlaceholder")}</span>
+    <span class="profile-bio__text" class:profile-bio__text--empty={!bio}
+      >{bio || t("profile.bioPlaceholder")}<svg
+        class="profile-bio__pencil"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+        <path d="m13.5 6.5 4 4" />
+      </svg></span
+    >
   </button>
 {/if}
 
 <style>
   .profile-bio {
     position: relative;
-    margin: 0 -8px;
     display: flex;
     flex-direction: column;
   }
 
   .profile-bio__view {
-    width: calc(100% + 16px);
-    margin: 0 -8px;
-    min-height: 26px;
-    padding: 4px 7px;
+    position: relative;
+    width: 100%;
+    height: 48px;
+    padding: 0;
     display: flex;
     align-items: flex-start;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: 8px;
-    background: var(--dark-background-color);
+    border: 0;
+    background: transparent;
     color: var(--muted-color);
     font-size: var(--small-font-size);
     line-height: 16px;
     text-align: left;
-    cursor: text;
-    transition: border-color ease 0.1s;
-  }
-
-  .profile-bio__view:hover {
-    border-color: color-mix(in srgb, var(--brand-color) 60%, transparent);
   }
 
   .profile-bio__text {
     min-width: 0;
-    display: -webkit-box;
+    max-height: 48px;
+    display: block;
     overflow: hidden;
     overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+  }
+
+  .profile-bio__pencil {
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    margin: 1px 0 0 3px;
+    color: var(--subtle-color);
+    opacity: 0;
+    transition: all ease 0.1s;
+  }
+
+  .profile-bio__view:hover .profile-bio__pencil,
+  .profile-bio__view:focus-visible .profile-bio__pencil {
+    opacity: 1;
+  }
+
+  .profile-bio__pencil:hover {
+    color: var(--success-color);
   }
 
   .profile-bio__text--empty {
@@ -205,32 +229,25 @@
 
   .profile-bio__input {
     width: 100%;
-    min-height: 26px;
-    max-height: 58px;
-    field-sizing: content;
-    padding: 4px 7px;
+    height: 48px;
+    padding: 0;
     overflow: hidden;
     overflow-wrap: anywhere;
     resize: none;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: 8px;
+    border: 0;
     outline: 0;
-    background: var(--dark-background-color);
+    background: transparent;
     color: var(--muted-color);
     font: inherit;
     font-size: var(--small-font-size);
     line-height: 16px;
   }
 
-  .profile-bio__input--changed {
-    border-color: var(--brand-color);
-  }
-
   .profile-bio__actions {
     position: absolute;
-    right: 0;
+    right: -8px;
     bottom: calc(100% + 1px);
-    left: 86px;
+    left: 78px;
     display: flex;
     justify-content: flex-end;
     align-items: center;

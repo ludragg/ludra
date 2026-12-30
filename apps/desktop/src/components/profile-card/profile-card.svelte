@@ -10,7 +10,6 @@
   import { t } from "@/i18n";
   import type { Presence, Profile } from "@/protocol/ludra/v1/models_pb";
   import { animationUrl, bannerUrl } from "@/services/server";
-  import { chat } from "@/stores/chat.svelte";
   import { profiles, type Person } from "@/stores/profiles.svelte";
   import ProfileBadges from "./profile-badges.svelte";
 
@@ -55,11 +54,6 @@
   const banner = $derived(profile?.banner ? bannerUrl(person.id, profile.banner) : null);
   const animation = $derived(profile?.animation ? animationUrl(person.id, profile.animation) : null);
   const steam = $derived(profile?.steam);
-  const hasStats = $derived(!!steam?.cs2);
-  const hasWall = $derived(!!profile?.gameWall?.favorite?.id || (profile?.gameWall?.liked.length ?? 0) > 0);
-  const self = $derived(person.id === chat.user?.id);
-  const showGames = $derived(!!steam);
-  const gamesOnlyStats = $derived(hasStats && !hasWall && !self);
 </script>
 
 {#snippet status()}
@@ -101,7 +95,7 @@
             {@render status()}
           </div>
         {/if}
-        {#if profile?.github || showGames}
+        {#if profile?.github || steam}
           <div class="profile-card__links">
             {#if profile?.github}
               <a
@@ -116,13 +110,13 @@
                 <GithubMark />
               </a>
             {/if}
-            {#if showGames}
+            {#if steam}
               <button
                 type="button"
                 class="profile-card__link"
-                aria-label={gamesOnlyStats ? t("profile.gamesStatsTitle") : t("profile.openGames")}
-                data-tooltip={gamesOnlyStats ? t("profile.gamesStatsTitle") : t("profile.openGames")}
-                onclick={() => profiles.openGames(user, gamesOnlyStats ? "stats" : "wall")}
+                aria-label={t("profile.openGames")}
+                data-tooltip={t("profile.openGames")}
+                onclick={() => profiles.openGames(user)}
               >
                 <SteamMark />
               </button>

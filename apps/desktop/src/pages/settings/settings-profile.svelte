@@ -35,7 +35,7 @@
   const link = $derived(connections.current?.github);
   const steam = $derived(connections.current?.steam);
   const linked = $derived(
-    `${link?.login ?? ""} ${link?.developer ?? false} ${link?.bugHunter ?? false} ${link?.pioneer ?? false} ${steam?.personaName ?? ""} ${steam?.profileUrl ?? ""} ${steam?.statsStatus ?? 0}`,
+    `${link?.login ?? ""} ${link?.developer ?? false} ${link?.bugHunter ?? false} ${link?.pioneer ?? false} ${steam?.personaName ?? ""} ${steam?.profileUrl ?? ""}`,
   );
 
   $effect(() => {

@@ -19,27 +19,23 @@ import (
 
 type stubSteamStore struct {
 	mu    sync.Mutex
-	rows  map[string]database.GetSteamLinkWithStatsRow
+	rows  map[string]database.SteamLink
 	reads int
 }
 
-func (s *stubSteamStore) GetSteamLinkWithStats(_ context.Context, userID string) (database.GetSteamLinkWithStatsRow, error) {
+func (s *stubSteamStore) GetSteamLink(_ context.Context, userID string) (database.SteamLink, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reads++
 	row, ok := s.rows[userID]
 	if !ok {
-		return database.GetSteamLinkWithStatsRow{}, pgx.ErrNoRows
+		return database.SteamLink{}, pgx.ErrNoRows
 	}
 	return row, nil
 }
 
 func (s *stubSteamStore) SaveSteamLink(context.Context, database.SaveSteamLinkParams) error {
 	return nil
-}
-
-func (s *stubSteamStore) UpdateSteamLinkProfile(context.Context, database.UpdateSteamLinkProfileParams) (int64, error) {
-	return 0, nil
 }
 
 func (s *stubSteamStore) DeleteSteamLink(_ context.Context, userID string) error {
@@ -49,39 +45,15 @@ func (s *stubSteamStore) DeleteSteamLink(_ context.Context, userID string) error
 	return nil
 }
 
-func (s *stubSteamStore) SaveSteamCS2Stats(context.Context, database.SaveSteamCS2StatsParams) error {
-	return nil
-}
-
-func (s *stubSteamStore) MarkSteamCS2StatsFailed(context.Context, database.MarkSteamCS2StatsFailedParams) error {
-	return nil
-}
-
-func int64Ptr(v int64) *int64 { return &v }
-
 func TestProfileSteamPrivacyEnforcement(t *testing.T) {
-	now := time.Now()
-	statusOK := string(steam.StatusOK)
-	failed := false
-
 	store := &stubSteamStore{
-		rows: map[string]database.GetSteamLinkWithStatsRow{
+		rows: map[string]database.SteamLink{
 			"owner": {
-				UserID:          "owner",
-				SteamID:         "76561198000000001",
-				PersonaName:     "OwnerSteam",
-				ProfileUrl:      "https://steamcommunity.com/id/ownersteam/",
-				LinkedAt:        now,
-				StatsStatus:     &statusOK,
-				StatsFailed:     &failed,
-				Kills:           int64Ptr(1000),
-				Deaths:          int64Ptr(800),
-				Headshots:       int64Ptr(500),
-				MatchesPlayed:   int64Ptr(120),
-				MatchesWon:      int64Ptr(66),
-				PlaytimeSeconds: int64Ptr(360000),
-				StatsUpdatedAt:  &now,
-				StatsCheckedAt:  &now,
+				UserID:      "owner",
+				SteamID:     "76561198000000001",
+				PersonaName: "OwnerSteam",
+				ProfileUrl:  "https://steamcommunity.com/id/ownersteam/",
+				LinkedAt:    time.Now(),
 			},
 		},
 	}
@@ -165,12 +137,6 @@ func TestProfileSteamPrivacyEnforcement(t *testing.T) {
 				if profile.Steam == nil || profile.Steam.PersonaName != "OwnerSteam" {
 					t.Fatalf("expected steam profile, got %+v", profile.Steam)
 				}
-				if profile.Steam.Cs2 == nil || profile.Steam.Cs2.Status != protocol.SteamStatsStatus_STEAM_STATS_STATUS_OK {
-					t.Fatalf("expected cs2 stats, got %+v", profile.Steam.Cs2)
-				}
-				if profile.Steam.Cs2.Kd == nil || *profile.Steam.Cs2.Kd != 1.25 {
-					t.Fatalf("unexpected kd: %v", profile.Steam.Cs2.Kd)
-				}
 			} else {
 				if profile.Github != "" {
 					t.Fatalf("github leaked: %q", profile.Github)
@@ -187,7 +153,7 @@ func TestProfileSteamPrivacyEnforcement(t *testing.T) {
 }
 
 func TestSteamConnectRateLimitAndUnavailable(t *testing.T) {
-	store := &stubSteamStore{rows: make(map[string]database.GetSteamLinkWithStatsRow)}
+	store := &stubSteamStore{rows: make(map[string]database.SteamLink)}
 	unavailableSvc := steam.NewService(store, steam.NewClient("", ""))
 	defer unavailableSvc.Close()
 
@@ -236,7 +202,6 @@ func TestSteamNotifyPushesRealtimeFrame(t *testing.T) {
 		Link: &steam.Link{
 			PersonaName: "LiveSteam",
 			ProfileURL:  "https://steamcommunity.com/id/livesteam/",
-			StatsStatus: steam.StatusOK,
 		},
 	})
 	h.publish([]string{"user-1"}, frame, nil)

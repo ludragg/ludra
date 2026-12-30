@@ -20,57 +20,23 @@ type memStore struct {
 	mu      sync.Mutex
 	links   map[string]database.SteamLink
 	bySteam map[string]string
-	stats   map[string]database.SteamCs2Stat
-	reads   int
 }
 
 func newMemStore() *memStore {
 	return &memStore{
 		links:   make(map[string]database.SteamLink),
 		bySteam: make(map[string]string),
-		stats:   make(map[string]database.SteamCs2Stat),
 	}
 }
 
-func (m *memStore) GetSteamLinkWithStats(_ context.Context, userID string) (database.GetSteamLinkWithStatsRow, error) {
+func (m *memStore) GetSteamLink(_ context.Context, userID string) (database.SteamLink, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.reads++
 	link, ok := m.links[userID]
 	if !ok {
-		return database.GetSteamLinkWithStatsRow{}, pgx.ErrNoRows
+		return database.SteamLink{}, pgx.ErrNoRows
 	}
-	row := database.GetSteamLinkWithStatsRow{
-		UserID:      link.UserID,
-		SteamID:     link.SteamID,
-		PersonaName: link.PersonaName,
-		ProfileUrl:  link.ProfileUrl,
-		LinkedAt:    link.LinkedAt,
-	}
-	if stat, ok := m.stats[userID]; ok {
-		status := stat.Status
-		failed := stat.Failed
-		checked := stat.CheckedAt
-		row.StatsStatus = &status
-		row.StatsFailed = &failed
-		row.Kills = stat.Kills
-		row.Deaths = stat.Deaths
-		row.Headshots = stat.Headshots
-		row.MatchesPlayed = stat.MatchesPlayed
-		row.MatchesWon = stat.MatchesWon
-		row.PlaytimeSeconds = stat.PlaytimeSeconds
-		row.Damage = stat.Damage
-		row.RoundsPlayed = stat.RoundsPlayed
-		row.RoundsWon = stat.RoundsWon
-		row.ShotsFired = stat.ShotsFired
-		row.ShotsHit = stat.ShotsHit
-		row.Mvps = stat.Mvps
-		row.Weapons = stat.Weapons
-		row.Maps = stat.Maps
-		row.StatsUpdatedAt = stat.StatsUpdatedAt
-		row.StatsCheckedAt = &checked
-	}
-	return row, nil
+	return link, nil
 }
 
 func (m *memStore) SaveSteamLink(_ context.Context, arg database.SaveSteamLinkParams) error {
@@ -93,19 +59,6 @@ func (m *memStore) SaveSteamLink(_ context.Context, arg database.SaveSteamLinkPa
 	return nil
 }
 
-func (m *memStore) UpdateSteamLinkProfile(_ context.Context, arg database.UpdateSteamLinkProfileParams) (int64, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	link, ok := m.links[arg.UserID]
-	if !ok || link.SteamID != arg.SteamID {
-		return 0, nil
-	}
-	link.PersonaName = arg.PersonaName
-	link.ProfileUrl = arg.ProfileUrl
-	m.links[arg.UserID] = link
-	return 1, nil
-}
-
 func (m *memStore) DeleteSteamLink(_ context.Context, userID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -113,59 +66,6 @@ func (m *memStore) DeleteSteamLink(_ context.Context, userID string) error {
 		delete(m.bySteam, link.SteamID)
 		delete(m.links, userID)
 	}
-	delete(m.stats, userID)
-	return nil
-}
-
-func (m *memStore) SaveSteamCS2Stats(_ context.Context, arg database.SaveSteamCS2StatsParams) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.links[arg.UserID]; !ok {
-		return &pgconn.PgError{Code: foreignKeyViolation}
-	}
-	m.stats[arg.UserID] = database.SteamCs2Stat{
-		UserID:          arg.UserID,
-		Status:          arg.Status,
-		Failed:          false,
-		Kills:           arg.Kills,
-		Deaths:          arg.Deaths,
-		Headshots:       arg.Headshots,
-		MatchesPlayed:   arg.MatchesPlayed,
-		MatchesWon:      arg.MatchesWon,
-		PlaytimeSeconds: arg.PlaytimeSeconds,
-		Damage:          arg.Damage,
-		RoundsPlayed:    arg.RoundsPlayed,
-		RoundsWon:       arg.RoundsWon,
-		ShotsFired:      arg.ShotsFired,
-		ShotsHit:        arg.ShotsHit,
-		Mvps:            arg.Mvps,
-		Weapons:         arg.Weapons,
-		Maps:            arg.Maps,
-		StatsUpdatedAt:  arg.StatsUpdatedAt,
-		CheckedAt:       arg.CheckedAt,
-	}
-	return nil
-}
-
-func (m *memStore) MarkSteamCS2StatsFailed(_ context.Context, arg database.MarkSteamCS2StatsFailedParams) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.links[arg.UserID]; !ok {
-		return &pgconn.PgError{Code: foreignKeyViolation}
-	}
-	existing, ok := m.stats[arg.UserID]
-	if !ok {
-		m.stats[arg.UserID] = database.SteamCs2Stat{
-			UserID:    arg.UserID,
-			Status:    string(StatusUnavailable),
-			Failed:    true,
-			CheckedAt: arg.CheckedAt,
-		}
-		return nil
-	}
-	existing.Failed = true
-	existing.CheckedAt = arg.CheckedAt
-	m.stats[arg.UserID] = existing
 	return nil
 }
 
@@ -309,33 +209,6 @@ func TestOpenIDConnectAndCallbackSuccess(t *testing.T) {
 	profile, err := service.Profile(context.Background(), "user-1")
 	if err != nil || profile == nil {
 		t.Fatalf("profile err=%v profile=%+v", err, profile)
-	}
-	if profile.CS2.Status != StatusOK || profile.CS2.KD == nil || *profile.CS2.KD != 1.5 {
-		t.Fatalf("unexpected cs2 stats: %+v", profile.CS2)
-	}
-	if profile.CS2.HeadshotPercent == nil || *profile.CS2.HeadshotPercent != 45 {
-		t.Fatalf("unexpected headshot percent: %+v", profile.CS2)
-	}
-	if profile.CS2.Matches == nil || *profile.CS2.Matches != 100 {
-		t.Fatalf("unexpected matches: %+v", profile.CS2)
-	}
-	if profile.CS2.WinPercent == nil || *profile.CS2.WinPercent != 55 {
-		t.Fatalf("unexpected win percent: %+v", profile.CS2)
-	}
-	if profile.CS2.Hours == nil || *profile.CS2.Hours != 20 {
-		t.Fatalf("unexpected hours: %+v", profile.CS2)
-	}
-	if profile.CS2.ADR == nil || *profile.CS2.ADR != 89.4 {
-		t.Fatalf("unexpected adr: %+v", profile.CS2)
-	}
-	if profile.CS2.AccuracyPercent == nil || *profile.CS2.AccuracyPercent != 22 {
-		t.Fatalf("unexpected accuracy: %+v", profile.CS2)
-	}
-	if len(profile.CS2.Weapons) != 2 || profile.CS2.Weapons[0].ID != "ak47" || profile.CS2.Weapons[0].Kills != 520 {
-		t.Fatalf("unexpected weapons: %+v", profile.CS2.Weapons)
-	}
-	if len(profile.CS2.Maps) != 1 || profile.CS2.Maps[0].ID != "de_dust2" || profile.CS2.Maps[0].WinPercent != 58 {
-		t.Fatalf("unexpected maps: %+v", profile.CS2.Maps)
 	}
 }
 

@@ -206,6 +206,9 @@ func (s *session) joinGroupCall(ctx context.Context, req *protocol.JoinGroupCall
 	if !ok {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_UNAVAILABLE, "busy")
 	}
+	s.rooms.dropAbsent(func(conversationID, userID string) bool {
+		return userID == s.user.Id && conversationID != target.ID
+	})
 	if created && target.Direct {
 		s.rooms.pairUp(current.id, target.Members)
 	}
@@ -245,11 +248,12 @@ func (s *session) joinedRoom(target chat.CallTarget) *protocol.ServerFrame {
 	if musicState := s.musicRooms.state(target.ID); musicState != nil && musicState.Phase != protocol.MusicPhase_MUSIC_PHASE_IDLE {
 		s.later = append(s.later, musicStateFrame(musicState))
 	}
-	return groupCallJoinedFrame(state.Id, target.ID, ice, without(state.ParticipantIds, s.user.Id))
+	return groupCallJoinedFrame(state.Id, target.ID, ice, without(s.rooms.usersOf(target.ID), s.user.Id))
 }
 
 func (s *session) leaveGroupCall() *protocol.ServerFrame {
 	s.leaveRoom()
+	s.rooms.dropAbsent(func(_, userID string) bool { return userID == s.user.Id })
 	return ackFrame()
 }
 
@@ -273,6 +277,7 @@ func (s *session) leaveRoom() {
 
 func (s *session) kickFromRoom(conversationID, userID string) {
 	unrung := s.rooms.unring(conversationID, userID)
+	s.rooms.dropAbsent(func(room, absent string) bool { return room == conversationID && absent == userID })
 	member := s.rooms.sessionOf(conversationID, userID)
 	if member != nil {
 		if _, found := s.rooms.leave(member); found {

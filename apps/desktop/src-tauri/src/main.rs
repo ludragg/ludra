@@ -12,6 +12,8 @@ mod dialog;
 mod encoder;
 mod files;
 mod front;
+#[cfg(windows)]
+mod handoff;
 mod live;
 #[cfg(windows)]
 mod mixer;
@@ -105,6 +107,7 @@ fn main() {
             Some(vec![AUTOSTART_FLAG]),
         ))
         .on_permission_request(webview::permission)
+        .manage(handoff::Handoff::default())
         .manage(screen::ScreenState::default())
         .manage(stream::StreamState::default())
         .manage(toast::ToastState::default())
@@ -169,6 +172,9 @@ fn main() {
             preferences::save_preferences,
             live::live_master,
             webview::webview_memory,
+            front::show_app,
+            handoff::update_window,
+            handoff::update_window_close,
             activity::detect_game_activity,
             dev::dev_profile,
             files::pick_files,

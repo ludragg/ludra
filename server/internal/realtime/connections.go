@@ -3,8 +3,6 @@ package realtime
 import (
 	"context"
 
-	"google.golang.org/protobuf/types/known/timestamppb"
-
 	"ludra/internal/github"
 	"ludra/internal/protocol"
 	"ludra/internal/steam"
@@ -22,15 +20,6 @@ var steamErrors = map[steam.Problem]protocol.SteamError{
 	steam.Denied:        protocol.SteamError_STEAM_ERROR_DENIED,
 	steam.AlreadyLinked: protocol.SteamError_STEAM_ERROR_ALREADY_LINKED,
 	steam.Failed:        protocol.SteamError_STEAM_ERROR_FAILED,
-}
-
-var steamStatsStatuses = map[steam.StatsStatus]protocol.SteamStatsStatus{
-	steam.StatusLoading:     protocol.SteamStatsStatus_STEAM_STATS_STATUS_LOADING,
-	steam.StatusOK:          protocol.SteamStatsStatus_STEAM_STATS_STATUS_OK,
-	steam.StatusPrivate:     protocol.SteamStatsStatus_STEAM_STATS_STATUS_PRIVATE,
-	steam.StatusNoGame:      protocol.SteamStatsStatus_STEAM_STATS_STATUS_NO_GAME,
-	steam.StatusNoStats:     protocol.SteamStatsStatus_STEAM_STATS_STATUS_NO_STATS,
-	steam.StatusUnavailable: protocol.SteamStatsStatus_STEAM_STATS_STATUS_UNAVAILABLE,
 }
 
 func (s *session) getConnections(ctx context.Context) *protocol.ServerFrame {
@@ -118,7 +107,6 @@ func connectionsFrame(gh github.State, st steam.State) *protocol.ServerFrame {
 		connections.Steam = &protocol.SteamConnection{
 			PersonaName: st.Link.PersonaName,
 			ProfileUrl:  st.Link.ProfileURL,
-			StatsStatus: steamStatsStatuses[st.Link.StatsStatus],
 		}
 	}
 	if st.Pending != nil {
@@ -127,59 +115,4 @@ func connectionsFrame(gh github.State, st steam.State) *protocol.ServerFrame {
 		}
 	}
 	return &protocol.ServerFrame{Payload: &protocol.ServerFrame_Connections{Connections: connections}}
-}
-
-func toSteamProfile(profile *steam.Profile) *protocol.SteamProfile {
-	if profile == nil {
-		return nil
-	}
-	return &protocol.SteamProfile{
-		PersonaName: profile.PersonaName,
-		ProfileUrl:  profile.ProfileURL,
-		Cs2:         toSteamStats(profile.CS2),
-	}
-}
-
-func toSteamStats(stats steam.Stats) *protocol.SteamStats {
-	result := &protocol.SteamStats{
-		Status:          steamStatsStatuses[stats.Status],
-		Kd:              stats.KD,
-		HeadshotPercent: stats.HeadshotPercent,
-		Matches:         stats.Matches,
-		WinPercent:      stats.WinPercent,
-		Hours:           stats.Hours,
-		Stale:           stats.Stale,
-		Kills:           stats.Kills,
-		Deaths:          stats.Deaths,
-		Headshots:       stats.Headshots,
-		MatchesWon:      stats.MatchesWon,
-		MatchesLost:     stats.MatchesLost,
-		Damage:          stats.Damage,
-		Rounds:          stats.Rounds,
-		RoundsWon:       stats.RoundsWon,
-		Adr:             stats.ADR,
-		AccuracyPercent: stats.AccuracyPercent,
-		Mvps:            stats.MVPs,
-	}
-	for _, weapon := range stats.Weapons {
-		result.Weapons = append(result.Weapons, &protocol.SteamWeaponStat{
-			Id:              weapon.ID,
-			Name:            weapon.Name,
-			Kills:           weapon.Kills,
-			AccuracyPercent: weapon.AccuracyPercent,
-		})
-	}
-	for _, entry := range stats.Maps {
-		result.Maps = append(result.Maps, &protocol.SteamMapStat{
-			Id:         entry.ID,
-			Name:       entry.Name,
-			Rounds:     entry.Rounds,
-			Wins:       entry.Wins,
-			WinPercent: entry.WinPercent,
-		})
-	}
-	if stats.UpdatedAt != nil {
-		result.UpdatedAt = timestamppb.New(*stats.UpdatedAt)
-	}
-	return result
 }

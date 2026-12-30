@@ -50,6 +50,7 @@ body {
 }
 
 .setup[data-state="error"],
+.setup[data-alert="true"],
 .setup[data-mode="uninstall"] {
   --glow-color: var(--alert-color);
 }

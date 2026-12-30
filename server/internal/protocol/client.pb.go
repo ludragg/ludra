@@ -153,8 +153,7 @@ type ClientFrame struct {
 	//	*ClientFrame_DisconnectSteam
 	//	*ClientFrame_SearchGames
 	//	*ClientFrame_SetGameWall
-	//	*ClientFrame_GetGameDetails
-	//	*ClientFrame_GetGameTrailer
+	//	*ClientFrame_GetGameArt
 	Payload       isClientFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -906,19 +905,10 @@ func (x *ClientFrame) GetSetGameWall() *SetGameWall {
 	return nil
 }
 
-func (x *ClientFrame) GetGetGameDetails() *GetGameDetails {
+func (x *ClientFrame) GetGetGameArt() *GetGameArt {
 	if x != nil {
-		if x, ok := x.Payload.(*ClientFrame_GetGameDetails); ok {
-			return x.GetGameDetails
-		}
-	}
-	return nil
-}
-
-func (x *ClientFrame) GetGetGameTrailer() *GetGameTrailer {
-	if x != nil {
-		if x, ok := x.Payload.(*ClientFrame_GetGameTrailer); ok {
-			return x.GetGameTrailer
+		if x, ok := x.Payload.(*ClientFrame_GetGameArt); ok {
+			return x.GetGameArt
 		}
 	}
 	return nil
@@ -1240,12 +1230,8 @@ type ClientFrame_SetGameWall struct {
 	SetGameWall *SetGameWall `protobuf:"bytes,86,opt,name=set_game_wall,json=setGameWall,proto3,oneof"`
 }
 
-type ClientFrame_GetGameDetails struct {
-	GetGameDetails *GetGameDetails `protobuf:"bytes,87,opt,name=get_game_details,json=getGameDetails,proto3,oneof"`
-}
-
-type ClientFrame_GetGameTrailer struct {
-	GetGameTrailer *GetGameTrailer `protobuf:"bytes,88,opt,name=get_game_trailer,json=getGameTrailer,proto3,oneof"`
+type ClientFrame_GetGameArt struct {
+	GetGameArt *GetGameArt `protobuf:"bytes,87,opt,name=get_game_art,json=getGameArt,proto3,oneof"`
 }
 
 func (*ClientFrame_Login) isClientFrame_Payload() {}
@@ -1404,9 +1390,7 @@ func (*ClientFrame_SearchGames) isClientFrame_Payload() {}
 
 func (*ClientFrame_SetGameWall) isClientFrame_Payload() {}
 
-func (*ClientFrame_GetGameDetails) isClientFrame_Payload() {}
-
-func (*ClientFrame_GetGameTrailer) isClientFrame_Payload() {}
+func (*ClientFrame_GetGameArt) isClientFrame_Payload() {}
 
 type Ping struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2598,7 +2582,7 @@ func (x *SearchGames) GetQuery() string {
 
 type SetGameWall struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Wall          *GameWall              `protobuf:"bytes,1,opt,name=wall,proto3" json:"wall,omitempty"`
+	Games         []*GameChoice          `protobuf:"bytes,1,rep,name=games,proto3" json:"games,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2633,35 +2617,35 @@ func (*SetGameWall) Descriptor() ([]byte, []int) {
 	return file_ludra_v1_client_proto_rawDescGZIP(), []int{26}
 }
 
-func (x *SetGameWall) GetWall() *GameWall {
+func (x *SetGameWall) GetGames() []*GameChoice {
 	if x != nil {
-		return x.Wall
+		return x.Games
 	}
 	return nil
 }
 
-type GetGameDetails struct {
+type GameChoice struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Locale        string                 `protobuf:"bytes,2,opt,name=locale,proto3" json:"locale,omitempty"`
+	Art           string                 `protobuf:"bytes,2,opt,name=art,proto3" json:"art,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetGameDetails) Reset() {
-	*x = GetGameDetails{}
+func (x *GameChoice) Reset() {
+	*x = GameChoice{}
 	mi := &file_ludra_v1_client_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetGameDetails) String() string {
+func (x *GameChoice) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetGameDetails) ProtoMessage() {}
+func (*GameChoice) ProtoMessage() {}
 
-func (x *GetGameDetails) ProtoReflect() protoreflect.Message {
+func (x *GameChoice) ProtoReflect() protoreflect.Message {
 	mi := &file_ludra_v1_client_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2673,49 +2657,46 @@ func (x *GetGameDetails) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetGameDetails.ProtoReflect.Descriptor instead.
-func (*GetGameDetails) Descriptor() ([]byte, []int) {
+// Deprecated: Use GameChoice.ProtoReflect.Descriptor instead.
+func (*GameChoice) Descriptor() ([]byte, []int) {
 	return file_ludra_v1_client_proto_rawDescGZIP(), []int{27}
 }
 
-func (x *GetGameDetails) GetId() string {
+func (x *GameChoice) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *GetGameDetails) GetLocale() string {
+func (x *GameChoice) GetArt() string {
 	if x != nil {
-		return x.Locale
+		return x.Art
 	}
 	return ""
 }
 
-type GetGameTrailer struct {
+type GetGameArt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Index         uint32                 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
-	Track         string                 `protobuf:"bytes,3,opt,name=track,proto3" json:"track,omitempty"`
-	Segment       int32                  `protobuf:"varint,4,opt,name=segment,proto3" json:"segment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetGameTrailer) Reset() {
-	*x = GetGameTrailer{}
+func (x *GetGameArt) Reset() {
+	*x = GetGameArt{}
 	mi := &file_ludra_v1_client_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetGameTrailer) String() string {
+func (x *GetGameArt) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetGameTrailer) ProtoMessage() {}
+func (*GetGameArt) ProtoMessage() {}
 
-func (x *GetGameTrailer) ProtoReflect() protoreflect.Message {
+func (x *GetGameArt) ProtoReflect() protoreflect.Message {
 	mi := &file_ludra_v1_client_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2727,37 +2708,16 @@ func (x *GetGameTrailer) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetGameTrailer.ProtoReflect.Descriptor instead.
-func (*GetGameTrailer) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetGameArt.ProtoReflect.Descriptor instead.
+func (*GetGameArt) Descriptor() ([]byte, []int) {
 	return file_ludra_v1_client_proto_rawDescGZIP(), []int{28}
 }
 
-func (x *GetGameTrailer) GetId() string {
+func (x *GetGameArt) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
-}
-
-func (x *GetGameTrailer) GetIndex() uint32 {
-	if x != nil {
-		return x.Index
-	}
-	return 0
-}
-
-func (x *GetGameTrailer) GetTrack() string {
-	if x != nil {
-		return x.Track
-	}
-	return ""
-}
-
-func (x *GetGameTrailer) GetSegment() int32 {
-	if x != nil {
-		return x.Segment
-	}
-	return 0
 }
 
 type StartEmailChange struct {
@@ -5412,7 +5372,7 @@ var File_ludra_v1_client_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_client_proto_rawDesc = "" +
 	"\n" +
-	"\x15ludra/v1/client.proto\x12\bludra.v1\x1a\x15ludra/v1/models.proto\"\x8d(\n" +
+	"\x15ludra/v1/client.proto\x12\bludra.v1\x1a\x15ludra/v1/models.proto\"\xbb'\n" +
 	"\vClientFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\rR\trequestId\x12'\n" +
@@ -5504,9 +5464,9 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\fcancel_steam\x18S \x01(\v2\x15.ludra.v1.CancelSteamH\x00R\vcancelSteam\x12F\n" +
 	"\x10disconnect_steam\x18T \x01(\v2\x19.ludra.v1.DisconnectSteamH\x00R\x0fdisconnectSteam\x12:\n" +
 	"\fsearch_games\x18U \x01(\v2\x15.ludra.v1.SearchGamesH\x00R\vsearchGames\x12;\n" +
-	"\rset_game_wall\x18V \x01(\v2\x15.ludra.v1.SetGameWallH\x00R\vsetGameWall\x12D\n" +
-	"\x10get_game_details\x18W \x01(\v2\x18.ludra.v1.GetGameDetailsH\x00R\x0egetGameDetails\x12D\n" +
-	"\x10get_game_trailer\x18X \x01(\v2\x18.ludra.v1.GetGameTrailerH\x00R\x0egetGameTrailerB\t\n" +
+	"\rset_game_wall\x18V \x01(\v2\x15.ludra.v1.SetGameWallH\x00R\vsetGameWall\x128\n" +
+	"\fget_game_art\x18W \x01(\v2\x14.ludra.v1.GetGameArtH\x00R\n" +
+	"getGameArtB\t\n" +
 	"\apayloadJ\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b:\x10;\",\n" +
 	"\x04Ping\x12$\n" +
 	"\x0eclient_time_ms\x18\x01 \x01(\x03R\fclientTimeMs\"p\n" +
@@ -5569,17 +5529,16 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\vCancelSteam\"\x11\n" +
 	"\x0fDisconnectSteam\"#\n" +
 	"\vSearchGames\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\"5\n" +
-	"\vSetGameWall\x12&\n" +
-	"\x04wall\x18\x01 \x01(\v2\x12.ludra.v1.GameWallR\x04wall\"8\n" +
-	"\x0eGetGameDetails\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06locale\x18\x02 \x01(\tR\x06locale\"f\n" +
-	"\x0eGetGameTrailer\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05index\x18\x02 \x01(\rR\x05index\x12\x14\n" +
-	"\x05track\x18\x03 \x01(\tR\x05track\x12\x18\n" +
-	"\asegment\x18\x04 \x01(\x05R\asegment\"\\\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\"9\n" +
+	"\vSetGameWall\x12*\n" +
+	"\x05games\x18\x01 \x03(\v2\x14.ludra.v1.GameChoiceR\x05games\".\n" +
+	"\n" +
+	"GameChoice\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03art\x18\x02 \x01(\tR\x03art\"\x1c\n" +
+	"\n" +
+	"GetGameArt\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\\\n" +
 	"\x10StartEmailChange\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x16\n" +
@@ -5790,8 +5749,8 @@ var file_ludra_v1_client_proto_goTypes = []any{
 	(*DisconnectSteam)(nil),          // 25: ludra.v1.DisconnectSteam
 	(*SearchGames)(nil),              // 26: ludra.v1.SearchGames
 	(*SetGameWall)(nil),              // 27: ludra.v1.SetGameWall
-	(*GetGameDetails)(nil),           // 28: ludra.v1.GetGameDetails
-	(*GetGameTrailer)(nil),           // 29: ludra.v1.GetGameTrailer
+	(*GameChoice)(nil),               // 28: ludra.v1.GameChoice
+	(*GetGameArt)(nil),               // 29: ludra.v1.GetGameArt
 	(*StartEmailChange)(nil),         // 30: ludra.v1.StartEmailChange
 	(*ConfirmEmailChange)(nil),       // 31: ludra.v1.ConfirmEmailChange
 	(*SetConnectionsVisibility)(nil), // 32: ludra.v1.SetConnectionsVisibility
@@ -5847,11 +5806,10 @@ var file_ludra_v1_client_proto_goTypes = []any{
 	(*CallSignal)(nil),               // 82: ludra.v1.CallSignal
 	(*FileSignal)(nil),               // 83: ludra.v1.FileSignal
 	(ProfileImageKind)(0),            // 84: ludra.v1.ProfileImageKind
-	(*GameWall)(nil),                 // 85: ludra.v1.GameWall
-	(Visibility)(0),                  // 86: ludra.v1.Visibility
-	(Presence)(0),                    // 87: ludra.v1.Presence
-	(MusicMedia)(0),                  // 88: ludra.v1.MusicMedia
-	(MusicAction)(0),                 // 89: ludra.v1.MusicAction
+	(Visibility)(0),                  // 85: ludra.v1.Visibility
+	(Presence)(0),                    // 86: ludra.v1.Presence
+	(MusicMedia)(0),                  // 87: ludra.v1.MusicMedia
+	(MusicAction)(0),                 // 88: ludra.v1.MusicAction
 }
 var file_ludra_v1_client_proto_depIdxs = []int32{
 	4,  // 0: ludra.v1.ClientFrame.login:type_name -> ludra.v1.Login
@@ -5932,30 +5890,29 @@ var file_ludra_v1_client_proto_depIdxs = []int32{
 	25, // 75: ludra.v1.ClientFrame.disconnect_steam:type_name -> ludra.v1.DisconnectSteam
 	26, // 76: ludra.v1.ClientFrame.search_games:type_name -> ludra.v1.SearchGames
 	27, // 77: ludra.v1.ClientFrame.set_game_wall:type_name -> ludra.v1.SetGameWall
-	28, // 78: ludra.v1.ClientFrame.get_game_details:type_name -> ludra.v1.GetGameDetails
-	29, // 79: ludra.v1.ClientFrame.get_game_trailer:type_name -> ludra.v1.GetGameTrailer
-	0,  // 80: ludra.v1.SendCode.purpose:type_name -> ludra.v1.CodePurpose
-	84, // 81: ludra.v1.SetProfileImage.kind:type_name -> ludra.v1.ProfileImageKind
-	17, // 82: ludra.v1.SetProfileImage.crop:type_name -> ludra.v1.ImageCrop
-	85, // 83: ludra.v1.SetGameWall.wall:type_name -> ludra.v1.GameWall
-	86, // 84: ludra.v1.SetConnectionsVisibility.visibility:type_name -> ludra.v1.Visibility
-	86, // 85: ludra.v1.SetActivityVisibility.visibility:type_name -> ludra.v1.Visibility
-	87, // 86: ludra.v1.SetPresence.presence:type_name -> ludra.v1.Presence
-	48, // 87: ludra.v1.SendDirectFile.extra:type_name -> ludra.v1.FileSpec
-	88, // 88: ludra.v1.MusicSearch.media:type_name -> ludra.v1.MusicMedia
-	88, // 89: ludra.v1.MusicAdd.media:type_name -> ludra.v1.MusicMedia
-	88, // 90: ludra.v1.MusicAddList.media:type_name -> ludra.v1.MusicMedia
-	88, // 91: ludra.v1.MusicRemove.media:type_name -> ludra.v1.MusicMedia
-	89, // 92: ludra.v1.MusicControl.action:type_name -> ludra.v1.MusicAction
-	88, // 93: ludra.v1.MusicControl.media:type_name -> ludra.v1.MusicMedia
-	88, // 94: ludra.v1.MusicListen.media:type_name -> ludra.v1.MusicMedia
-	88, // 95: ludra.v1.MusicReady.media:type_name -> ludra.v1.MusicMedia
-	88, // 96: ludra.v1.MusicHistory.media:type_name -> ludra.v1.MusicMedia
-	97, // [97:97] is the sub-list for method output_type
-	97, // [97:97] is the sub-list for method input_type
-	97, // [97:97] is the sub-list for extension type_name
-	97, // [97:97] is the sub-list for extension extendee
-	0,  // [0:97] is the sub-list for field type_name
+	29, // 78: ludra.v1.ClientFrame.get_game_art:type_name -> ludra.v1.GetGameArt
+	0,  // 79: ludra.v1.SendCode.purpose:type_name -> ludra.v1.CodePurpose
+	84, // 80: ludra.v1.SetProfileImage.kind:type_name -> ludra.v1.ProfileImageKind
+	17, // 81: ludra.v1.SetProfileImage.crop:type_name -> ludra.v1.ImageCrop
+	28, // 82: ludra.v1.SetGameWall.games:type_name -> ludra.v1.GameChoice
+	85, // 83: ludra.v1.SetConnectionsVisibility.visibility:type_name -> ludra.v1.Visibility
+	85, // 84: ludra.v1.SetActivityVisibility.visibility:type_name -> ludra.v1.Visibility
+	86, // 85: ludra.v1.SetPresence.presence:type_name -> ludra.v1.Presence
+	48, // 86: ludra.v1.SendDirectFile.extra:type_name -> ludra.v1.FileSpec
+	87, // 87: ludra.v1.MusicSearch.media:type_name -> ludra.v1.MusicMedia
+	87, // 88: ludra.v1.MusicAdd.media:type_name -> ludra.v1.MusicMedia
+	87, // 89: ludra.v1.MusicAddList.media:type_name -> ludra.v1.MusicMedia
+	87, // 90: ludra.v1.MusicRemove.media:type_name -> ludra.v1.MusicMedia
+	88, // 91: ludra.v1.MusicControl.action:type_name -> ludra.v1.MusicAction
+	87, // 92: ludra.v1.MusicControl.media:type_name -> ludra.v1.MusicMedia
+	87, // 93: ludra.v1.MusicListen.media:type_name -> ludra.v1.MusicMedia
+	87, // 94: ludra.v1.MusicReady.media:type_name -> ludra.v1.MusicMedia
+	87, // 95: ludra.v1.MusicHistory.media:type_name -> ludra.v1.MusicMedia
+	96, // [96:96] is the sub-list for method output_type
+	96, // [96:96] is the sub-list for method input_type
+	96, // [96:96] is the sub-list for extension type_name
+	96, // [96:96] is the sub-list for extension extendee
+	0,  // [0:96] is the sub-list for field type_name
 }
 
 func init() { file_ludra_v1_client_proto_init() }
@@ -6043,8 +6000,7 @@ func file_ludra_v1_client_proto_init() {
 		(*ClientFrame_DisconnectSteam)(nil),
 		(*ClientFrame_SearchGames)(nil),
 		(*ClientFrame_SetGameWall)(nil),
-		(*ClientFrame_GetGameDetails)(nil),
-		(*ClientFrame_GetGameTrailer)(nil),
+		(*ClientFrame_GetGameArt)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

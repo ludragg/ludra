@@ -23,7 +23,6 @@
   onDestroy(() => window.clearTimeout(timer));
 </script>
 
-<span class="github-code__text">{t("github.enterCode")}</span>
 <div class="github-code__box">
   <span class="github-code__value">{code.userCode}</span>
   <button type="button" class="github-code__copy" aria-label={copyLabel} data-tooltip={copyLabel} onclick={copy}>
@@ -55,10 +54,6 @@
 </div>
 
 <style>
-  .github-code__text {
-    font-size: var(--hint-font-size);
-  }
-
   .github-code__box {
     position: relative;
     width: 240px;

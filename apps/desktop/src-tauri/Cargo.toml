@@ -1,6 +1,6 @@
 [package]
 name = "ludra"
-version = "0.8.5"
+version = "0.8.6"
 description = "Ludra desktop"
 license = "AGPL-3.0-only"
 edition = "2024"
@@ -63,8 +63,12 @@ windows = { version = "0.62", features = [
 ] }
 windows-core = "0.62"
 
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 [profile.release]
 codegen-units = 1

@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"ludra/internal/account"
 	"ludra/internal/api"
 	"ludra/internal/chat"
@@ -29,6 +31,8 @@ import (
 	"ludra/internal/updates"
 	"ludra/internal/voice"
 )
+
+const handoffLifetime = 5 * time.Minute
 
 func main() {
 	if err := run(); err != nil {
@@ -65,13 +69,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	calls := handedCalls(ctx, database.New(pool))
 
 	fetcher := unfurl.New()
 	links := github.NewService(database.New(pool), github.NewClient(cfg.GitHubID, cfg.GitHubRepo))
 	steamClient := steam.NewClient(cfg.SteamKey, cfg.PublicURL)
 	steamLinks := steam.NewService(database.New(pool), steamClient)
 	defer steamLinks.Close()
-	gameCatalog := games.NewService(database.New(pool), steamClient)
+	gameCatalog := games.NewService(pool, steamClient, cfg.SteamGridKey)
 	tracks := music.New(cfg.YouTubeKey, fetcher)
 	tracks.UseTwitch(cfg.TwitchID, cfg.TwitchKey)
 	gateway := realtime.NewGateway(
@@ -79,7 +84,9 @@ func run() error {
 		steamLinks, gameCatalog,
 		cfg.Origins, cfg.Proxies,
 	)
-	gateway.Recover(ongoing)
+	if err := gateway.Recover(ongoing, calls); err != nil {
+		slog.Error("recover calls", "error", err)
+	}
 	go links.Run(ctx)
 	go gateway.WatchStreams(ctx)
 	feed := updates.NewFeed(cfg.UpdatesRepo)
@@ -90,13 +97,16 @@ func run() error {
 		slog.Warn("SMTP is not configured, verification codes will be written to this log")
 	}
 
+	sessions, endSessions := context.WithCancel(context.Background())
+	defer endSessions()
+
 	server := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           api.NewHandler(pool, accounts, chats, feed, steamLinks, gameCatalog, cfg.Proxies, gateway),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 		MaxHeaderBytes:    16 << 10,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+		BaseContext:       func(net.Listener) context.Context { return sessions },
 	}
 
 	errs := make(chan error, 1)
@@ -113,6 +123,8 @@ func run() error {
 	case <-ctx.Done():
 	}
 
+	handOver(gateway, database.New(pool), endSessions)
+
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	err = server.Shutdown(shutdownCtx)
@@ -121,6 +133,33 @@ func run() error {
 	defer closeCancel()
 	gateway.Close(closeCtx)
 	return err
+}
+
+func handedCalls(ctx context.Context, queries *database.Queries) []byte {
+	saved, err := queries.TakeCallHandoff(ctx)
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			slog.Error("load calls", "error", err)
+		}
+		return nil
+	}
+	if time.Since(saved.SavedAt) > handoffLifetime {
+		return nil
+	}
+	return saved.Data
+}
+
+func handOver(gateway *realtime.Gateway, queries *database.Queries, endSessions func()) {
+	calls, err := gateway.Suspend()
+	endSessions()
+	if err == nil && calls != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		err = queries.SaveCallHandoff(ctx, calls)
+	}
+	if err != nil {
+		slog.Error("save calls", "error", err)
+	}
 }
 
 func cleanup(ctx context.Context, accounts *account.Service, chats *chat.Service) {

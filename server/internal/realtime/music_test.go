@@ -359,3 +359,13 @@ func TestMusicRoomsCountsAPlayOnlyAfterItPlayed(t *testing.T) {
 	case <-time.After(300 * time.Millisecond):
 	}
 }
+
+func (m *musicRooms) clearAll() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for _, room := range m.rooms {
+		m.stopTimersLocked(room)
+	}
+	clear(m.rooms)
+}

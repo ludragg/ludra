@@ -170,29 +170,22 @@ func (s *session) applyConnections(
 	if githubLogin != "" {
 		profile.Github = githubLogin
 	}
-	if s.steam != nil {
-		steamProfile, err := s.steam.Profile(ctx, ownerID)
-		if err != nil {
-			return err
-		}
-		profile.Steam = toSteamProfile(steamProfile)
-		if profile.Steam != nil && s.games != nil {
-			wall, err := s.games.Wall(ctx, ownerID)
-			if err != nil {
-				return err
-			}
-			if wall != nil && ownerID != s.user.Id {
-				if slices.Contains(wall.HiddenStatsGames, "730") {
-					profile.Steam.Cs2 = nil
-				}
-				publicWall := *wall
-				publicWall.HiddenStatsGames = nil
-				profile.GameWall = toProtoGameWall(&publicWall)
-			} else {
-				profile.GameWall = toProtoGameWall(wall)
-			}
-		}
+	if s.steam == nil {
+		return nil
 	}
+	steamProfile, err := s.steam.Profile(ctx, ownerID)
+	if err != nil || steamProfile == nil {
+		return err
+	}
+	profile.Steam = &protocol.SteamProfile{PersonaName: steamProfile.PersonaName, ProfileUrl: steamProfile.ProfileURL}
+	if s.games == nil {
+		return nil
+	}
+	wall, err := s.games.Games(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	profile.Games = toProfileGames(wall)
 	return nil
 }
 

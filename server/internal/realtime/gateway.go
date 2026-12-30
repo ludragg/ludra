@@ -175,10 +175,7 @@ func NewGateway(
 		}
 	}
 
-	announceCall := func(conversationID string) {
-		if !roomMgr.exists(conversationID) {
-			return
-		}
+	publishCall := func(conversationID string) {
 		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 		defer cancel()
 		members, err := chat.ParticipantIDs(ctx, conversationID)
@@ -189,6 +186,13 @@ func NewGateway(
 		hub.publish(members, groupCallUpdatedFrame(conversationID, callState(roomMgr, musicMgr, videoMgr, conversationID)), nil)
 	}
 
+	announceCall := func(conversationID string) {
+		if roomMgr.exists(conversationID) {
+			publishCall(conversationID)
+		}
+	}
+
+	roomMgr.announce = publishCall
 	musicMgr.onTrack = announceCall
 	videoMgr.onTrack = func(conversationID string) {
 		if track := videoMgr.playing(conversationID); track != nil {
@@ -220,14 +224,7 @@ func NewGateway(
 	}
 }
 
-func (g *Gateway) Recover(calls []chat.OngoingCall) {
-	g.rooms.recover(calls, recoveryGrace)
-}
-
 func (g *Gateway) Close(ctx context.Context) {
-	g.rooms.stopAll()
-	g.musicRooms.clearAll()
-	g.videoRooms.clearAll()
 	for g.pending.Load() > 0 {
 		select {
 		case <-ctx.Done():
@@ -273,7 +270,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		steam:      g.steam,
 		games:      g.games,
 		send:       make(chan []byte, sendBuffer),
-		trailerSem: make(chan struct{}, maxTrailerConcurrency),
 	}
 	s.run(r.Context())
 }

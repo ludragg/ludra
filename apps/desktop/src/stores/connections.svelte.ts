@@ -2,6 +2,7 @@ import { openExternalUrl } from "@/helpers/external";
 import type { Key } from "@/i18n";
 import { ErrorCode, GitHubError, SteamError, type Connections } from "@/protocol/ludra/v1/server_pb";
 import { ServerError, type Client } from "@/services/client";
+import { bringToFront } from "@/services/desktop";
 
 const githubProblems: Partial<Record<GitHubError, Key>> = {
   [GitHubError.EXPIRED]: "github.expired",
@@ -27,10 +28,14 @@ class ConnectionStore {
 
   #client: Client | null = null;
   #wanted = false;
+  #steamOpened = false;
 
   attach(client: Client) {
     this.#client = client;
-    client.onConnections = (connections) => this.#apply(connections);
+    client.onConnections = (connections) => {
+      this.#apply(connections);
+      this.#returnFromSteam(connections);
+    };
     if (this.#wanted) {
       void this.load();
     }
@@ -43,6 +48,7 @@ class ConnectionStore {
   reset() {
     this.detach();
     this.#wanted = false;
+    this.#steamOpened = false;
     this.current = null;
     this.problem = null;
     this.steamProblem = null;
@@ -80,11 +86,13 @@ class ConnectionStore {
   async connectSteam() {
     const result = await this.#runSteam((client) => client.connectSteam(), "steam.connectFailed");
     if (result?.steamPending?.authUrl) {
+      this.#steamOpened = true;
       openExternalUrl(result.steamPending.authUrl);
     }
   }
 
   cancelSteam() {
+    this.#steamOpened = false;
     return this.#runSteam((client) => client.cancelSteam(), "steam.connectFailed");
   }
 
@@ -124,6 +132,16 @@ class ConnectionStore {
       return null;
     } finally {
       this.steamBusy = false;
+    }
+  }
+
+  #returnFromSteam(connections: Connections) {
+    if (!this.#steamOpened || connections.steamPending) {
+      return;
+    }
+    this.#steamOpened = false;
+    if (connections.steamError !== SteamError.EXPIRED) {
+      bringToFront();
     }
   }
 

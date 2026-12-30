@@ -13,11 +13,14 @@ fn main() {
     .expect("failed to run tauri build");
 }
 
-const COMMANDS: [&str; 54] = [
+const COMMANDS: [&str; 57] = [
     "startup",
     "save_preferences",
     "live_master",
     "webview_memory",
+    "show_app",
+    "update_window",
+    "update_window_close",
     "detect_game_activity",
     "dev_profile",
     "pick_files",

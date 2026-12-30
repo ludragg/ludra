@@ -56,8 +56,7 @@ message ServerFrame {
     MusicState video_state = 51;
     MusicHistoryData music_history_data = 52;
     GameResults game_results = 53;
-    GameDetailsData game_details_data = 54;
-    GameTrailerData game_trailer_data = 55;
+    GameArtList game_art_list = 54;
   }
   reserved 19, 20, 21, 22;
 }
@@ -334,16 +333,7 @@ message GameResults {
   GameLibraryStatus status = 2;
 }
 
-message GameDetailsData {
-  GameDetails details = 1;
-}
-
-message GameTrailerData {
-  string video_mime = 1;
-  string audio_mime = 2;
-  uint32 duration_ms = 3;
-  uint32 segment_ms = 4;
-  uint32 segment_count = 5;
-  bool fallback_mp4 = 6;
-  bytes data = 7;
+message GameArtList {
+  string id = 1;
+  repeated string art = 2;
 }

@@ -3,16 +3,14 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Area } from "@/helpers/crop";
 import { splitKey } from "@/helpers/files";
 import { t } from "@/i18n";
-import { ClientFrameSchema, type CodePurpose } from "@/protocol/ludra/v1/client_pb";
+import { ClientFrameSchema, type CodePurpose, type GameChoiceSchema } from "@/protocol/ludra/v1/client_pb";
 import {
   FileSignalKind,
   type CallSignal,
   type Conversation,
   type FileSignal,
   type Friend,
-  type GameDetails,
   type GameEntry,
-  type GameWallSchema,
   type GroupCall,
   type Message,
   type MusicAction,
@@ -31,7 +29,6 @@ import {
   GameLibraryStatus,
   ServerFrameSchema,
   type Connections,
-  type GameTrailerData,
   type GroupCallJoined,
   type ServerFrame,
 } from "@/protocol/ludra/v1/server_pb";
@@ -361,18 +358,14 @@ export class Client {
     return { games: reply.games, status: reply.status };
   }
 
-  async setGameWall(wall: MessageInitShape<typeof GameWallSchema>): Promise<Profile> {
-    const { profile } = await this.#request({ case: "setGameWall", value: { wall } }, "profileData");
+  async setGames(games: MessageInitShape<typeof GameChoiceSchema>[]): Promise<Profile> {
+    const { profile } = await this.#request({ case: "setGameWall", value: { games } }, "profileData");
     return profile!;
   }
 
-  async getGameDetails(id: string, locale: string): Promise<GameDetails> {
-    const { details } = await this.#request({ case: "getGameDetails", value: { id, locale } }, "gameDetailsData");
-    return details!;
-  }
-
-  async getGameTrailer(id: string, index: number, track = "", segment = 0): Promise<GameTrailerData> {
-    return this.#request({ case: "getGameTrailer", value: { id, index, track, segment } }, "gameTrailerData");
+  async getGameArt(id: string): Promise<string[]> {
+    const { art } = await this.#request({ case: "getGameArt", value: { id } }, "gameArtList");
+    return art;
   }
 
   async uploadProfileImage(

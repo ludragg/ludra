@@ -8,7 +8,6 @@
   let { pending }: { pending: SteamPending } = $props();
 </script>
 
-<span class="steam-pending__text">{t("steam.finishInBrowser")}</span>
 <div class="steam-pending__actions">
   <a class="steam-pending__open" href={pending.authUrl} target="_blank" rel="noreferrer" onclick={openExternal}>
     {t("steam.open")}
@@ -19,10 +18,6 @@
 </div>
 
 <style>
-  .steam-pending__text {
-    font-size: var(--hint-font-size);
-  }
-
   .steam-pending__actions {
     display: flex;
     gap: 8px;

@@ -149,6 +149,12 @@ export function playMessageSound() {
   }
 }
 
+export function bringToFront() {
+  if (isTauri()) {
+    invoke("show_app").catch(() => undefined);
+  }
+}
+
 async function showWindow() {
   if (!appWindow) {
     return;

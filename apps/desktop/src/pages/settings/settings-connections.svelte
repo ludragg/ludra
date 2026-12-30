@@ -4,7 +4,6 @@
   import GithubMark from "@/components/github-mark/github-mark.svelte";
   import SteamMark from "@/components/steam-mark/steam-mark.svelte";
   import { t } from "@/i18n";
-  import { SteamStatsStatus } from "@/protocol/ludra/v1/models_pb";
   import { chat } from "@/stores/chat.svelte";
   import { connections } from "@/stores/connections.svelte";
   import { profiles } from "@/stores/profiles.svelte";
@@ -20,21 +19,6 @@
   const steamPending = $derived(current?.steamPending);
   const steamUnavailable = $derived(!!current && !current.steamAvailable && !steamLink);
   const failed = $derived(!current && connections.loadFailed);
-
-  const steamHint = $derived.by(() => {
-    if (!steamLink) {
-      return null;
-    }
-    switch (steamLink.statsStatus) {
-      case SteamStatsStatus.PRIVATE:
-        return "steam.statsPrivateHint" as const;
-      case SteamStatsStatus.NO_GAME:
-      case SteamStatsStatus.NO_STATS:
-        return "steam.statsEmptyHint" as const;
-      default:
-        return null;
-    }
-  });
 
   onMount(() => {
     void connections.load();
@@ -124,8 +108,8 @@
         <div class="settings-connection__actions">
           {#if steamLink}
             {#if chat.user}
-              <Button size="small" theme="outline" onclick={() => profiles.openGames(chat.user!, "wall", false)}>
-                {t("profile.editGameWall")}
+              <Button size="small" theme="outline" onclick={() => profiles.openGames(chat.user!)}>
+                {t("games.mine")}
               </Button>
             {/if}
             <Button
@@ -162,8 +146,6 @@
         </span>
       {:else if steamUnavailable}
         <span class="settings-connection__note">{t("steam.unavailable")}</span>
-      {:else if steamHint}
-        <span class="settings-connection__note">{t(steamHint)}</span>
       {/if}
     </div>
   </div>

@@ -3,12 +3,15 @@
   import { Button, Checkbox, Select } from "@/components";
   import Slider from "@/components/slider/slider.svelte";
   import { t } from "@/i18n";
+  import { acquireOutput, releaseOutput, useOutputDevice } from "@/services/audio-output";
   import { Microphone, levelPercent, suppressionStrength } from "@/services/microphone";
   import { groupCall } from "@/stores/group-call.svelte";
   import { preferences } from "@/stores/preferences.svelte";
   import SettingsGroup from "./settings-group.svelte";
 
   type Option = { value: string; label: string };
+
+  const fadeIn = 0.05;
 
   let inputs = $state<Option[]>([]);
   let outputs = $state<Option[]>([]);
@@ -18,21 +21,41 @@
 
   let microphone: Microphone | null = null;
   let playing = $state(false);
-  const player = new Audio() as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
+  let monitor: { source: MediaStreamAudioSourceNode; gain: GainNode } | null = null;
   let timer: number | undefined;
   let generation = 0;
+  let listening = false;
 
   function visibilityChanged() {
     if (document.hidden) {
       generation++;
       stopTest();
-    } else if (!microphone) {
+    } else if (listening && !microphone) {
       test();
     }
   }
 
+  function listen() {
+    if (!listening) {
+      listening = true;
+      test();
+    }
+  }
+
+  function rest() {
+    if (!groupCall.current) {
+      listening = false;
+      generation++;
+      stopTest();
+    }
+  }
+
   onMount(() => {
-    test();
+    if (groupCall.current) {
+      listen();
+    } else {
+      listDevices();
+    }
     navigator.mediaDevices.addEventListener("devicechange", listDevices);
     document.addEventListener("visibilitychange", visibilityChanged);
   });
@@ -68,7 +91,15 @@
     try {
       opened = await Microphone.open();
     } catch {
+      if (current !== generation) {
+        return;
+      }
       unavailable = true;
+      listening = false;
+      if (playing) {
+        playing = false;
+        groupCall.endVoiceTest();
+      }
       await listDevices();
       return;
     }
@@ -95,27 +126,44 @@
     if (!microphone) {
       return;
     }
-    player.srcObject = new MediaStream([microphone.track]);
-    player.volume = Math.min(1, preferences.values.outputVolume / 100);
-    player.setSinkId?.(preferences.values.outputDevice).catch(() => undefined);
-    player.play().catch(() => undefined);
+    silence();
+    const context = acquireOutput();
+    const source = context.createMediaStreamSource(new MediaStream([microphone.track]));
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(monitorVolume(), context.currentTime, fadeIn);
+    source.connect(gain).connect(context.destination);
+    monitor = { source, gain };
+  }
+
+  function silence() {
+    if (monitor) {
+      monitor.source.disconnect();
+      monitor.gain.disconnect();
+      monitor = null;
+      releaseOutput();
+    }
+  }
+
+  function monitorVolume(): number {
+    return Math.min(1, preferences.values.outputVolume / 100);
   }
 
   function togglePlayback() {
     playing = !playing;
     if (playing) {
       groupCall.beginVoiceTest();
+      listen();
       play();
     } else {
-      player.pause();
-      player.srcObject = null;
+      silence();
       groupCall.endVoiceTest();
+      rest();
     }
   }
 
   function stopTest() {
-    player.pause();
-    player.srcObject = null;
+    silence();
     if (timer !== undefined) {
       cancelAnimationFrame(timer);
       timer = undefined;
@@ -123,22 +171,30 @@
     microphone?.close();
     microphone = null;
     meter = 0;
+    transmitting = false;
   }
 
   function chooseInput(deviceId: string) {
     preferences.set("inputDevice", deviceId);
     groupCall.reopenMicrophone();
-    test();
+    unavailable = false;
+    if (!playing) {
+      rest();
+    }
+    if (listening) {
+      test();
+    }
   }
 
   function chooseOutput(deviceId: string) {
     preferences.set("outputDevice", deviceId);
-    player.setSinkId?.(deviceId).catch(() => undefined);
+    void useOutputDevice(deviceId);
     groupCall.setOutputDevice(deviceId);
   }
 
   function setInputVolume(percent: number) {
     preferences.set("inputVolume", percent);
+    listen();
     microphone?.setVolume(percent);
     groupCall.setInputVolume(percent);
   }
@@ -146,6 +202,7 @@
   function setSensitivity(event: Event) {
     const percent = Number((event.currentTarget as HTMLInputElement).value);
     preferences.set("sensitivity", percent);
+    listen();
     microphone?.setSensitivity(percent);
     groupCall.setSensitivity(percent);
   }
@@ -167,7 +224,10 @@
 
   function setOutputVolume(percent: number) {
     preferences.set("outputVolume", percent);
-    player.volume = Math.min(1, percent / 100);
+    if (monitor) {
+      monitor.gain.gain.cancelScheduledValues(0);
+      monitor.gain.gain.value = monitorVolume();
+    }
     groupCall.setOutputVolume(percent);
   }
 </script>
@@ -223,7 +283,7 @@
           {unavailable ? t("settings.micUnavailable") : t("settings.micTest")}
         </span>
         <div class="settings-voice__test">
-          <Button size="small" theme={playing ? "outline" : "primary"} disabled={unavailable} onclick={togglePlayback}>
+          <Button size="small" theme={playing ? "outline" : "primary"} onclick={togglePlayback}>
             {playing ? t("settings.stopVoiceTest") : t("settings.voiceTest")}
           </Button>
         </div>

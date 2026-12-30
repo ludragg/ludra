@@ -27,15 +27,14 @@ import (
 )
 
 const (
-	maxFrameSize          = 64 << 10
-	signedInFrameSize     = 1 << 20
-	sendBuffer            = 1024
-	maxTrailerConcurrency = 6
-	maxQueuedBytes        = 32 << 20
-	offerQueuedBytes      = 8 << 20
-	writeTimeout          = 15 * time.Second
-	pingInterval          = 10 * time.Second
-	pingTimeout           = 20 * time.Second
+	maxFrameSize      = 64 << 10
+	signedInFrameSize = 1 << 20
+	sendBuffer        = 1024
+	maxQueuedBytes    = 32 << 20
+	offerQueuedBytes  = 8 << 20
+	writeTimeout      = 15 * time.Second
+	pingInterval      = 10 * time.Second
+	pingTimeout       = 20 * time.Second
 )
 
 type session struct {
@@ -58,7 +57,6 @@ type session struct {
 	steam       *steam.Service
 	games       *games.Service
 	checkFriend func(ctx context.Context, userID, friendID string) (friends.Friend, error)
-	trailerSem  chan struct{}
 	user        *protocol.User
 	sessionID   string
 	challenge   *account.Challenge
@@ -253,6 +251,15 @@ func (s *session) push(data []byte) {
 		s.queued.Add(-int64(len(data)))
 		s.conn.CloseNow()
 	}
+}
+
+func (s *session) answerLater(requestID uint32, answer func() *protocol.ServerFrame) *protocol.ServerFrame {
+	go func() {
+		reply := answer()
+		reply.RequestId = requestID
+		s.reply(reply)
+	}()
+	return nil
 }
 
 func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *protocol.ServerFrame {
@@ -513,25 +520,25 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		}
 		return s.steamConnections(ctx, s.steam.Disconnect)
 	case *protocol.ClientFrame_SearchGames:
-		if !s.guard.gameSearches.Allow(s.user.Id) {
+		if s.games == nil || !s.guard.gameSearches.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
-		return s.searchGames(ctx, payload.SearchGames)
+		userID := s.user.Id
+		return s.answerLater(frame.RequestId, func() *protocol.ServerFrame {
+			return s.searchGames(ctx, userID, payload.SearchGames)
+		})
 	case *protocol.ClientFrame_SetGameWall:
-		if !s.guard.gameWallChanges.Allow(s.user.Id) {
+		if s.games == nil || !s.guard.gameWallChanges.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
 		return s.setGameWall(ctx, payload.SetGameWall)
-	case *protocol.ClientFrame_GetGameDetails:
-		if !s.guard.gameDetails.Allow(s.user.Id) {
+	case *protocol.ClientFrame_GetGameArt:
+		if s.games == nil || !s.guard.gameArt.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
-		return s.getGameDetails(ctx, payload.GetGameDetails)
-	case *protocol.ClientFrame_GetGameTrailer:
-		if !s.guard.gameTrailers.Allow(s.user.Id) {
-			return tooManyRequests()
-		}
-		return s.getGameTrailer(ctx, frame.RequestId, payload.GetGameTrailer)
+		return s.answerLater(frame.RequestId, func() *protocol.ServerFrame {
+			return s.getGameArt(ctx, payload.GetGameArt)
+		})
 	case *protocol.ClientFrame_CallSignal:
 		return s.relaySignal(payload.CallSignal)
 	case *protocol.ClientFrame_CreateGroup:

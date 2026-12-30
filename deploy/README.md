@@ -20,9 +20,9 @@ bash setup.sh
 
 Edit `.env` and fill in the domain, the SMTP settings and, for the GIF picker, `LUDRA_KLIPY_KEY` (a free key from
 [KLIPY](https://klipy.com/developers)). To let people link their GitHub accounts, also set `LUDRA_GITHUB_CLIENT_ID`. To
-let people link their Steam accounts and display Counter-Strike 2 profile stats, set `LUDRA_STEAM_KEY` (a Steam Web API
-key; `LUDRA_PUBLIC_URL` defaults to `https://$LUDRA_DOMAIN` in `compose.yaml` and can be overridden when behind a custom
-proxy). See the [main README](../README.md):
+let people link their Steam accounts and show their games, set `LUDRA_STEAM_KEY` (a Steam Web API key) and
+`LUDRA_STEAMGRIDDB_KEY` (more pictures to choose from); `LUDRA_PUBLIC_URL` defaults to `https://$LUDRA_DOMAIN` in `compose.yaml`
+and can be overridden when behind a custom proxy. See the [main README](../README.md):
 
 ```bash
 nano .env
