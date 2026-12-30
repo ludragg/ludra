@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 2,5"
 
 permissions:
   contents: read
@@ -90,6 +92,8 @@ jobs:
   native:
     name: Desktop (Rust)
     runs-on: windows-latest
+    env:
+      UNOPTIMIZED: profile.dev.package."*".opt-level=0
     defaults:
       run:
         working-directory: apps/desktop/src-tauri
@@ -103,13 +107,17 @@ jobs:
           components: rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/desktop/src-tauri/obs-plugin
+            apps/installer -> shared
       - name: Format
         run: cargo fmt --check
       - name: Format the OBS plugin
         run: cargo fmt --check --manifest-path obs-plugin/Cargo.toml
       - name: Check
-        run: cargo check --locked
+        shell: bash
+        run: cargo check --locked --config "$UNOPTIMIZED"
       - name: Check the OBS plugin
         run: cargo check --locked --manifest-path obs-plugin/Cargo.toml
       - name: Format the setup
@@ -117,4 +125,5 @@ jobs:
         run: cargo fmt --check
       - name: Check the setup
         working-directory: apps/installer
-        run: cargo check --locked
+        shell: bash
+        run: cargo check --locked --config "$UNOPTIMIZED"

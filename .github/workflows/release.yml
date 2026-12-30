@@ -49,7 +49,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/desktop/src-tauri/obs-plugin
+            apps/installer -> shared
           shared-key: release
           save-if: false
 
@@ -57,15 +60,13 @@ jobs:
         working-directory: apps/desktop
         run: npm ci --ignore-scripts
 
-      - name: OBS runtime
-        working-directory: apps/desktop
-        run: node scripts/obs-runtime.mjs
-
-      - name: Build setup
-        working-directory: apps/installer
-        env:
-          LUDRA_SERVER: ${{ vars.LUDRA_SERVER }}
-        run: cargo build --release --locked
+      - name: OBS runtime and setup
+        shell: bash
+        run: |
+          (cd apps/desktop && node scripts/obs-runtime.mjs) &
+          obs=$!
+          (cd apps/installer && cargo build --release --locked)
+          wait "$obs"
 
       - name: Release config
         working-directory: apps/desktop

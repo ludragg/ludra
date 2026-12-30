@@ -20,12 +20,13 @@ itself. That's why [`.github/workflows/release.yml`](../.github/workflows/releas
 
 1. Checks that the tag matches the app version and that `LUDRA_SERVER` is set.
 2. Installs npm packages with `npm ci --ignore-scripts`. No package in the lockfile needs an install script today.
-3. Downloads the official OBS Studio release with `scripts/obs-runtime.mjs`, checks its pinned SHA-256 and copies only
-   the parts Ludra ships into `src-tauri/obs-runtime`. See [`security.md`](security.md#bundled-obs).
+3. Builds the setup (`apps/installer`) and, at the same time, downloads the official OBS Studio release with
+   `scripts/obs-runtime.mjs`, checks its pinned SHA-256 and copies only the parts Ludra ships into
+   `src-tauri/obs-runtime`. See [`security.md`](security.md#bundled-obs).
 4. Writes `tauri.release.conf.json` with `scripts/release-config.mjs`: the production CSP, the update endpoint, the OBS
    files as installer resources and `createUpdaterArtifacts: false`, so the build never asks for the key.
-5. Runs `tauri build`, then builds the setup (`apps/installer`) with the same `LUDRA_SERVER`, and uploads the NSIS
-   installer as `ludra-installer.exe` and the setup as `ludra-setup.exe`, plus both SHA-256s as job outputs.
+5. Runs `tauri build`, which bundles the setup, and uploads the NSIS installer as `ludra-installer.exe` and the setup as
+   `ludra-setup.exe`, plus both SHA-256s as job outputs.
 
 ### `publish`
 
@@ -80,6 +81,17 @@ session and, when the download folder was changed, only the files Ludra download
 take `summary` and objects in `features` and `fixes` (`title`, `text`, `brief`, `icon`), and `"mandatory": true`
 makes every older version update before going on. A higher major or minor version is always mandatory.
 
+### Build cache
+
+A tag can only read caches saved on `main`, so [`cache.yml`](../.github/workflows/cache.yml) builds the app, the OBS
+plugin and the setup there with the release profile, and `release.yml` restores the compiled crates. It runs when a
+`Cargo.toml` or `Cargo.lock` changes, and twice a week because a new stable Rust invalidates every cache and GitHub
+deletes the ones unused for 7 days. `build.yml` runs on the same schedule to keep the pull request cache warm.
+
+The setup shares the app's `target` folder. In the cache action it is listed with a folder that doesn't exist
+(`apps/installer -> shared`), so its lockfile counts for the cache key but the action never cleans the shared folder a
+second time, which would delete the app's crates.
+
 ## Repository settings
 
 Some of the protection lives in GitHub settings, not in the workflow. Check these once, and again if the repository
@@ -114,7 +126,8 @@ starts a release.
    `apps/desktop/src-tauri/Cargo.toml` (plus `package-lock.json` and `Cargo.lock`), and add the notes to
    `apps/desktop/src/changelog.json` in Portuguese and English. The release notes and the in-app "What's new" come
    from that entry, and `publish` fails if the tag's version has none.
-2. Merge to `main`, then tag that commit: `git tag v0.5.1 && git push origin v0.5.1`.
+2. Merge to `main`. If the `cache` workflow started, wait for it to finish, or the release compiles every crate again.
+   Then tag that commit: `git tag v0.5.1 && git push origin v0.5.1`.
 3. Wait for `build`. With required reviewers on, approve the `publish` job when it asks.
 4. Check the draft release: it has `ludra-setup.exe`, `ludra-installer.exe` and `latest.json`, and no `.sig` file.
 5. Publish the draft **as a pre-release**: tick "Set as a pre-release" before publishing. While Ludra is in early
