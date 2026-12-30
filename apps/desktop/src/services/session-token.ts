@@ -59,11 +59,9 @@ export function readSessionToken(): Promise<string | null> {
     if (legacy === null) {
       return stored;
     }
-
-    if (!(await nativeSave(legacy))) {
-      return legacy;
+    if (await nativeSave(legacy)) {
+      legacyRemove();
     }
-    legacyRemove();
     return legacy;
   });
 }
