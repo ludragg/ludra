@@ -291,6 +291,8 @@ input::-ms-clear {
   }
 }
 
+:root[data-background] .game-overview__skeleton,
+:root[data-background] .game-trailer__spinner,
 :root[data-background]
   :is(
     .marquee__track,

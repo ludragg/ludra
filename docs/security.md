@@ -94,6 +94,12 @@ but the pinned Tauri CLI. Details, required repository settings and how to verif
   them, and check the new commit before pinning it.
 - Keep dependencies few. Every package and crate runs with the developer's and CI's permissions.
 
+## Game page
+
+- The game page is built by the server from Steam's public store data. Pictures and trailers are fetched by the server
+  only from Steam's hosts and served through it, so clients never contact Steam to show them. The links of
+  a game also come from a Wikidata query that carries only the game's id.
+
 ## Files and images from other people
 
 Photos, videos and files sent by others are untrusted, and small photos download on their own.

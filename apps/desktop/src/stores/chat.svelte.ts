@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
 import type { CodePurpose } from "@/protocol/ludra/v1/client_pb";
+import type { GameTrailerData } from "@/protocol/ludra/v1/server_pb";
 import {
   ConversationKind,
   FriendState,
@@ -9,6 +10,7 @@ import {
   ProfileImageKind,
   type Conversation,
   type Friend,
+  type GameDetails,
   type GroupCall,
   type Message,
   type Profile,
@@ -631,6 +633,14 @@ class ChatStore {
 
   setBio(bio: string): Promise<Profile> {
     return this.#live().setBio(bio);
+  }
+
+  gameDetails(id: string, locale: string): Promise<GameDetails> {
+    return this.#live().getGameDetails(id, locale);
+  }
+
+  gameTrailer(id: string, index: number, track = "", segment = 0): Promise<GameTrailerData> {
+    return this.#live().getGameTrailer(id, index, track, segment);
   }
 
   async setAnimatedAvatar(animation: Uint8Array, still: Uint8Array, crop: Area): Promise<Profile> {

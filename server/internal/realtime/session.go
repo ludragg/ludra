@@ -15,6 +15,7 @@ import (
 	"ludra/internal/chat"
 	"ludra/internal/failure"
 	"ludra/internal/friends"
+	"ludra/internal/gamepage"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/history"
@@ -52,6 +53,8 @@ type session struct {
 	music      *music.Client
 	history    *history.Service
 	github     *github.Service
+	pages      *gamepage.Service
+	trailerSem chan struct{}
 	user       *protocol.User
 	sessionID  string
 	challenge  *account.Challenge
@@ -490,6 +493,22 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 			return tooManyRequests()
 		}
 		return s.connections(ctx, s.github.Disconnect)
+	case *protocol.ClientFrame_GetGameDetails:
+		if s.pages == nil || !s.guard.gameDetails.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		requestID := frame.RequestId
+		go func() {
+			reply := s.getGameDetails(ctx, payload.GetGameDetails)
+			reply.RequestId = requestID
+			s.reply(reply)
+		}()
+		return nil
+	case *protocol.ClientFrame_GetGameTrailer:
+		if s.pages == nil || !s.guard.gameTrailers.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
+		return s.getGameTrailer(ctx, frame.RequestId, payload.GetGameTrailer)
 	case *protocol.ClientFrame_CallSignal:
 		return s.relaySignal(payload.CallSignal)
 	case *protocol.ClientFrame_CreateGroup:

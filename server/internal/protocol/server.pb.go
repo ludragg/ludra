@@ -204,6 +204,8 @@ type ServerFrame struct {
 	//	*ServerFrame_MusicLyricsData
 	//	*ServerFrame_VideoState
 	//	*ServerFrame_MusicHistoryData
+	//	*ServerFrame_GameDetailsData
+	//	*ServerFrame_GameTrailerData
 	Payload       isServerFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -667,6 +669,24 @@ func (x *ServerFrame) GetMusicHistoryData() *MusicHistoryData {
 	return nil
 }
 
+func (x *ServerFrame) GetGameDetailsData() *GameDetailsData {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_GameDetailsData); ok {
+			return x.GameDetailsData
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetGameTrailerData() *GameTrailerData {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_GameTrailerData); ok {
+			return x.GameTrailerData
+		}
+	}
+	return nil
+}
+
 type isServerFrame_Payload interface {
 	isServerFrame_Payload()
 }
@@ -855,6 +875,14 @@ type ServerFrame_MusicHistoryData struct {
 	MusicHistoryData *MusicHistoryData `protobuf:"bytes,52,opt,name=music_history_data,json=musicHistoryData,proto3,oneof"`
 }
 
+type ServerFrame_GameDetailsData struct {
+	GameDetailsData *GameDetailsData `protobuf:"bytes,55,opt,name=game_details_data,json=gameDetailsData,proto3,oneof"`
+}
+
+type ServerFrame_GameTrailerData struct {
+	GameTrailerData *GameTrailerData `protobuf:"bytes,56,opt,name=game_trailer_data,json=gameTrailerData,proto3,oneof"`
+}
+
 func (*ServerFrame_Error) isServerFrame_Payload() {}
 
 func (*ServerFrame_LoggedIn) isServerFrame_Payload() {}
@@ -946,6 +974,10 @@ func (*ServerFrame_MusicLyricsData) isServerFrame_Payload() {}
 func (*ServerFrame_VideoState) isServerFrame_Payload() {}
 
 func (*ServerFrame_MusicHistoryData) isServerFrame_Payload() {}
+
+func (*ServerFrame_GameDetailsData) isServerFrame_Payload() {}
+
+func (*ServerFrame_GameTrailerData) isServerFrame_Payload() {}
 
 type Error struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3275,11 +3307,147 @@ func (x *MusicLyricsLine) GetText() string {
 	return ""
 }
 
+type GameDetailsData struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Details       *GameDetails           `protobuf:"bytes,1,opt,name=details,proto3" json:"details,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GameDetailsData) Reset() {
+	*x = GameDetailsData{}
+	mi := &file_ludra_v1_server_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameDetailsData) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameDetailsData) ProtoMessage() {}
+
+func (x *GameDetailsData) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_server_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameDetailsData.ProtoReflect.Descriptor instead.
+func (*GameDetailsData) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_server_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *GameDetailsData) GetDetails() *GameDetails {
+	if x != nil {
+		return x.Details
+	}
+	return nil
+}
+
+type GameTrailerData struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VideoMime     string                 `protobuf:"bytes,1,opt,name=video_mime,json=videoMime,proto3" json:"video_mime,omitempty"`
+	AudioMime     string                 `protobuf:"bytes,2,opt,name=audio_mime,json=audioMime,proto3" json:"audio_mime,omitempty"`
+	DurationMs    uint32                 `protobuf:"varint,3,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	SegmentMs     uint32                 `protobuf:"varint,4,opt,name=segment_ms,json=segmentMs,proto3" json:"segment_ms,omitempty"`
+	SegmentCount  uint32                 `protobuf:"varint,5,opt,name=segment_count,json=segmentCount,proto3" json:"segment_count,omitempty"`
+	FallbackMp4   bool                   `protobuf:"varint,6,opt,name=fallback_mp4,json=fallbackMp4,proto3" json:"fallback_mp4,omitempty"`
+	Data          []byte                 `protobuf:"bytes,7,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GameTrailerData) Reset() {
+	*x = GameTrailerData{}
+	mi := &file_ludra_v1_server_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameTrailerData) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameTrailerData) ProtoMessage() {}
+
+func (x *GameTrailerData) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_server_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameTrailerData.ProtoReflect.Descriptor instead.
+func (*GameTrailerData) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_server_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *GameTrailerData) GetVideoMime() string {
+	if x != nil {
+		return x.VideoMime
+	}
+	return ""
+}
+
+func (x *GameTrailerData) GetAudioMime() string {
+	if x != nil {
+		return x.AudioMime
+	}
+	return ""
+}
+
+func (x *GameTrailerData) GetDurationMs() uint32 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *GameTrailerData) GetSegmentMs() uint32 {
+	if x != nil {
+		return x.SegmentMs
+	}
+	return 0
+}
+
+func (x *GameTrailerData) GetSegmentCount() uint32 {
+	if x != nil {
+		return x.SegmentCount
+	}
+	return 0
+}
+
+func (x *GameTrailerData) GetFallbackMp4() bool {
+	if x != nil {
+		return x.FallbackMp4
+	}
+	return false
+}
+
+func (x *GameTrailerData) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 var File_ludra_v1_server_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_server_proto_rawDesc = "" +
 	"\n" +
-	"\x15ludra/v1/server.proto\x12\bludra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15ludra/v1/models.proto\"\xf1\x18\n" +
+	"\x15ludra/v1/server.proto\x12\bludra.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15ludra/v1/models.proto\"\x83\x1a\n" +
 	"\vServerFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\rR\trequestId\x12'\n" +
@@ -3337,7 +3505,9 @@ const file_ludra_v1_server_proto_rawDesc = "" +
 	"\x11music_lyrics_data\x182 \x01(\v2\x19.ludra.v1.MusicLyricsDataH\x00R\x0fmusicLyricsData\x127\n" +
 	"\vvideo_state\x183 \x01(\v2\x14.ludra.v1.MusicStateH\x00R\n" +
 	"videoState\x12J\n" +
-	"\x12music_history_data\x184 \x01(\v2\x1a.ludra.v1.MusicHistoryDataH\x00R\x10musicHistoryDataB\t\n" +
+	"\x12music_history_data\x184 \x01(\v2\x1a.ludra.v1.MusicHistoryDataH\x00R\x10musicHistoryData\x12G\n" +
+	"\x11game_details_data\x187 \x01(\v2\x19.ludra.v1.GameDetailsDataH\x00R\x0fgameDetailsData\x12G\n" +
+	"\x11game_trailer_data\x188 \x01(\v2\x19.ludra.v1.GameTrailerDataH\x00R\x0fgameTrailerDataB\t\n" +
 	"\apayloadJ\x04\b\x13\x10\x14J\x04\b\x14\x10\x15J\x04\b\x15\x10\x16J\x04\b\x16\x10\x17\"J\n" +
 	"\x05Error\x12'\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x13.ludra.v1.ErrorCodeR\x04code\x12\x18\n" +
@@ -3485,7 +3655,21 @@ const file_ludra_v1_server_proto_rawDesc = "" +
 	"\x06synced\x18\x03 \x01(\bR\x06synced\"@\n" +
 	"\x0fMusicLyricsLine\x12\x19\n" +
 	"\bstart_ms\x18\x01 \x01(\rR\astartMs\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text*\xf1\x02\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"B\n" +
+	"\x0fGameDetailsData\x12/\n" +
+	"\adetails\x18\x01 \x01(\v2\x15.ludra.v1.GameDetailsR\adetails\"\xeb\x01\n" +
+	"\x0fGameTrailerData\x12\x1d\n" +
+	"\n" +
+	"video_mime\x18\x01 \x01(\tR\tvideoMime\x12\x1d\n" +
+	"\n" +
+	"audio_mime\x18\x02 \x01(\tR\taudioMime\x12\x1f\n" +
+	"\vduration_ms\x18\x03 \x01(\rR\n" +
+	"durationMs\x12\x1d\n" +
+	"\n" +
+	"segment_ms\x18\x04 \x01(\rR\tsegmentMs\x12#\n" +
+	"\rsegment_count\x18\x05 \x01(\rR\fsegmentCount\x12!\n" +
+	"\ffallback_mp4\x18\x06 \x01(\bR\vfallbackMp4\x12\x12\n" +
+	"\x04data\x18\a \x01(\fR\x04data*\xf1\x02\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aERROR_CODE_INVALID_REQUEST\x10\x01\x12\x1e\n" +
@@ -3521,7 +3705,7 @@ func file_ludra_v1_server_proto_rawDescGZIP() []byte {
 }
 
 var file_ludra_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ludra_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_ludra_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_ludra_v1_server_proto_goTypes = []any{
 	(ErrorCode)(0),                       // 0: ludra.v1.ErrorCode
 	(GitHubError)(0),                     // 1: ludra.v1.GitHubError
@@ -3572,22 +3756,25 @@ var file_ludra_v1_server_proto_goTypes = []any{
 	(*MusicThumbData)(nil),               // 46: ludra.v1.MusicThumbData
 	(*MusicLyricsData)(nil),              // 47: ludra.v1.MusicLyricsData
 	(*MusicLyricsLine)(nil),              // 48: ludra.v1.MusicLyricsLine
-	nil,                                  // 49: ludra.v1.IdentityKeys.KeysEntry
-	(*CallSignal)(nil),                   // 50: ludra.v1.CallSignal
-	(*FileSignal)(nil),                   // 51: ludra.v1.FileSignal
-	(*User)(nil),                         // 52: ludra.v1.User
-	(*timestamppb.Timestamp)(nil),        // 53: google.protobuf.Timestamp
-	(Visibility)(0),                      // 54: ludra.v1.Visibility
-	(*Conversation)(nil),                 // 55: ludra.v1.Conversation
-	(*Message)(nil),                      // 56: ludra.v1.Message
-	(Presence)(0),                        // 57: ludra.v1.Presence
-	(*Friend)(nil),                       // 58: ludra.v1.Friend
-	(*Profile)(nil),                      // 59: ludra.v1.Profile
-	(*GitHubConnection)(nil),             // 60: ludra.v1.GitHubConnection
-	(*IceServer)(nil),                    // 61: ludra.v1.IceServer
-	(*GroupCall)(nil),                    // 62: ludra.v1.GroupCall
-	(*MusicSearchResult)(nil),            // 63: ludra.v1.MusicSearchResult
-	(*MusicRoomState)(nil),               // 64: ludra.v1.MusicRoomState
+	(*GameDetailsData)(nil),              // 49: ludra.v1.GameDetailsData
+	(*GameTrailerData)(nil),              // 50: ludra.v1.GameTrailerData
+	nil,                                  // 51: ludra.v1.IdentityKeys.KeysEntry
+	(*CallSignal)(nil),                   // 52: ludra.v1.CallSignal
+	(*FileSignal)(nil),                   // 53: ludra.v1.FileSignal
+	(*User)(nil),                         // 54: ludra.v1.User
+	(*timestamppb.Timestamp)(nil),        // 55: google.protobuf.Timestamp
+	(Visibility)(0),                      // 56: ludra.v1.Visibility
+	(*Conversation)(nil),                 // 57: ludra.v1.Conversation
+	(*Message)(nil),                      // 58: ludra.v1.Message
+	(Presence)(0),                        // 59: ludra.v1.Presence
+	(*Friend)(nil),                       // 60: ludra.v1.Friend
+	(*Profile)(nil),                      // 61: ludra.v1.Profile
+	(*GitHubConnection)(nil),             // 62: ludra.v1.GitHubConnection
+	(*IceServer)(nil),                    // 63: ludra.v1.IceServer
+	(*GroupCall)(nil),                    // 64: ludra.v1.GroupCall
+	(*MusicSearchResult)(nil),            // 65: ludra.v1.MusicSearchResult
+	(*MusicRoomState)(nil),               // 66: ludra.v1.MusicRoomState
+	(*GameDetails)(nil),                  // 67: ludra.v1.GameDetails
 }
 var file_ludra_v1_server_proto_depIdxs = []int32{
 	3,  // 0: ludra.v1.ServerFrame.error:type_name -> ludra.v1.Error
@@ -3607,7 +3794,7 @@ var file_ludra_v1_server_proto_depIdxs = []int32{
 	20, // 14: ludra.v1.ServerFrame.password_changed:type_name -> ludra.v1.PasswordChanged
 	21, // 15: ludra.v1.ServerFrame.two_factor_changed:type_name -> ludra.v1.TwoFactorChanged
 	22, // 16: ludra.v1.ServerFrame.user_updated:type_name -> ludra.v1.UserUpdated
-	50, // 17: ludra.v1.ServerFrame.call_signal:type_name -> ludra.v1.CallSignal
+	52, // 17: ludra.v1.ServerFrame.call_signal:type_name -> ludra.v1.CallSignal
 	23, // 18: ludra.v1.ServerFrame.ack:type_name -> ludra.v1.Ack
 	34, // 19: ludra.v1.ServerFrame.message_updated:type_name -> ludra.v1.MessageUpdated
 	36, // 20: ludra.v1.ServerFrame.conversation_updated:type_name -> ludra.v1.ConversationUpdated
@@ -3622,7 +3809,7 @@ var file_ludra_v1_server_proto_depIdxs = []int32{
 	35, // 29: ludra.v1.ServerFrame.message_deleted:type_name -> ludra.v1.MessageDeleted
 	33, // 30: ludra.v1.ServerFrame.image_data:type_name -> ludra.v1.ImageData
 	32, // 31: ludra.v1.ServerFrame.gif_results:type_name -> ludra.v1.GifResults
-	51, // 32: ludra.v1.ServerFrame.file_signal:type_name -> ludra.v1.FileSignal
+	53, // 32: ludra.v1.ServerFrame.file_signal:type_name -> ludra.v1.FileSignal
 	30, // 33: ludra.v1.ServerFrame.file_transfer:type_name -> ludra.v1.FileTransfer
 	24, // 34: ludra.v1.ServerFrame.profile_data:type_name -> ludra.v1.ProfileData
 	29, // 35: ludra.v1.ServerFrame.connections:type_name -> ludra.v1.Connections
@@ -3636,45 +3823,48 @@ var file_ludra_v1_server_proto_depIdxs = []int32{
 	47, // 43: ludra.v1.ServerFrame.music_lyrics_data:type_name -> ludra.v1.MusicLyricsData
 	44, // 44: ludra.v1.ServerFrame.video_state:type_name -> ludra.v1.MusicState
 	45, // 45: ludra.v1.ServerFrame.music_history_data:type_name -> ludra.v1.MusicHistoryData
-	0,  // 46: ludra.v1.Error.code:type_name -> ludra.v1.ErrorCode
-	52, // 47: ludra.v1.LoggedIn.user:type_name -> ludra.v1.User
-	53, // 48: ludra.v1.LoggedIn.username_changed_at:type_name -> google.protobuf.Timestamp
-	54, // 49: ludra.v1.LoggedIn.connections_visibility:type_name -> ludra.v1.Visibility
-	54, // 50: ludra.v1.LoggedIn.activity_visibility:type_name -> ludra.v1.Visibility
-	55, // 51: ludra.v1.ConversationList.conversations:type_name -> ludra.v1.Conversation
-	55, // 52: ludra.v1.ConversationOpened.conversation:type_name -> ludra.v1.Conversation
-	56, // 53: ludra.v1.MessageHistory.messages:type_name -> ludra.v1.Message
-	56, // 54: ludra.v1.MessageCreated.message:type_name -> ludra.v1.Message
-	57, // 55: ludra.v1.PresenceChanged.presence:type_name -> ludra.v1.Presence
-	58, // 56: ludra.v1.FriendList.friends:type_name -> ludra.v1.Friend
-	49, // 57: ludra.v1.IdentityKeys.keys:type_name -> ludra.v1.IdentityKeys.KeysEntry
-	52, // 58: ludra.v1.BlockedList.users:type_name -> ludra.v1.User
-	58, // 59: ludra.v1.FriendUpdated.friend:type_name -> ludra.v1.Friend
-	52, // 60: ludra.v1.UserUpdated.user:type_name -> ludra.v1.User
-	59, // 61: ludra.v1.ProfileData.profile:type_name -> ludra.v1.Profile
-	54, // 62: ludra.v1.ConnectionsVisibilityChanged.visibility:type_name -> ludra.v1.Visibility
-	54, // 63: ludra.v1.ActivityVisibilityChanged.visibility:type_name -> ludra.v1.Visibility
-	60, // 64: ludra.v1.Connections.github:type_name -> ludra.v1.GitHubConnection
-	28, // 65: ludra.v1.Connections.github_code:type_name -> ludra.v1.GitHubCode
-	1,  // 66: ludra.v1.Connections.github_error:type_name -> ludra.v1.GitHubError
-	61, // 67: ludra.v1.FileTransfer.ice_servers:type_name -> ludra.v1.IceServer
-	31, // 68: ludra.v1.GifResults.gifs:type_name -> ludra.v1.Gif
-	56, // 69: ludra.v1.MessageUpdated.message:type_name -> ludra.v1.Message
-	56, // 70: ludra.v1.MessageDeleted.last_message:type_name -> ludra.v1.Message
-	55, // 71: ludra.v1.ConversationUpdated.conversation:type_name -> ludra.v1.Conversation
-	61, // 72: ludra.v1.GroupCallJoined.ice_servers:type_name -> ludra.v1.IceServer
-	62, // 73: ludra.v1.GroupCallUpdated.call:type_name -> ludra.v1.GroupCall
-	52, // 74: ludra.v1.GroupCallRinging.starter:type_name -> ludra.v1.User
-	63, // 75: ludra.v1.MusicResults.results:type_name -> ludra.v1.MusicSearchResult
-	64, // 76: ludra.v1.MusicState.state:type_name -> ludra.v1.MusicRoomState
-	63, // 77: ludra.v1.MusicHistoryData.top:type_name -> ludra.v1.MusicSearchResult
-	63, // 78: ludra.v1.MusicHistoryData.mine:type_name -> ludra.v1.MusicSearchResult
-	48, // 79: ludra.v1.MusicLyricsData.lines:type_name -> ludra.v1.MusicLyricsLine
-	80, // [80:80] is the sub-list for method output_type
-	80, // [80:80] is the sub-list for method input_type
-	80, // [80:80] is the sub-list for extension type_name
-	80, // [80:80] is the sub-list for extension extendee
-	0,  // [0:80] is the sub-list for field type_name
+	49, // 46: ludra.v1.ServerFrame.game_details_data:type_name -> ludra.v1.GameDetailsData
+	50, // 47: ludra.v1.ServerFrame.game_trailer_data:type_name -> ludra.v1.GameTrailerData
+	0,  // 48: ludra.v1.Error.code:type_name -> ludra.v1.ErrorCode
+	54, // 49: ludra.v1.LoggedIn.user:type_name -> ludra.v1.User
+	55, // 50: ludra.v1.LoggedIn.username_changed_at:type_name -> google.protobuf.Timestamp
+	56, // 51: ludra.v1.LoggedIn.connections_visibility:type_name -> ludra.v1.Visibility
+	56, // 52: ludra.v1.LoggedIn.activity_visibility:type_name -> ludra.v1.Visibility
+	57, // 53: ludra.v1.ConversationList.conversations:type_name -> ludra.v1.Conversation
+	57, // 54: ludra.v1.ConversationOpened.conversation:type_name -> ludra.v1.Conversation
+	58, // 55: ludra.v1.MessageHistory.messages:type_name -> ludra.v1.Message
+	58, // 56: ludra.v1.MessageCreated.message:type_name -> ludra.v1.Message
+	59, // 57: ludra.v1.PresenceChanged.presence:type_name -> ludra.v1.Presence
+	60, // 58: ludra.v1.FriendList.friends:type_name -> ludra.v1.Friend
+	51, // 59: ludra.v1.IdentityKeys.keys:type_name -> ludra.v1.IdentityKeys.KeysEntry
+	54, // 60: ludra.v1.BlockedList.users:type_name -> ludra.v1.User
+	60, // 61: ludra.v1.FriendUpdated.friend:type_name -> ludra.v1.Friend
+	54, // 62: ludra.v1.UserUpdated.user:type_name -> ludra.v1.User
+	61, // 63: ludra.v1.ProfileData.profile:type_name -> ludra.v1.Profile
+	56, // 64: ludra.v1.ConnectionsVisibilityChanged.visibility:type_name -> ludra.v1.Visibility
+	56, // 65: ludra.v1.ActivityVisibilityChanged.visibility:type_name -> ludra.v1.Visibility
+	62, // 66: ludra.v1.Connections.github:type_name -> ludra.v1.GitHubConnection
+	28, // 67: ludra.v1.Connections.github_code:type_name -> ludra.v1.GitHubCode
+	1,  // 68: ludra.v1.Connections.github_error:type_name -> ludra.v1.GitHubError
+	63, // 69: ludra.v1.FileTransfer.ice_servers:type_name -> ludra.v1.IceServer
+	31, // 70: ludra.v1.GifResults.gifs:type_name -> ludra.v1.Gif
+	58, // 71: ludra.v1.MessageUpdated.message:type_name -> ludra.v1.Message
+	58, // 72: ludra.v1.MessageDeleted.last_message:type_name -> ludra.v1.Message
+	57, // 73: ludra.v1.ConversationUpdated.conversation:type_name -> ludra.v1.Conversation
+	63, // 74: ludra.v1.GroupCallJoined.ice_servers:type_name -> ludra.v1.IceServer
+	64, // 75: ludra.v1.GroupCallUpdated.call:type_name -> ludra.v1.GroupCall
+	54, // 76: ludra.v1.GroupCallRinging.starter:type_name -> ludra.v1.User
+	65, // 77: ludra.v1.MusicResults.results:type_name -> ludra.v1.MusicSearchResult
+	66, // 78: ludra.v1.MusicState.state:type_name -> ludra.v1.MusicRoomState
+	65, // 79: ludra.v1.MusicHistoryData.top:type_name -> ludra.v1.MusicSearchResult
+	65, // 80: ludra.v1.MusicHistoryData.mine:type_name -> ludra.v1.MusicSearchResult
+	48, // 81: ludra.v1.MusicLyricsData.lines:type_name -> ludra.v1.MusicLyricsLine
+	67, // 82: ludra.v1.GameDetailsData.details:type_name -> ludra.v1.GameDetails
+	83, // [83:83] is the sub-list for method output_type
+	83, // [83:83] is the sub-list for method input_type
+	83, // [83:83] is the sub-list for extension type_name
+	83, // [83:83] is the sub-list for extension extendee
+	0,  // [0:83] is the sub-list for field type_name
 }
 
 func init() { file_ludra_v1_server_proto_init() }
@@ -3730,6 +3920,8 @@ func file_ludra_v1_server_proto_init() {
 		(*ServerFrame_MusicLyricsData)(nil),
 		(*ServerFrame_VideoState)(nil),
 		(*ServerFrame_MusicHistoryData)(nil),
+		(*ServerFrame_GameDetailsData)(nil),
+		(*ServerFrame_GameTrailerData)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -3737,7 +3929,7 @@ func file_ludra_v1_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ludra_v1_server_proto_rawDesc), len(file_ludra_v1_server_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   48,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

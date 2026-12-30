@@ -15,6 +15,7 @@ import (
 	"ludra/internal/account"
 	"ludra/internal/chat"
 	"ludra/internal/friends"
+	"ludra/internal/gamepage"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/history"
@@ -41,6 +42,7 @@ type Gateway struct {
 	music      *music.Client
 	history    *history.Service
 	github     *github.Service
+	pages      *gamepage.Service
 	pending    *atomic.Int32
 }
 
@@ -54,6 +56,7 @@ func NewGateway(
 	musicClient *music.Client,
 	plays *history.Service,
 	links *github.Service,
+	pages *gamepage.Service,
 	origins []string,
 	proxies []netip.Prefix,
 ) *Gateway {
@@ -184,6 +187,7 @@ func NewGateway(
 		music:      musicClient,
 		history:    plays,
 		github:     links,
+		pages:      pages,
 		pending:    pending,
 	}
 }
@@ -238,6 +242,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		gifs:       g.gifs,
 		music:      g.music,
 		github:     g.github,
+		pages:      g.pages,
+		trailerSem: make(chan struct{}, 4),
 		send:       make(chan []byte, sendBuffer),
 	}
 	s.run(r.Context())

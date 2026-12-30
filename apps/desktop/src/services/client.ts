@@ -22,6 +22,7 @@ import {
   type SignalKind,
   type User,
   type Visibility,
+  type GameDetails,
 } from "@/protocol/ludra/v1/models_pb";
 import {
   ErrorCode,
@@ -29,6 +30,7 @@ import {
   type Connections,
   type GroupCallJoined,
   type ServerFrame,
+  type GameTrailerData,
 } from "@/protocol/ludra/v1/server_pb";
 import { restoreAway } from "./away";
 
@@ -344,6 +346,15 @@ export class Client {
   async getProfile(userId: string): Promise<Profile> {
     const { profile } = await this.#request({ case: "getProfile", value: { userId } }, "profileData");
     return profile!;
+  }
+
+  async getGameDetails(id: string, locale: string): Promise<GameDetails> {
+    const { details } = await this.#request({ case: "getGameDetails", value: { id, locale } }, "gameDetailsData");
+    return details!;
+  }
+
+  async getGameTrailer(id: string, index: number, track = "", segment = 0): Promise<GameTrailerData> {
+    return this.#request({ case: "getGameTrailer", value: { id, index, track, segment } }, "gameTrailerData");
   }
 
   async setBio(bio: string): Promise<Profile> {

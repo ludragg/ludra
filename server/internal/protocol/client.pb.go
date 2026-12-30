@@ -148,6 +148,8 @@ type ClientFrame struct {
 	//	*ClientFrame_MusicLyrics
 	//	*ClientFrame_MusicAddList
 	//	*ClientFrame_MusicHistory
+	//	*ClientFrame_GetGameDetails
+	//	*ClientFrame_GetGameTrailer
 	Payload       isClientFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -854,6 +856,24 @@ func (x *ClientFrame) GetMusicHistory() *MusicHistory {
 	return nil
 }
 
+func (x *ClientFrame) GetGetGameDetails() *GetGameDetails {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_GetGameDetails); ok {
+			return x.GetGameDetails
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetGetGameTrailer() *GetGameTrailer {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_GetGameTrailer); ok {
+			return x.GetGameTrailer
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Payload interface {
 	isClientFrame_Payload()
 }
@@ -1150,6 +1170,14 @@ type ClientFrame_MusicHistory struct {
 	MusicHistory *MusicHistory `protobuf:"bytes,81,opt,name=music_history,json=musicHistory,proto3,oneof"`
 }
 
+type ClientFrame_GetGameDetails struct {
+	GetGameDetails *GetGameDetails `protobuf:"bytes,88,opt,name=get_game_details,json=getGameDetails,proto3,oneof"`
+}
+
+type ClientFrame_GetGameTrailer struct {
+	GetGameTrailer *GetGameTrailer `protobuf:"bytes,89,opt,name=get_game_trailer,json=getGameTrailer,proto3,oneof"`
+}
+
 func (*ClientFrame_Login) isClientFrame_Payload() {}
 
 func (*ClientFrame_ListConversations) isClientFrame_Payload() {}
@@ -1295,6 +1323,10 @@ func (*ClientFrame_MusicLyrics) isClientFrame_Payload() {}
 func (*ClientFrame_MusicAddList) isClientFrame_Payload() {}
 
 func (*ClientFrame_MusicHistory) isClientFrame_Payload() {}
+
+func (*ClientFrame_GetGameDetails) isClientFrame_Payload() {}
+
+func (*ClientFrame_GetGameTrailer) isClientFrame_Payload() {}
 
 type Ping struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -4980,11 +5012,131 @@ func (x *MusicLyrics) GetItemId() string {
 	return ""
 }
 
+type GetGameDetails struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Locale        string                 `protobuf:"bytes,2,opt,name=locale,proto3" json:"locale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGameDetails) Reset() {
+	*x = GetGameDetails{}
+	mi := &file_ludra_v1_client_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGameDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGameDetails) ProtoMessage() {}
+
+func (x *GetGameDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_client_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGameDetails.ProtoReflect.Descriptor instead.
+func (*GetGameDetails) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *GetGameDetails) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetGameDetails) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+type GetGameTrailer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Index         uint32                 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	Track         string                 `protobuf:"bytes,3,opt,name=track,proto3" json:"track,omitempty"`
+	Segment       int32                  `protobuf:"varint,4,opt,name=segment,proto3" json:"segment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGameTrailer) Reset() {
+	*x = GetGameTrailer{}
+	mi := &file_ludra_v1_client_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGameTrailer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGameTrailer) ProtoMessage() {}
+
+func (x *GetGameTrailer) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_client_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGameTrailer.ProtoReflect.Descriptor instead.
+func (*GetGameTrailer) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_client_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *GetGameTrailer) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetGameTrailer) GetIndex() uint32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *GetGameTrailer) GetTrack() string {
+	if x != nil {
+		return x.Track
+	}
+	return ""
+}
+
+func (x *GetGameTrailer) GetSegment() int32 {
+	if x != nil {
+		return x.Segment
+	}
+	return 0
+}
+
 var File_ludra_v1_client_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_client_proto_rawDesc = "" +
 	"\n" +
-	"\x15ludra/v1/client.proto\x12\bludra.v1\x1a\x15ludra/v1/models.proto\"\xc5$\n" +
+	"\x15ludra/v1/client.proto\x12\bludra.v1\x1a\x15ludra/v1/models.proto\"\xd1%\n" +
 	"\vClientFrame\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\rR\trequestId\x12'\n" +
@@ -5071,7 +5223,9 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"musicThumb\x12:\n" +
 	"\fmusic_lyrics\x18O \x01(\v2\x15.ludra.v1.MusicLyricsH\x00R\vmusicLyrics\x12>\n" +
 	"\x0emusic_add_list\x18P \x01(\v2\x16.ludra.v1.MusicAddListH\x00R\fmusicAddList\x12=\n" +
-	"\rmusic_history\x18Q \x01(\v2\x16.ludra.v1.MusicHistoryH\x00R\fmusicHistoryB\t\n" +
+	"\rmusic_history\x18Q \x01(\v2\x16.ludra.v1.MusicHistoryH\x00R\fmusicHistory\x12D\n" +
+	"\x10get_game_details\x18X \x01(\v2\x18.ludra.v1.GetGameDetailsH\x00R\x0egetGameDetails\x12D\n" +
+	"\x10get_game_trailer\x18Y \x01(\v2\x18.ludra.v1.GetGameTrailerH\x00R\x0egetGameTrailerB\t\n" +
 	"\apayloadJ\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b:\x10;\",\n" +
 	"\x04Ping\x12$\n" +
 	"\x0eclient_time_ms\x18\x01 \x01(\x03R\fclientTimeMs\"p\n" +
@@ -5290,7 +5444,15 @@ const file_ludra_v1_client_proto_rawDesc = "" +
 	"\x05media\x18\x01 \x01(\x0e2\x14.ludra.v1.MusicMediaR\x05media\"O\n" +
 	"\vMusicLyrics\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x17\n" +
-	"\aitem_id\x18\x02 \x01(\tR\x06itemId*k\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\"8\n" +
+	"\x0eGetGameDetails\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06locale\x18\x02 \x01(\tR\x06locale\"f\n" +
+	"\x0eGetGameTrailer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05index\x18\x02 \x01(\rR\x05index\x12\x14\n" +
+	"\x05track\x18\x03 \x01(\tR\x05track\x12\x18\n" +
+	"\asegment\x18\x04 \x01(\x05R\asegment*k\n" +
 	"\vCodePurpose\x12\x1c\n" +
 	"\x18CODE_PURPOSE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CODE_PURPOSE_VERIFY_EMAIL\x10\x01\x12\x1f\n" +
@@ -5310,7 +5472,7 @@ func file_ludra_v1_client_proto_rawDescGZIP() []byte {
 }
 
 var file_ludra_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ludra_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
+var file_ludra_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 76)
 var file_ludra_v1_client_proto_goTypes = []any{
 	(CodePurpose)(0),                 // 0: ludra.v1.CodePurpose
 	(*ClientFrame)(nil),              // 1: ludra.v1.ClientFrame
@@ -5387,13 +5549,15 @@ var file_ludra_v1_client_proto_goTypes = []any{
 	(*MusicThumb)(nil),               // 72: ludra.v1.MusicThumb
 	(*MusicHistory)(nil),             // 73: ludra.v1.MusicHistory
 	(*MusicLyrics)(nil),              // 74: ludra.v1.MusicLyrics
-	(*CallSignal)(nil),               // 75: ludra.v1.CallSignal
-	(*FileSignal)(nil),               // 76: ludra.v1.FileSignal
-	(ProfileImageKind)(0),            // 77: ludra.v1.ProfileImageKind
-	(Visibility)(0),                  // 78: ludra.v1.Visibility
-	(Presence)(0),                    // 79: ludra.v1.Presence
-	(MusicMedia)(0),                  // 80: ludra.v1.MusicMedia
-	(MusicAction)(0),                 // 81: ludra.v1.MusicAction
+	(*GetGameDetails)(nil),           // 75: ludra.v1.GetGameDetails
+	(*GetGameTrailer)(nil),           // 76: ludra.v1.GetGameTrailer
+	(*CallSignal)(nil),               // 77: ludra.v1.CallSignal
+	(*FileSignal)(nil),               // 78: ludra.v1.FileSignal
+	(ProfileImageKind)(0),            // 79: ludra.v1.ProfileImageKind
+	(Visibility)(0),                  // 80: ludra.v1.Visibility
+	(Presence)(0),                    // 81: ludra.v1.Presence
+	(MusicMedia)(0),                  // 82: ludra.v1.MusicMedia
+	(MusicAction)(0),                 // 83: ludra.v1.MusicAction
 }
 var file_ludra_v1_client_proto_depIdxs = []int32{
 	4,  // 0: ludra.v1.ClientFrame.login:type_name -> ludra.v1.Login
@@ -5418,7 +5582,7 @@ var file_ludra_v1_client_proto_depIdxs = []int32{
 	11, // 19: ludra.v1.ClientFrame.set_two_factor:type_name -> ludra.v1.SetTwoFactor
 	12, // 20: ludra.v1.ClientFrame.set_avatar:type_name -> ludra.v1.SetAvatar
 	13, // 21: ludra.v1.ClientFrame.remove_avatar:type_name -> ludra.v1.RemoveAvatar
-	75, // 22: ludra.v1.ClientFrame.call_signal:type_name -> ludra.v1.CallSignal
+	77, // 22: ludra.v1.ClientFrame.call_signal:type_name -> ludra.v1.CallSignal
 	49, // 23: ludra.v1.ClientFrame.create_group:type_name -> ludra.v1.CreateGroup
 	50, // 24: ludra.v1.ClientFrame.add_group_members:type_name -> ludra.v1.AddGroupMembers
 	51, // 25: ludra.v1.ClientFrame.remove_group_member:type_name -> ludra.v1.RemoveGroupMember
@@ -5445,7 +5609,7 @@ var file_ludra_v1_client_proto_depIdxs = []int32{
 	43, // 46: ludra.v1.ClientFrame.get_gif_preview:type_name -> ludra.v1.GetGifPreview
 	44, // 47: ludra.v1.ClientFrame.send_gif:type_name -> ludra.v1.SendGif
 	40, // 48: ludra.v1.ClientFrame.send_direct_file:type_name -> ludra.v1.SendDirectFile
-	76, // 49: ludra.v1.ClientFrame.file_signal:type_name -> ludra.v1.FileSignal
+	78, // 49: ludra.v1.ClientFrame.file_signal:type_name -> ludra.v1.FileSignal
 	14, // 50: ludra.v1.ClientFrame.get_profile:type_name -> ludra.v1.GetProfile
 	15, // 51: ludra.v1.ClientFrame.set_bio:type_name -> ludra.v1.SetBio
 	16, // 52: ludra.v1.ClientFrame.set_profile_image:type_name -> ludra.v1.SetProfileImage
@@ -5469,27 +5633,29 @@ var file_ludra_v1_client_proto_depIdxs = []int32{
 	74, // 70: ludra.v1.ClientFrame.music_lyrics:type_name -> ludra.v1.MusicLyrics
 	67, // 71: ludra.v1.ClientFrame.music_add_list:type_name -> ludra.v1.MusicAddList
 	73, // 72: ludra.v1.ClientFrame.music_history:type_name -> ludra.v1.MusicHistory
-	0,  // 73: ludra.v1.SendCode.purpose:type_name -> ludra.v1.CodePurpose
-	77, // 74: ludra.v1.SetProfileImage.kind:type_name -> ludra.v1.ProfileImageKind
-	17, // 75: ludra.v1.SetProfileImage.crop:type_name -> ludra.v1.ImageCrop
-	78, // 76: ludra.v1.SetConnectionsVisibility.visibility:type_name -> ludra.v1.Visibility
-	78, // 77: ludra.v1.SetActivityVisibility.visibility:type_name -> ludra.v1.Visibility
-	79, // 78: ludra.v1.SetPresence.presence:type_name -> ludra.v1.Presence
-	41, // 79: ludra.v1.SendDirectFile.extra:type_name -> ludra.v1.FileSpec
-	80, // 80: ludra.v1.MusicSearch.media:type_name -> ludra.v1.MusicMedia
-	80, // 81: ludra.v1.MusicAdd.media:type_name -> ludra.v1.MusicMedia
-	80, // 82: ludra.v1.MusicAddList.media:type_name -> ludra.v1.MusicMedia
-	80, // 83: ludra.v1.MusicRemove.media:type_name -> ludra.v1.MusicMedia
-	81, // 84: ludra.v1.MusicControl.action:type_name -> ludra.v1.MusicAction
-	80, // 85: ludra.v1.MusicControl.media:type_name -> ludra.v1.MusicMedia
-	80, // 86: ludra.v1.MusicListen.media:type_name -> ludra.v1.MusicMedia
-	80, // 87: ludra.v1.MusicReady.media:type_name -> ludra.v1.MusicMedia
-	80, // 88: ludra.v1.MusicHistory.media:type_name -> ludra.v1.MusicMedia
-	89, // [89:89] is the sub-list for method output_type
-	89, // [89:89] is the sub-list for method input_type
-	89, // [89:89] is the sub-list for extension type_name
-	89, // [89:89] is the sub-list for extension extendee
-	0,  // [0:89] is the sub-list for field type_name
+	75, // 73: ludra.v1.ClientFrame.get_game_details:type_name -> ludra.v1.GetGameDetails
+	76, // 74: ludra.v1.ClientFrame.get_game_trailer:type_name -> ludra.v1.GetGameTrailer
+	0,  // 75: ludra.v1.SendCode.purpose:type_name -> ludra.v1.CodePurpose
+	79, // 76: ludra.v1.SetProfileImage.kind:type_name -> ludra.v1.ProfileImageKind
+	17, // 77: ludra.v1.SetProfileImage.crop:type_name -> ludra.v1.ImageCrop
+	80, // 78: ludra.v1.SetConnectionsVisibility.visibility:type_name -> ludra.v1.Visibility
+	80, // 79: ludra.v1.SetActivityVisibility.visibility:type_name -> ludra.v1.Visibility
+	81, // 80: ludra.v1.SetPresence.presence:type_name -> ludra.v1.Presence
+	41, // 81: ludra.v1.SendDirectFile.extra:type_name -> ludra.v1.FileSpec
+	82, // 82: ludra.v1.MusicSearch.media:type_name -> ludra.v1.MusicMedia
+	82, // 83: ludra.v1.MusicAdd.media:type_name -> ludra.v1.MusicMedia
+	82, // 84: ludra.v1.MusicAddList.media:type_name -> ludra.v1.MusicMedia
+	82, // 85: ludra.v1.MusicRemove.media:type_name -> ludra.v1.MusicMedia
+	83, // 86: ludra.v1.MusicControl.action:type_name -> ludra.v1.MusicAction
+	82, // 87: ludra.v1.MusicControl.media:type_name -> ludra.v1.MusicMedia
+	82, // 88: ludra.v1.MusicListen.media:type_name -> ludra.v1.MusicMedia
+	82, // 89: ludra.v1.MusicReady.media:type_name -> ludra.v1.MusicMedia
+	82, // 90: ludra.v1.MusicHistory.media:type_name -> ludra.v1.MusicMedia
+	91, // [91:91] is the sub-list for method output_type
+	91, // [91:91] is the sub-list for method input_type
+	91, // [91:91] is the sub-list for extension type_name
+	91, // [91:91] is the sub-list for extension extendee
+	0,  // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_ludra_v1_client_proto_init() }
@@ -5572,6 +5738,8 @@ func file_ludra_v1_client_proto_init() {
 		(*ClientFrame_MusicLyrics)(nil),
 		(*ClientFrame_MusicAddList)(nil),
 		(*ClientFrame_MusicHistory)(nil),
+		(*ClientFrame_GetGameDetails)(nil),
+		(*ClientFrame_GetGameTrailer)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -5579,7 +5747,7 @@ func file_ludra_v1_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ludra_v1_client_proto_rawDesc), len(file_ludra_v1_client_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   74,
+			NumMessages:   76,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

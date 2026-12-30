@@ -81,6 +81,8 @@ message ClientFrame {
     MusicLyrics music_lyrics = 79;
     MusicAddList music_add_list = 80;
     MusicHistory music_history = 81;
+    GetGameDetails get_game_details = 88;
+    GetGameTrailer get_game_trailer = 89;
   }
   reserved 24, 25, 26, 58;
 }
@@ -430,4 +432,16 @@ message MusicHistory {
 message MusicLyrics {
   string conversation_id = 1;
   string item_id = 2;
+}
+
+message GetGameDetails {
+  string id = 1;
+  string locale = 2;
+}
+
+message GetGameTrailer {
+  string id = 1;
+  uint32 index = 2;
+  string track = 3;
+  int32 segment = 4;
 }

@@ -300,3 +300,53 @@ message MusicRoomState {
   MusicAction actor_action = 12;
   repeated string listener_ids = 13;
 }
+
+message GameEntry {
+  string id = 1;
+  string name = 2;
+}
+
+message GameReviewSummary {
+  string label = 1;
+  uint32 count = 2;
+  uint32 percent_positive = 3;
+  uint32 score = 4;
+}
+
+message GameLink {
+  string kind = 1;
+  string url = 2;
+}
+
+message GameTrailer {
+  string name = 1;
+}
+
+message GameDetails {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string genres = 4;
+  repeated string developers = 5;
+  repeated string publishers = 6;
+  string release_date = 7;
+  bool windows = 8;
+  bool mac = 9;
+  bool linux = 10;
+  string website = 11;
+  string store_url = 12;
+  uint32 current_players = 13;
+  uint32 metacritic_score = 14;
+  GameReviewSummary reviews_all = 15;
+  GameReviewSummary reviews_language = 16;
+  string review_language = 17;
+  bool has_hero = 18;
+  uint32 screenshot_count = 19;
+  repeated GameEntry similar = 20;
+  string about = 21;
+  repeated GameLink links = 22;
+  bool playstation = 23;
+  bool xbox = 24;
+  bool nintendo_switch = 25;
+  repeated GameTrailer trailers = 26;
+}

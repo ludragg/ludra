@@ -3,22 +3,25 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"ludra/internal/account"
 	"ludra/internal/chat"
+	"ludra/internal/gamepage"
 	"ludra/internal/updates"
 )
 
-func NewHandler(pool *pgxpool.Pool, accounts *account.Service, chats *chat.Service, feed *updates.Feed, realtime http.Handler) http.Handler {
+func NewHandler(pool *pgxpool.Pool, accounts *account.Service, chats *chat.Service, feed *updates.Feed, pages *gamepage.Service, proxies []netip.Prefix, realtime http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(pool))
 	mux.HandleFunc("GET /avatars/{id}", avatars(accounts))
 	mux.HandleFunc("GET /animations/{id}", profileImages(accounts, account.PhotoImage))
 	mux.HandleFunc("GET /banners/{id}", profileImages(accounts, account.BannerImage))
 	mux.HandleFunc("GET /group-avatars/{id}", groupAvatars(chats))
+	mux.HandleFunc("GET /game-media/{id}/{kind}/{index}", gameMedia(pages, proxies))
 	mux.HandleFunc("GET /update", latestUpdate(feed))
 	mux.HandleFunc("GET /changelog", changelog(feed))
 	mux.Handle("GET /ws", realtime)

@@ -2462,6 +2462,466 @@ func (x *MusicRoomState) GetListenerIds() []string {
 	return nil
 }
 
+type GameEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GameEntry) Reset() {
+	*x = GameEntry{}
+	mi := &file_ludra_v1_models_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameEntry) ProtoMessage() {}
+
+func (x *GameEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_models_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameEntry.ProtoReflect.Descriptor instead.
+func (*GameEntry) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GameEntry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GameEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type GameReviewSummary struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Label           string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Count           uint32                 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	PercentPositive uint32                 `protobuf:"varint,3,opt,name=percent_positive,json=percentPositive,proto3" json:"percent_positive,omitempty"`
+	Score           uint32                 `protobuf:"varint,4,opt,name=score,proto3" json:"score,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GameReviewSummary) Reset() {
+	*x = GameReviewSummary{}
+	mi := &file_ludra_v1_models_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameReviewSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameReviewSummary) ProtoMessage() {}
+
+func (x *GameReviewSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_models_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameReviewSummary.ProtoReflect.Descriptor instead.
+func (*GameReviewSummary) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GameReviewSummary) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *GameReviewSummary) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *GameReviewSummary) GetPercentPositive() uint32 {
+	if x != nil {
+		return x.PercentPositive
+	}
+	return 0
+}
+
+func (x *GameReviewSummary) GetScore() uint32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+type GameLink struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GameLink) Reset() {
+	*x = GameLink{}
+	mi := &file_ludra_v1_models_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameLink) ProtoMessage() {}
+
+func (x *GameLink) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_models_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameLink.ProtoReflect.Descriptor instead.
+func (*GameLink) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GameLink) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *GameLink) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type GameTrailer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GameTrailer) Reset() {
+	*x = GameTrailer{}
+	mi := &file_ludra_v1_models_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameTrailer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameTrailer) ProtoMessage() {}
+
+func (x *GameTrailer) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_models_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameTrailer.ProtoReflect.Descriptor instead.
+func (*GameTrailer) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GameTrailer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type GameDetails struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name            string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description     string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Genres          []string               `protobuf:"bytes,4,rep,name=genres,proto3" json:"genres,omitempty"`
+	Developers      []string               `protobuf:"bytes,5,rep,name=developers,proto3" json:"developers,omitempty"`
+	Publishers      []string               `protobuf:"bytes,6,rep,name=publishers,proto3" json:"publishers,omitempty"`
+	ReleaseDate     string                 `protobuf:"bytes,7,opt,name=release_date,json=releaseDate,proto3" json:"release_date,omitempty"`
+	Windows         bool                   `protobuf:"varint,8,opt,name=windows,proto3" json:"windows,omitempty"`
+	Mac             bool                   `protobuf:"varint,9,opt,name=mac,proto3" json:"mac,omitempty"`
+	Linux           bool                   `protobuf:"varint,10,opt,name=linux,proto3" json:"linux,omitempty"`
+	Website         string                 `protobuf:"bytes,11,opt,name=website,proto3" json:"website,omitempty"`
+	StoreUrl        string                 `protobuf:"bytes,12,opt,name=store_url,json=storeUrl,proto3" json:"store_url,omitempty"`
+	CurrentPlayers  uint32                 `protobuf:"varint,13,opt,name=current_players,json=currentPlayers,proto3" json:"current_players,omitempty"`
+	MetacriticScore uint32                 `protobuf:"varint,14,opt,name=metacritic_score,json=metacriticScore,proto3" json:"metacritic_score,omitempty"`
+	ReviewsAll      *GameReviewSummary     `protobuf:"bytes,15,opt,name=reviews_all,json=reviewsAll,proto3" json:"reviews_all,omitempty"`
+	ReviewsLanguage *GameReviewSummary     `protobuf:"bytes,16,opt,name=reviews_language,json=reviewsLanguage,proto3" json:"reviews_language,omitempty"`
+	ReviewLanguage  string                 `protobuf:"bytes,17,opt,name=review_language,json=reviewLanguage,proto3" json:"review_language,omitempty"`
+	HasHero         bool                   `protobuf:"varint,18,opt,name=has_hero,json=hasHero,proto3" json:"has_hero,omitempty"`
+	ScreenshotCount uint32                 `protobuf:"varint,19,opt,name=screenshot_count,json=screenshotCount,proto3" json:"screenshot_count,omitempty"`
+	Similar         []*GameEntry           `protobuf:"bytes,20,rep,name=similar,proto3" json:"similar,omitempty"`
+	About           string                 `protobuf:"bytes,21,opt,name=about,proto3" json:"about,omitempty"`
+	Links           []*GameLink            `protobuf:"bytes,22,rep,name=links,proto3" json:"links,omitempty"`
+	Playstation     bool                   `protobuf:"varint,23,opt,name=playstation,proto3" json:"playstation,omitempty"`
+	Xbox            bool                   `protobuf:"varint,24,opt,name=xbox,proto3" json:"xbox,omitempty"`
+	NintendoSwitch  bool                   `protobuf:"varint,25,opt,name=nintendo_switch,json=nintendoSwitch,proto3" json:"nintendo_switch,omitempty"`
+	Trailers        []*GameTrailer         `protobuf:"bytes,26,rep,name=trailers,proto3" json:"trailers,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GameDetails) Reset() {
+	*x = GameDetails{}
+	mi := &file_ludra_v1_models_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GameDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GameDetails) ProtoMessage() {}
+
+func (x *GameDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_ludra_v1_models_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GameDetails.ProtoReflect.Descriptor instead.
+func (*GameDetails) Descriptor() ([]byte, []int) {
+	return file_ludra_v1_models_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GameDetails) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GameDetails) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GameDetails) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *GameDetails) GetGenres() []string {
+	if x != nil {
+		return x.Genres
+	}
+	return nil
+}
+
+func (x *GameDetails) GetDevelopers() []string {
+	if x != nil {
+		return x.Developers
+	}
+	return nil
+}
+
+func (x *GameDetails) GetPublishers() []string {
+	if x != nil {
+		return x.Publishers
+	}
+	return nil
+}
+
+func (x *GameDetails) GetReleaseDate() string {
+	if x != nil {
+		return x.ReleaseDate
+	}
+	return ""
+}
+
+func (x *GameDetails) GetWindows() bool {
+	if x != nil {
+		return x.Windows
+	}
+	return false
+}
+
+func (x *GameDetails) GetMac() bool {
+	if x != nil {
+		return x.Mac
+	}
+	return false
+}
+
+func (x *GameDetails) GetLinux() bool {
+	if x != nil {
+		return x.Linux
+	}
+	return false
+}
+
+func (x *GameDetails) GetWebsite() string {
+	if x != nil {
+		return x.Website
+	}
+	return ""
+}
+
+func (x *GameDetails) GetStoreUrl() string {
+	if x != nil {
+		return x.StoreUrl
+	}
+	return ""
+}
+
+func (x *GameDetails) GetCurrentPlayers() uint32 {
+	if x != nil {
+		return x.CurrentPlayers
+	}
+	return 0
+}
+
+func (x *GameDetails) GetMetacriticScore() uint32 {
+	if x != nil {
+		return x.MetacriticScore
+	}
+	return 0
+}
+
+func (x *GameDetails) GetReviewsAll() *GameReviewSummary {
+	if x != nil {
+		return x.ReviewsAll
+	}
+	return nil
+}
+
+func (x *GameDetails) GetReviewsLanguage() *GameReviewSummary {
+	if x != nil {
+		return x.ReviewsLanguage
+	}
+	return nil
+}
+
+func (x *GameDetails) GetReviewLanguage() string {
+	if x != nil {
+		return x.ReviewLanguage
+	}
+	return ""
+}
+
+func (x *GameDetails) GetHasHero() bool {
+	if x != nil {
+		return x.HasHero
+	}
+	return false
+}
+
+func (x *GameDetails) GetScreenshotCount() uint32 {
+	if x != nil {
+		return x.ScreenshotCount
+	}
+	return 0
+}
+
+func (x *GameDetails) GetSimilar() []*GameEntry {
+	if x != nil {
+		return x.Similar
+	}
+	return nil
+}
+
+func (x *GameDetails) GetAbout() string {
+	if x != nil {
+		return x.About
+	}
+	return ""
+}
+
+func (x *GameDetails) GetLinks() []*GameLink {
+	if x != nil {
+		return x.Links
+	}
+	return nil
+}
+
+func (x *GameDetails) GetPlaystation() bool {
+	if x != nil {
+		return x.Playstation
+	}
+	return false
+}
+
+func (x *GameDetails) GetXbox() bool {
+	if x != nil {
+		return x.Xbox
+	}
+	return false
+}
+
+func (x *GameDetails) GetNintendoSwitch() bool {
+	if x != nil {
+		return x.NintendoSwitch
+	}
+	return false
+}
+
+func (x *GameDetails) GetTrailers() []*GameTrailer {
+	if x != nil {
+		return x.Trailers
+	}
+	return nil
+}
+
 var File_ludra_v1_models_proto protoreflect.FileDescriptor
 
 const file_ludra_v1_models_proto_rawDesc = "" +
@@ -2639,7 +3099,53 @@ const file_ludra_v1_models_proto_rawDesc = "" +
 	"\n" +
 	"actor_name\x18\v \x01(\tR\tactorName\x128\n" +
 	"\factor_action\x18\f \x01(\x0e2\x15.ludra.v1.MusicActionR\vactorAction\x12!\n" +
-	"\flistener_ids\x18\r \x03(\tR\vlistenerIds*\x8d\x01\n" +
+	"\flistener_ids\x18\r \x03(\tR\vlistenerIds\"/\n" +
+	"\tGameEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x80\x01\n" +
+	"\x11GameReviewSummary\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\rR\x05count\x12)\n" +
+	"\x10percent_positive\x18\x03 \x01(\rR\x0fpercentPositive\x12\x14\n" +
+	"\x05score\x18\x04 \x01(\rR\x05score\"0\n" +
+	"\bGameLink\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"!\n" +
+	"\vGameTrailer\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\x91\a\n" +
+	"\vGameDetails\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
+	"\x06genres\x18\x04 \x03(\tR\x06genres\x12\x1e\n" +
+	"\n" +
+	"developers\x18\x05 \x03(\tR\n" +
+	"developers\x12\x1e\n" +
+	"\n" +
+	"publishers\x18\x06 \x03(\tR\n" +
+	"publishers\x12!\n" +
+	"\frelease_date\x18\a \x01(\tR\vreleaseDate\x12\x18\n" +
+	"\awindows\x18\b \x01(\bR\awindows\x12\x10\n" +
+	"\x03mac\x18\t \x01(\bR\x03mac\x12\x14\n" +
+	"\x05linux\x18\n" +
+	" \x01(\bR\x05linux\x12\x18\n" +
+	"\awebsite\x18\v \x01(\tR\awebsite\x12\x1b\n" +
+	"\tstore_url\x18\f \x01(\tR\bstoreUrl\x12'\n" +
+	"\x0fcurrent_players\x18\r \x01(\rR\x0ecurrentPlayers\x12)\n" +
+	"\x10metacritic_score\x18\x0e \x01(\rR\x0fmetacriticScore\x12<\n" +
+	"\vreviews_all\x18\x0f \x01(\v2\x1b.ludra.v1.GameReviewSummaryR\n" +
+	"reviewsAll\x12F\n" +
+	"\x10reviews_language\x18\x10 \x01(\v2\x1b.ludra.v1.GameReviewSummaryR\x0freviewsLanguage\x12'\n" +
+	"\x0freview_language\x18\x11 \x01(\tR\x0ereviewLanguage\x12\x19\n" +
+	"\bhas_hero\x18\x12 \x01(\bR\ahasHero\x12)\n" +
+	"\x10screenshot_count\x18\x13 \x01(\rR\x0fscreenshotCount\x12-\n" +
+	"\asimilar\x18\x14 \x03(\v2\x13.ludra.v1.GameEntryR\asimilar\x12\x14\n" +
+	"\x05about\x18\x15 \x01(\tR\x05about\x12(\n" +
+	"\x05links\x18\x16 \x03(\v2\x12.ludra.v1.GameLinkR\x05links\x12 \n" +
+	"\vplaystation\x18\x17 \x01(\bR\vplaystation\x12\x12\n" +
+	"\x04xbox\x18\x18 \x01(\bR\x04xbox\x12'\n" +
+	"\x0fnintendo_switch\x18\x19 \x01(\bR\x0enintendoSwitch\x121\n" +
+	"\btrailers\x18\x1a \x03(\v2\x15.ludra.v1.GameTrailerR\btrailers*\x8d\x01\n" +
 	"\bPresence\x12\x18\n" +
 	"\x14PRESENCE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fPRESENCE_ONLINE\x10\x01\x12\x14\n" +
@@ -2745,7 +3251,7 @@ func file_ludra_v1_models_proto_rawDescGZIP() []byte {
 }
 
 var file_ludra_v1_models_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
-var file_ludra_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_ludra_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_ludra_v1_models_proto_goTypes = []any{
 	(Presence)(0),                 // 0: ludra.v1.Presence
 	(FriendState)(0),              // 1: ludra.v1.FriendState
@@ -2779,21 +3285,26 @@ var file_ludra_v1_models_proto_goTypes = []any{
 	(*MusicTrack)(nil),            // 29: ludra.v1.MusicTrack
 	(*MusicSearchResult)(nil),     // 30: ludra.v1.MusicSearchResult
 	(*MusicRoomState)(nil),        // 31: ludra.v1.MusicRoomState
-	(*timestamppb.Timestamp)(nil), // 32: google.protobuf.Timestamp
+	(*GameEntry)(nil),             // 32: ludra.v1.GameEntry
+	(*GameReviewSummary)(nil),     // 33: ludra.v1.GameReviewSummary
+	(*GameLink)(nil),              // 34: ludra.v1.GameLink
+	(*GameTrailer)(nil),           // 35: ludra.v1.GameTrailer
+	(*GameDetails)(nil),           // 36: ludra.v1.GameDetails
+	(*timestamppb.Timestamp)(nil), // 37: google.protobuf.Timestamp
 }
 var file_ludra_v1_models_proto_depIdxs = []int32{
 	0,  // 0: ludra.v1.User.presence:type_name -> ludra.v1.Presence
 	14, // 1: ludra.v1.Profile.user:type_name -> ludra.v1.User
 	2,  // 2: ludra.v1.Profile.badges:type_name -> ludra.v1.Badge
-	32, // 3: ludra.v1.GroupCall.started_at:type_name -> google.protobuf.Timestamp
+	37, // 3: ludra.v1.GroupCall.started_at:type_name -> google.protobuf.Timestamp
 	18, // 4: ludra.v1.GroupCall.stream_viewers:type_name -> ludra.v1.StreamViewers
 	29, // 5: ludra.v1.GroupCall.video:type_name -> ludra.v1.MusicTrack
 	31, // 6: ludra.v1.GroupCall.music:type_name -> ludra.v1.MusicRoomState
-	32, // 7: ludra.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
+	37, // 7: ludra.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
 	5,  // 8: ludra.v1.Message.kind:type_name -> ludra.v1.MessageKind
 	8,  // 9: ludra.v1.Message.call_outcome:type_name -> ludra.v1.CallOutcome
 	6,  // 10: ludra.v1.Message.event:type_name -> ludra.v1.MessageEvent
-	32, // 11: ludra.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
+	37, // 11: ludra.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
 	23, // 12: ludra.v1.Message.image:type_name -> ludra.v1.ImageRef
 	24, // 13: ludra.v1.Message.preview:type_name -> ludra.v1.LinkPreview
 	21, // 14: ludra.v1.Message.file:type_name -> ludra.v1.FileRef
@@ -2815,11 +3326,16 @@ var file_ludra_v1_models_proto_depIdxs = []int32{
 	29, // 30: ludra.v1.MusicRoomState.current:type_name -> ludra.v1.MusicTrack
 	29, // 31: ludra.v1.MusicRoomState.queue:type_name -> ludra.v1.MusicTrack
 	12, // 32: ludra.v1.MusicRoomState.actor_action:type_name -> ludra.v1.MusicAction
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	33, // 33: ludra.v1.GameDetails.reviews_all:type_name -> ludra.v1.GameReviewSummary
+	33, // 34: ludra.v1.GameDetails.reviews_language:type_name -> ludra.v1.GameReviewSummary
+	32, // 35: ludra.v1.GameDetails.similar:type_name -> ludra.v1.GameEntry
+	34, // 36: ludra.v1.GameDetails.links:type_name -> ludra.v1.GameLink
+	35, // 37: ludra.v1.GameDetails.trailers:type_name -> ludra.v1.GameTrailer
+	38, // [38:38] is the sub-list for method output_type
+	38, // [38:38] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_ludra_v1_models_proto_init() }
@@ -2833,7 +3349,7 @@ func file_ludra_v1_models_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ludra_v1_models_proto_rawDesc), len(file_ludra_v1_models_proto_rawDesc)),
 			NumEnums:      14,
-			NumMessages:   18,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

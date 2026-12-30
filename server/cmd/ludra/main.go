@@ -17,6 +17,7 @@ import (
 	"ludra/internal/config"
 	"ludra/internal/database"
 	"ludra/internal/friends"
+	"ludra/internal/gamepage"
 	"ludra/internal/gifs"
 	"ludra/internal/github"
 	"ludra/internal/history"
@@ -66,10 +67,11 @@ func run() error {
 
 	fetcher := unfurl.New()
 	links := github.NewService(database.New(pool), github.NewClient(cfg.GitHubID, cfg.GitHubRepo))
+	pages := gamepage.NewService()
 	tracks := music.New(cfg.YouTubeKey, fetcher)
 	tracks.UseTwitch(cfg.TwitchID, cfg.TwitchKey)
 	gateway := realtime.NewGateway(
-		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), tracks, history.NewService(pool), links,
+		chats, friends.NewService(pool), accounts, relay, fetcher, gifs.New(cfg.KlipyKey, fetcher), tracks, history.NewService(pool), links, pages,
 		cfg.Origins, cfg.Proxies,
 	)
 	gateway.Recover(ongoing)
@@ -85,7 +87,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           api.NewHandler(pool, accounts, chats, feed, gateway),
+		Handler:           api.NewHandler(pool, accounts, chats, feed, pages, cfg.Proxies, gateway),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 		MaxHeaderBytes:    16 << 10,
