@@ -10,19 +10,23 @@ import (
 	"time"
 )
 
-const countCodeAttempt = `-- name: CountCodeAttempt :exec
-UPDATE verification_codes SET attempts = attempts + 1
-WHERE user_id = $1 AND purpose = $2
+const consumeCode = `-- name: ConsumeCode :execrows
+DELETE FROM verification_codes
+WHERE user_id = $1 AND purpose = $2 AND code_hash = $3
 `
 
-type CountCodeAttemptParams struct {
-	UserID  string
-	Purpose string
+type ConsumeCodeParams struct {
+	UserID   string
+	Purpose  string
+	CodeHash []byte
 }
 
-func (q *Queries) CountCodeAttempt(ctx context.Context, arg CountCodeAttemptParams) error {
-	_, err := q.db.Exec(ctx, countCodeAttempt, arg.UserID, arg.Purpose)
-	return err
+func (q *Queries) ConsumeCode(ctx context.Context, arg ConsumeCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumeCode, arg.UserID, arg.Purpose, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteCode = `-- name: DeleteCode :exec
@@ -103,4 +107,29 @@ func (q *Queries) SaveCode(ctx context.Context, arg SaveCodeParams) error {
 		arg.Target,
 	)
 	return err
+}
+
+const takeCodeAttempt = `-- name: TakeCodeAttempt :one
+UPDATE verification_codes SET attempts = attempts + 1
+WHERE user_id = $1 AND purpose = $2
+  AND attempts < $3::int AND expires_at > now()
+RETURNING code_hash, target
+`
+
+type TakeCodeAttemptParams struct {
+	UserID      string
+	Purpose     string
+	MaxAttempts int32
+}
+
+type TakeCodeAttemptRow struct {
+	CodeHash []byte
+	Target   string
+}
+
+func (q *Queries) TakeCodeAttempt(ctx context.Context, arg TakeCodeAttemptParams) (TakeCodeAttemptRow, error) {
+	row := q.db.QueryRow(ctx, takeCodeAttempt, arg.UserID, arg.Purpose, arg.MaxAttempts)
+	var i TakeCodeAttemptRow
+	err := row.Scan(&i.CodeHash, &i.Target)
+	return i, err
 }

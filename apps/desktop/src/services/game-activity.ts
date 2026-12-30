@@ -67,9 +67,22 @@ class GameActivityService {
     if (next === this.#current && nextIcon === this.#currentIcon) {
       return;
     }
-    this.#current = next;
-    this.#currentIcon = nextIcon;
-    await this.#publish(next, decodeBase64(nextIcon)).catch(() => undefined);
+    try {
+      await this.#publish(next, decodeBase64(nextIcon));
+      this.#current = next;
+      this.#currentIcon = nextIcon;
+    } catch {
+      return;
+    }
+  }
+
+  republish() {
+    if (!this.#running) {
+      return;
+    }
+    this.#current = "";
+    this.#currentIcon = "";
+    void this.#poll();
   }
 }
 

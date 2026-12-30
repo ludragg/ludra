@@ -9,19 +9,23 @@ const sweepEvery = 1024
 
 type Limiter struct {
 	mu      sync.Mutex
-	limit   int
-	window  time.Duration
+	limit   float64
+	rate    float64
 	entries map[string]*entry
 	calls   int
 }
 
 type entry struct {
-	count int
-	reset time.Time
+	tokens float64
+	at     time.Time
 }
 
 func New(limit int, window time.Duration) *Limiter {
-	return &Limiter{limit: limit, window: window, entries: make(map[string]*entry)}
+	return &Limiter{
+		limit:   float64(limit),
+		rate:    float64(limit) / window.Seconds(),
+		entries: make(map[string]*entry),
+	}
 }
 
 func (l *Limiter) Allow(key string) bool {
@@ -32,15 +36,24 @@ func (l *Limiter) Allow(key string) bool {
 	l.sweep(now)
 
 	current, ok := l.entries[key]
-	if !ok || now.After(current.reset) {
-		l.entries[key] = &entry{count: 1, reset: now.Add(l.window)}
+	if !ok {
+		l.entries[key] = &entry{tokens: l.limit - 1, at: now}
 		return true
 	}
-	if current.count >= l.limit {
+	l.refill(current, now)
+	if current.tokens < 1 {
 		return false
 	}
-	current.count++
+	current.tokens--
 	return true
+}
+
+func (l *Limiter) refill(current *entry, now time.Time) {
+	elapsed := now.Sub(current.at).Seconds()
+	if elapsed > 0 {
+		current.tokens = min(l.limit, current.tokens+elapsed*l.rate)
+		current.at = now
+	}
 }
 
 func (l *Limiter) sweep(now time.Time) {
@@ -50,7 +63,8 @@ func (l *Limiter) sweep(now time.Time) {
 	}
 	l.calls = 0
 	for key, current := range l.entries {
-		if now.After(current.reset) {
+		l.refill(current, now)
+		if current.tokens >= l.limit {
 			delete(l.entries, key)
 		}
 	}

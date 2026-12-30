@@ -11,6 +11,8 @@ const (
 	liveTTL     = 2 * time.Minute
 	liveTimeout = 8 * time.Second
 	liveMax     = 500
+
+	streamWorkers = 4
 )
 
 type cachedLive struct {
@@ -20,17 +22,18 @@ type cachedLive struct {
 
 func (c *Client) StillLive(ctx context.Context, ids []string) map[string]bool {
 	live := make(map[string]bool, len(ids))
-	var unknown []string
+	var unknown, streams []string
 	for _, id := range ids {
 		if entry, ok := c.lookupLive(id); ok {
 			live[id] = entry
 		} else if IsStreamID(id) {
-			if _, err := c.resolveStream(ctx, id); err == nil || errors.Is(err, ErrOffline) {
-				live[id] = err == nil
-			}
+			streams = append(streams, id)
 		} else if ValidVideoID(id) {
 			unknown = append(unknown, id)
 		}
+	}
+	for id, onAir := range c.streamsLive(ctx, streams) {
+		live[id] = onAir
 	}
 	if len(unknown) == 0 || c.fetcher == nil {
 		return live
@@ -101,4 +104,34 @@ func (c *Client) storeLive(id string, live bool) {
 		clear(c.lives)
 	}
 	c.lives[id] = cachedLive{live: live, expires: time.Now().Add(liveTTL)}
+}
+
+func (c *Client) streamsLive(ctx context.Context, ids []string) map[string]bool {
+	type answer struct {
+		id    string
+		live  bool
+		known bool
+	}
+	answers := make(chan answer, len(ids))
+	slots := make(chan struct{}, streamWorkers)
+	for _, id := range ids {
+		go func() {
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				answers <- answer{id: id}
+				return
+			}
+			defer func() { <-slots }()
+			_, err := c.resolveStream(ctx, id)
+			answers <- answer{id: id, live: err == nil, known: err == nil || errors.Is(err, ErrOffline)}
+		}()
+	}
+	live := make(map[string]bool, len(ids))
+	for range ids {
+		if found := <-answers; found.known {
+			live[found.id] = found.live
+		}
+	}
+	return live
 }

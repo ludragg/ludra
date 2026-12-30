@@ -28,7 +28,7 @@ use windows::core::{HRESULT, IUnknown, Interface, Ref, implement};
 const SAMPLE_RATE: u32 = 48_000;
 const CHANNELS: u16 = 2;
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
-const CHUNK_FRAMES: usize = 480;
+const CHUNK_FRAMES: usize = 960;
 
 #[implement(IActivateAudioInterfaceCompletionHandler, IAgileObject)]
 struct Completion(mpsc::Sender<()>);
@@ -180,7 +180,7 @@ fn pump(
     let frame_bytes = usize::from(CHANNELS) * 4;
     let mut pending: Vec<u8> = Vec::with_capacity(CHUNK_FRAMES * frame_bytes * 4);
     while running.load(Ordering::Acquire) {
-        if unsafe { WaitForSingleObject(event, 100) } != WAIT_OBJECT_0 {
+        if unsafe { WaitForSingleObject(event, 20) } != WAIT_OBJECT_0 {
             continue;
         }
         loop {

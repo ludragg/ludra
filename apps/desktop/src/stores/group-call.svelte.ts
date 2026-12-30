@@ -112,6 +112,11 @@ class GroupCallStore {
   #pendingWatch: string | null = null;
   #linked = new Set<string>();
   #shareBusy = false;
+  #joinDone: Promise<void> | null = null;
+  #cameraWatchers = 0;
+  #lastSeeing = false;
+  #shareGeneration = 0;
+  #limitPending: boolean | null = null;
   #announcedLocks = "";
   #cameraBusy = false;
   #outgoing = new Map<string, Promise<void>>();
@@ -151,6 +156,9 @@ class GroupCallStore {
   }
 
   async restore(snapshot: VoiceSnapshot, selfId: string) {
+    while (this.#joinDone) {
+      await this.#joinDone;
+    }
     this.muted = snapshot.muted;
     this.deafened = snapshot.deafened;
     this.#mutedBeforeDeafen = snapshot.mutedBeforeDeafen;
@@ -177,6 +185,8 @@ class GroupCallStore {
       return;
     }
     this.joining = true;
+    let settle = () => {};
+    this.#joinDone = new Promise<void>((resolve) => (settle = resolve));
     let room: VoiceRoom | null = null;
     try {
       if (this.current) {
@@ -234,6 +244,8 @@ class GroupCallStore {
       }
     } finally {
       this.joining = false;
+      this.#joinDone = null;
+      settle();
     }
   }
 
@@ -388,6 +400,10 @@ class GroupCallStore {
   }
 
   #limitShare(direct: boolean) {
+    if (this.#shareBusy) {
+      this.#limitPending = direct;
+      return;
+    }
     const share = this.shareSettings;
     if (share && !withinLimits(share.quality, direct)) {
       this.startShare(share.sourceId, share.quality);
@@ -546,6 +562,7 @@ class GroupCallStore {
         this.#redirectStream(signal.peerId);
       }
       room.setRemoteCamera(signal.peerId, message.camera ?? "");
+      room.setCameraWanted(signal.peerId, message.seeing !== false);
       this.states[signal.peerId] = {
         muted: message.muted,
         deafened: message.deafened,
@@ -607,7 +624,38 @@ class GroupCallStore {
     this.#shareState();
   }
 
+  watchCameras(): () => void {
+    const before = this.#seeing();
+    this.#cameraWatchers++;
+    const changed = () => this.#seenChanged();
+    document.addEventListener("visibilitychange", changed);
+    if (before !== this.#seeing()) {
+      this.#shareState();
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", changed);
+      const was = this.#seeing();
+      this.#cameraWatchers--;
+      if (was !== this.#seeing()) {
+        this.#shareState();
+      }
+    };
+  }
+
+  #seeing(): boolean {
+    return this.#cameraWatchers > 0 && !document.hidden;
+  }
+
+  #seenChanged() {
+    const seeing = this.#seeing();
+    if (seeing !== this.#lastSeeing) {
+      this.#lastSeeing = seeing;
+      this.#shareState();
+    }
+  }
+
   #shareState() {
+    this.#lastSeeing = this.#seeing();
     const current = this.current;
     if (!current) {
       return;
@@ -624,6 +672,7 @@ class GroupCallStore {
       direct: this.#direct,
       viewers,
       camera: this.camera ? cameraCarrier.id : "",
+      seeing: this.#seeing(),
     });
     this.#client?.sendSignal(current.id, SignalKind.STATE, payload, "*").catch(() => undefined);
   }
@@ -679,12 +728,13 @@ class GroupCallStore {
       return;
     }
     this.#shareBusy = true;
+    const generation = this.#shareGeneration;
     try {
       this.#sender ??= this.#createSender();
       this.#wantedEncoder = quality.encoder;
       await this.#sender.prepare();
       const capture = await captureScreen(sourceId, quality, (code) => this.#showError(obsError(code)));
-      if (this.#room !== room) {
+      if (this.#room !== room || this.#shareGeneration !== generation) {
         capture.stop();
         return;
       }
@@ -728,10 +778,16 @@ class GroupCallStore {
         this.#sender?.stop();
         this.#sender = null;
       }
+      const pending = this.#limitPending;
+      this.#limitPending = null;
+      if (pending !== null) {
+        this.#limitShare(pending);
+      }
     }
   }
 
   stopShare(announce = true) {
+    this.#shareGeneration++;
     const stream = this.#share;
     if (!stream) {
       return;

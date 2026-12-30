@@ -4,6 +4,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"ludra/internal/chat"
+	"ludra/internal/protocol"
 )
 
 func TestDirectRoomOutcomes(t *testing.T) {
@@ -21,15 +24,13 @@ func TestDirectRoomOutcomes(t *testing.T) {
 	}
 }
 
-func TestCloseAllFinishesGroupRoomsOnce(t *testing.T) {
+func TestStopAllKeepsCallsOngoing(t *testing.T) {
 	var mu sync.Mutex
-	var done []time.Duration
-	registry := newRooms(func(_, messageID, _ string, duration time.Duration) {
+	finished := 0
+	registry := newRooms(func(_, _, _ string, _ time.Duration) {
 		mu.Lock()
 		defer mu.Unlock()
-		if messageID == "g1" {
-			done = append(done, duration)
-		}
+		finished++
 	}, nil)
 	member := &session{}
 	registry.byID["room"] = &room{
@@ -40,13 +41,43 @@ func TestCloseAllFinishesGroupRoomsOnce(t *testing.T) {
 	registry.byConversation["conversation"] = registry.byID["room"]
 	registry.byUser["user"] = registry.byID["room"]
 
-	registry.closeAll()
-	registry.closeAll()
+	registry.stopAll()
 
-	if len(done) != 1 || done[0] < 12*time.Minute {
-		t.Fatalf("group call finished as %v", done)
+	if finished != 0 {
+		t.Fatalf("stopAll finished %d calls", finished)
 	}
 	if len(registry.byID) != 0 || len(registry.byUser) != 0 || len(registry.byConversation) != 0 {
-		t.Fatal("rooms left after closeAll")
+		t.Fatal("rooms left after stopAll")
+	}
+}
+
+func TestRecoveredCallKeepsItsMessage(t *testing.T) {
+	var mu sync.Mutex
+	outcomes := map[string]string{}
+	registry := newRooms(func(_, messageID, outcome string, _ time.Duration) {
+		mu.Lock()
+		defer mu.Unlock()
+		outcomes[messageID] = outcome
+	}, nil)
+	started := time.Now().Add(-10 * time.Minute)
+	registry.recover([]chat.OngoingCall{
+		{MessageID: "m1", ConversationID: "c1", StartedAt: started, Group: true},
+		{MessageID: "m2", ConversationID: "c2", StartedAt: started, Group: false},
+	}, time.Hour)
+
+	member := &session{user: &protocol.User{Id: "user"}}
+	current, created, ok := registry.join("c1", member, false)
+	if !ok || !created || !current.recovered || current.messageID != "m1" || !current.startedAt.Equal(started) {
+		t.Fatalf("recovered room %+v created=%v ok=%v", current, created, ok)
+	}
+
+	registry.expireRecovery()
+	mu.Lock()
+	defer mu.Unlock()
+	if _, found := outcomes["m1"]; found {
+		t.Fatal("reclaimed call was finished")
+	}
+	if outcomes["m2"] != "completed" {
+		t.Fatalf("unclaimed direct call finished as %q", outcomes["m2"])
 	}
 }

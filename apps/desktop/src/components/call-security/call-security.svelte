@@ -22,6 +22,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (open && event.key === "Escape") {
+      event.preventDefault();
       open = false;
     }
   }

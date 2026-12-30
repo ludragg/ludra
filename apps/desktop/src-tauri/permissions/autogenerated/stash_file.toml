@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stash-file"
+description = "Enables the stash_file command without any pre-configured scope."
+commands.allow = ["stash_file"]
+
+[[permission]]
+identifier = "deny-stash-file"
+description = "Denies the stash_file command without any pre-configured scope."
+commands.deny = ["stash_file"]

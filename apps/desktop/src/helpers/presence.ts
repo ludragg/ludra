@@ -17,5 +17,5 @@ export function isAround(presence: Presence | null | undefined): boolean {
 }
 
 export function presenceLabel(presence: Presence): string {
-  return t(keys[presence]);
+  return t(keys[presence] ?? "presence.offline");
 }

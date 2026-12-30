@@ -2,7 +2,9 @@ package mail
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -54,6 +56,8 @@ func (s smtpSender) Send(ctx context.Context, to, subject, body string) error {
 		"From: " + s.cfg.From,
 		"To: " + to,
 		"Subject: " + mime.QEncoding.Encode("utf-8", subject),
+		"Date: " + time.Now().Format(time.RFC1123Z),
+		"Message-ID: " + messageID(s.cfg.From),
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=utf-8",
 	}
@@ -87,12 +91,16 @@ func (s smtpSender) deliver(ctx context.Context, to string, message []byte) erro
 	}
 	defer client.Close()
 
-	if ok, _ := client.Extension("STARTTLS"); ok {
-		if err := client.StartTLS(&tls.Config{ServerName: s.cfg.Host}); err != nil {
-			return err
-		}
+	if ok, _ := client.Extension("STARTTLS"); !ok {
+		return errors.New("smtp server does not offer STARTTLS")
 	}
-	if ok, _ := client.Extension("AUTH"); ok {
+	if err := client.StartTLS(&tls.Config{ServerName: s.cfg.Host, MinVersion: tls.VersionTLS12}); err != nil {
+		return err
+	}
+	if s.cfg.Username != "" {
+		if ok, _ := client.Extension("AUTH"); !ok {
+			return errors.New("smtp server does not offer AUTH")
+		}
 		if err := client.Auth(smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.cfg.Host)); err != nil {
 			return err
 		}
@@ -115,6 +123,16 @@ func (s smtpSender) deliver(ctx context.Context, to string, message []byte) erro
 		return err
 	}
 	return client.Quit()
+}
+
+func messageID(from string) string {
+	domain := "localhost"
+	if _, after, found := strings.Cut(envelope(from), "@"); found && after != "" {
+		domain = after
+	}
+	random := make([]byte, 16)
+	_, _ = rand.Read(random)
+	return "<" + hex.EncodeToString(random) + "@" + domain + ">"
 }
 
 func envelope(from string) string {

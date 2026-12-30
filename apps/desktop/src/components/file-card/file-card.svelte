@@ -139,6 +139,8 @@
         return t("chat.fileResend", { name: sender });
       case "expired":
         return t("chat.fileExpired");
+      case "keyChanged":
+        return t("chat.fileKeyChanged", { name: sender });
       case "failed":
         return t("chat.fileDownloadFailed");
       case "canceled":

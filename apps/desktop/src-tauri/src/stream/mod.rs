@@ -11,6 +11,7 @@ mod viewers;
 mod watchdog;
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
@@ -36,6 +37,8 @@ fn trace(message: impl std::fmt::Display) {
 pub struct StreamState {
     publisher: OnceLock<Arc<Publisher>>,
     peers: Mutex<HashMap<String, Peer>>,
+    offers: std::sync::Mutex<HashMap<String, u64>>,
+    counter: AtomicU64,
 }
 
 impl StreamState {
@@ -48,6 +51,21 @@ impl StreamState {
                 })
             })
             .clone()
+    }
+
+    fn claim(&self, viewer: &str) -> u64 {
+        let ticket = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
+        if let Ok(mut offers) = self.offers.lock() {
+            offers.insert(viewer.to_owned(), ticket);
+        }
+        ticket
+    }
+
+    fn current(&self, viewer: &str, ticket: u64) -> bool {
+        self.offers
+            .lock()
+            .map(|offers| offers.get(viewer) == Some(&ticket))
+            .unwrap_or(false)
     }
 
     async fn clear(&self) {
@@ -89,6 +107,7 @@ pub async fn stream_offer(
     if publisher.broken() {
         return Err("the hardware encoder is not available".to_owned());
     }
+    let ticket = state.claim(&viewer);
     let previous = state.peers.lock().await.remove(&viewer);
     if let Some(previous) = previous {
         previous.close().await;
@@ -114,7 +133,17 @@ pub async fn stream_offer(
         );
     })
     .await?;
-    state.peers.lock().await.insert(viewer, peer);
+    let mut peers = state.peers.lock().await;
+    if !state.current(&viewer, ticket) {
+        drop(peers);
+        peer.close().await;
+        return Err("a newer offer replaced this one".to_owned());
+    }
+    let replaced = peers.insert(viewer, peer);
+    drop(peers);
+    if let Some(replaced) = replaced {
+        replaced.close().await;
+    }
     Ok(offer)
 }
 
@@ -132,6 +161,7 @@ pub async fn stream_answer(
 
 #[tauri::command]
 pub async fn stream_close(state: State<'_, StreamState>, viewer: String) -> Result<(), String> {
+    state.claim(&viewer);
     let peer = state.peers.lock().await.remove(&viewer);
     if let Some(peer) = peer {
         trace("a native viewer connection was closed");

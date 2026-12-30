@@ -187,7 +187,8 @@
 
   .sidebar__friends--active,
   .sidebar__friends--active:hover {
-    background: var(--active-color);
+    background: var(--selected-background);
+    box-shadow: var(--sheen);
   }
 
   .sidebar__friends-icon {
@@ -199,11 +200,11 @@
     min-width: 18px;
     height: 18px;
     margin-left: auto;
-    padding: 0 5px 1px;
+    padding: 2px 5px 0;
     display: grid;
     place-items: center;
     border-radius: 6px;
-    background: var(--brand-color);
+    background: var(--brand-gradient);
     color: var(--dark-background-color);
     font-size: var(--tiny-font-size);
     font-weight: 700;
@@ -232,7 +233,8 @@
 
   .sidebar__tab {
     position: relative;
-    padding: 4px 0;
+    margin-bottom: 2px;
+    padding: 4px 0 2px;
     border: 0;
     border-bottom: 2px solid transparent;
     background: transparent;

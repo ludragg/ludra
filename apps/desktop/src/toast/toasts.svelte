@@ -17,7 +17,7 @@
   let items = $state<Item[]>([]);
   let ready = $state(false);
   let height = $state(0);
-  let paused = false;
+  let pointed = false;
   let next = 0;
 
   async function take() {
@@ -27,10 +27,18 @@
     ready = true;
   }
 
-  function expire() {
-    const now = Date.now();
-    if (!paused && items.some(({ until }) => until <= now)) {
-      items = items.filter(({ until }) => until > now);
+  async function expire() {
+    const due = Date.now();
+    if (!items.some(({ until }) => until <= due)) {
+      return;
+    }
+    if (pointed) {
+      pointed = await invoke<boolean>("toast_hovered").catch(() => false);
+    }
+    if (pointed) {
+      items = items.map((item) => ({ ...item, until: Math.max(item.until, due + linger) }));
+    } else {
+      items = items.filter(({ until }) => until > due);
     }
   }
 
@@ -41,12 +49,6 @@
   function open(item: Item) {
     dismiss(item.key);
     invoke("toast_open", { target: item.target }).catch(() => undefined);
-  }
-
-  function resume() {
-    paused = false;
-    const until = Date.now() + linger;
-    items = items.map((item) => ({ ...item, until: Math.max(item.until, until) }));
   }
 
   $effect(() => {
@@ -68,14 +70,7 @@
   const hover = new Hover();
 </script>
 
-<div
-  class="toasts"
-  role="region"
-  aria-live="polite"
-  bind:clientHeight={height}
-  onpointerenter={() => (paused = true)}
-  onpointerleave={resume}
->
+<div class="toasts" role="region" aria-live="polite" bind:clientHeight={height} onpointermove={() => (pointed = true)}>
   {#each items as item (item.key)}
     <div class="toasts__item">
       <button class="toasts__open" onclick={() => open(item)} {@attach hover.on(String(item.key))}>

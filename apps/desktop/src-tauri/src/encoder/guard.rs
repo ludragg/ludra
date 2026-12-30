@@ -7,6 +7,17 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 static DIRECTORY: OnceLock<PathBuf> = OnceLock::new();
 static ARMED: Mutex<Option<HashSet<&'static str>>> = Mutex::new(None);
+static LIVE: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+
+pub fn disarm_all() {
+    let live = LIVE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .take();
+    for marker in live.into_iter().flatten() {
+        let _ = fs::remove_file(marker);
+    }
+}
 
 pub fn set_directory(directory: PathBuf) {
     let _ = DIRECTORY.set(directory);
@@ -34,6 +45,10 @@ impl Guard {
         let _ = fs::create_dir_all(directory);
         let _ = fs::write(&marker, VERSION);
         armed.insert(backend);
+        LIVE.lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get_or_insert_default()
+            .insert(marker.clone());
         Some(Self {
             marker: Some(marker),
         })
@@ -44,6 +59,13 @@ impl Drop for Guard {
     fn drop(&mut self) {
         if let Some(marker) = &self.marker {
             let _ = fs::remove_file(marker);
+            if let Some(live) = LIVE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .as_mut()
+            {
+                live.remove(marker);
+            }
         }
     }
 }

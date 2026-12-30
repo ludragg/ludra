@@ -1,3 +1,4 @@
+import { acquireOutput, releaseOutput } from "@/services/audio-output";
 import { preferences } from "@/stores/preferences.svelte";
 
 type Pattern = { tones: [frequency: number, start: number, length: number][]; every: number };
@@ -22,6 +23,7 @@ type Tone = "incoming" | "outgoing";
 
 let playing: Tone | null = null;
 let context: AudioContext | null = null;
+let master: GainNode | null = null;
 let timer: number | undefined;
 
 export function setRingtone(next: Tone | null) {
@@ -39,10 +41,12 @@ function play(kind: Tone) {
   if (!preferences.values.callSounds) {
     return;
   }
-  context = new AudioContext();
+  context = acquireOutput();
+  master = context.createGain();
+  master.connect(context.destination);
   const pattern = patterns[kind];
   const ring = () => {
-    if (!context) {
+    if (!context || !master) {
       return;
     }
     const now = context.currentTime;
@@ -53,7 +57,7 @@ function play(kind: Tone) {
       gain.gain.setValueAtTime(0.0001, now + start);
       gain.gain.exponentialRampToValueAtTime(0.12, now + start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + start + length);
-      tone.connect(gain).connect(context.destination);
+      tone.connect(gain).connect(master);
       tone.start(now + start);
       tone.stop(now + start + length + 0.05);
     }
@@ -66,7 +70,11 @@ function play(kind: Tone) {
 function stop() {
   window.clearInterval(timer);
   timer = undefined;
-  context?.close();
+  if (context) {
+    master?.disconnect();
+    releaseOutput();
+  }
+  master = null;
   context = null;
 }
 
@@ -107,7 +115,7 @@ export function playCue(cue: Cue) {
   if (!preferences.values.callSounds) {
     return;
   }
-  const cueContext = new AudioContext();
+  const cueContext = acquireOutput();
   const now = cueContext.currentTime;
   for (const [frequency, start, length] of cues[cue]) {
     const tone = cueContext.createOscillator();
@@ -120,5 +128,5 @@ export function playCue(cue: Cue) {
     tone.start(now + start);
     tone.stop(now + start + length + 0.05);
   }
-  window.setTimeout(() => cueContext.close(), 800);
+  window.setTimeout(releaseOutput, 800);
 }

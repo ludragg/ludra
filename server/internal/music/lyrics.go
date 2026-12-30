@@ -95,8 +95,11 @@ func (c *Client) findLyrics(ctx context.Context, track TrackInfo) (Lyrics, error
 			break
 		}
 	}
-	if len(lyrics.Lines) == 0 && failure != nil {
-		return Lyrics{}, ErrUnavailable
+	if failure != nil {
+		if len(lyrics.Lines) == 0 {
+			return Lyrics{}, ErrUnavailable
+		}
+		return lyrics, nil
 	}
 	c.storeLyrics(track.VideoID, lyrics)
 	return lyrics, nil

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toast-take"
+description = "Enables the toast_take command without any pre-configured scope."
+commands.allow = ["toast_take"]
+
+[[permission]]
+identifier = "deny-toast-take"
+description = "Denies the toast_take command without any pre-configured scope."
+commands.deny = ["toast_take"]

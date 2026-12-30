@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tray",
+  "windows": [
+    "tray"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-tray-layout",
+    "allow-tray-close",
+    "allow-tray-open",
+    "allow-tray-quit"
+  ]
+}

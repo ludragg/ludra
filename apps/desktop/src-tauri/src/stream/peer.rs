@@ -111,9 +111,14 @@ impl Peer {
         direct: bool,
         on_state: impl Fn(LinkState) + Send + Sync + 'static,
     ) -> Result<(Self, String), String> {
-        let address = local_address(&servers).ok_or("no route to the relay")?;
-        let (initial, minimum, maximum) = publisher.quality().limits();
-        let estimate = Arc::new(AtomicU32::new(initial));
+        let probe = servers.clone();
+        let address = tokio::task::spawn_blocking(move || local_address(&probe))
+            .await
+            .ok()
+            .flatten()
+            .ok_or("no route to the relay")?;
+        let limits = publisher.quality().limits();
+        let estimate = Arc::new(AtomicU32::new(limits.initial));
         let (frames, queue) = mpsc::channel(QUEUE);
         let gathered = Arc::new(Notify::new());
 
@@ -151,13 +156,7 @@ impl Peer {
         let congestion = Registry::new()
             .with(
                 Slot::CongestionControl,
-                CongestionControlBuilder::new(Estimator::new(
-                    initial,
-                    minimum,
-                    maximum,
-                    estimate.clone(),
-                ))
-                .build(),
+                CongestionControlBuilder::new(Estimator::new(limits, estimate.clone())).build(),
             )
             .with(Slot::TwccSender, TwccSenderBuilder::new().build())
             .with(Slot::TwccReceiver, TwccReceiverBuilder::new().build());
@@ -199,7 +198,23 @@ impl Peer {
             connection: Box::new(connection),
             tasks: Vec::new(),
         };
+        match peer.start(codec.rtp_codec, estimate, queue, gathered).await {
+            Ok(sdp) => Ok((peer, sdp)),
+            Err(error) => {
+                peer.close().await;
+                Err(error)
+            }
+        }
+    }
 
+    async fn start(
+        &mut self,
+        codec: RTCRtpCodec,
+        estimate: Arc<AtomicU32>,
+        queue: mpsc::Receiver<Arc<EncodedFrame>>,
+        gathered: Arc<Notify>,
+    ) -> Result<String, String> {
+        let peer = self;
         let ssrc = random();
         let track = Arc::new(TrackLocalStaticRTP::new(MediaStreamTrack::new(
             "ludra-screen".to_owned(),
@@ -211,7 +226,7 @@ impl Peer {
                     ssrc: Some(ssrc),
                     ..Default::default()
                 },
-                codec: codec.rtp_codec,
+                codec,
                 ..Default::default()
             }],
         )));
@@ -245,7 +260,7 @@ impl Peer {
         }));
         peer.tasks
             .push(tokio::spawn(transmit(track, sender, ssrc, estimate, queue)));
-        Ok((peer, local.sdp))
+        Ok(local.sdp)
     }
 
     pub async fn answer(&self, sdp: String) -> Result<(), String> {
@@ -262,6 +277,14 @@ impl Peer {
             task.abort();
         }
         let _ = self.connection.close().await;
+    }
+}
+
+impl Drop for Peer {
+    fn drop(&mut self) {
+        for task in &self.tasks {
+            task.abort();
+        }
     }
 }
 

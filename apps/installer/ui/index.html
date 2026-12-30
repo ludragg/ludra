@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ludra</title>
+    <link rel="stylesheet" href="setup.css" />
+    <script src="setup.js" defer></script>
+  </head>
+  <body>
+    <main class="setup" data-state="start" data-mode="install" hidden>
+      <svg class="setup__echoes" viewBox="0 0 860 500" aria-hidden="true">
+        <defs>
+          <radialGradient id="setup-glow" cx="430" cy="160" r="300" gradientUnits="userSpaceOnUse">
+            <stop offset="0" class="setup__glow" stop-opacity="0.2"></stop>
+            <stop offset="1" class="setup__glow" stop-opacity="0"></stop>
+          </radialGradient>
+        </defs>
+        <rect width="860" height="500" fill="url(#setup-glow)"></rect>
+        <g class="setup__rings"></g>
+      </svg>
+
+      <div class="setup__controls">
+        <button type="button" class="setup__control" data-action="minimize">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 12h14"></path>
+          </svg>
+        </button>
+        <button type="button" class="setup__control setup__control--close" data-action="close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="setup__emblem">
+        <svg class="setup__frame" viewBox="0 0 164 164" aria-hidden="true">
+          <path class="setup__plate"></path>
+          <path class="setup__progress" pathLength="100"></path>
+        </svg>
+        <img class="setup__dragon" src="dragon.png" alt="" draggable="false" />
+      </div>
+
+      <section class="setup__content" aria-live="polite">
+        <div class="setup__heading">
+          <h1 class="setup__title"></h1>
+          <p class="setup__body"></p>
+        </div>
+        <label class="setup__option" hidden>
+          <input type="checkbox" class="setup__check" />
+          <span class="setup__box" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12l5 5L20 7"></path>
+            </svg>
+          </span>
+          <span class="setup__option-text">
+            <span class="setup__option-title"></span>
+            <span class="setup__option-body"></span>
+          </span>
+        </label>
+        <span class="setup__detail"></span>
+        <div class="setup__buttons">
+          <button type="button" class="setup__secondary" data-action="cancel" hidden></button>
+          <button type="button" class="setup__action" data-action="primary"></button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

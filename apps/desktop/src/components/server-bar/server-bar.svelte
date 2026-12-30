@@ -118,7 +118,8 @@
 
   .rail__button--active,
   .rail__button--active:hover {
-    background: rgba(199, 125, 255, 0.16);
+    background: linear-gradient(160deg, rgba(199, 125, 255, 0.21), rgba(199, 125, 255, 0.11));
+    box-shadow: var(--sheen);
     color: var(--brand-color);
   }
 
@@ -156,9 +157,7 @@
     font-size: 14px;
     font-weight: 800;
     line-height: 1;
-    text-shadow:
-      0 0 3px color-mix(in srgb, var(--neon-color) 45%, transparent),
-      0 0 2px var(--dark-background-color);
+    text-shadow: 0 0 2px var(--dark-background-color);
   }
 
   .rail__dot--active {

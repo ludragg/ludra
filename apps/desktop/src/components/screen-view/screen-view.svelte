@@ -55,7 +55,8 @@
   }
 
   function changeVolume(percent: number) {
-    preferences.set("streamVolumes", { ...preferences.values.streamVolumes, [userId]: percent });
+    const { [userId]: _previous, ...others } = preferences.values.streamVolumes;
+    preferences.set("streamVolumes", { ...others, [userId]: percent });
   }
 
   function toggleMute() {
@@ -167,7 +168,6 @@
     {/if}
     <PlayerVolume
       value={volume}
-      max={200}
       label={t("screen.volume", { name })}
       toggleLabel={volume === 0 ? t("screen.unmute") : t("screen.mute")}
       onchange={changeVolume}

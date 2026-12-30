@@ -77,6 +77,9 @@ func (s *session) gifPreview(ctx context.Context, req *protocol.GetGifPreview) *
 }
 
 func (s *session) sendGif(ctx context.Context, req *protocol.SendGif) *protocol.ServerFrame {
+	if err := s.chat.CanSendGif(ctx, s.user.Id, req.ConversationId); err != nil {
+		return failed(err)
+	}
 	data, err := s.gifs.Full(ctx, req.Id)
 	if err != nil {
 		return failed(err)
@@ -101,6 +104,9 @@ func (s *session) unfurl(ctx context.Context, message database.Message) {
 		return
 	}
 	sender := s.user.Username
+	if !s.previews.Cached(link.URL) && !s.guard.unfurls.Allow(s.user.Id) {
+		return
+	}
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), previewTimeout)

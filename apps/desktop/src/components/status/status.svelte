@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Marquee from "@/components/marquee/marquee.svelte";
   import { activityIconUrl } from "@/helpers/activity-icon";
   import { presenceLabel } from "@/helpers/presence";
   import { t } from "@/i18n";
@@ -10,7 +11,15 @@
     activityIcon,
     hovered = false,
     hint = true,
-  }: { presence: Presence; activity?: string; activityIcon?: Uint8Array; hovered?: boolean; hint?: boolean } = $props();
+    scroll = false,
+  }: {
+    presence: Presence;
+    activity?: string;
+    activityIcon?: Uint8Array;
+    hovered?: boolean;
+    hint?: boolean;
+    scroll?: boolean;
+  } = $props();
 
   const playing = $derived(
     activity && presence !== Presence.OFFLINE && presence !== Presence.INVISIBLE
@@ -39,7 +48,13 @@
         {:else}
           {@render dot()}
         {/if}
-        <span class="status__label status__label--activity">{playing}</span>
+        <span class="status__label status__label--activity">
+          {#if scroll}
+            <Marquee text={playing} active bounce />
+          {:else}
+            {playing}
+          {/if}
+        </span>
       </span>
     {/if}
     <span class="status__line">

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,7 +21,7 @@ const (
 	responseLimit = 2 << 20
 	previewLimit  = 2 << 20
 	knownTTL      = 6 * time.Hour
-	knownLimit    = 5000
+	knownLimit    = 20000
 	previewBudget = 48 << 20
 	maxQuery      = 100
 )
@@ -191,9 +192,21 @@ func (c *Client) remember(list []Gif) {
 	now := time.Now()
 	if len(c.known)+len(list) > knownLimit {
 		for id, entry := range c.known {
-			if now.After(entry.expires) || len(c.known)+len(list) > knownLimit {
+			if now.After(entry.expires) {
 				delete(c.known, id)
 			}
+		}
+	}
+	if excess := len(c.known) + len(list) - knownLimit; excess > 0 {
+		oldest := make([]string, 0, len(c.known))
+		for id := range c.known {
+			oldest = append(oldest, id)
+		}
+		slices.SortFunc(oldest, func(a, b string) int {
+			return c.known[a].expires.Compare(c.known[b].expires)
+		})
+		for _, id := range oldest[:min(excess, len(oldest))] {
+			delete(c.known, id)
 		}
 	}
 	for _, gif := range list {

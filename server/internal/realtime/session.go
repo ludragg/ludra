@@ -31,6 +31,8 @@ const (
 	signedInFrameSize     = 1 << 20
 	sendBuffer            = 1024
 	maxTrailerConcurrency = 6
+	maxQueuedBytes        = 32 << 20
+	offerQueuedBytes      = 8 << 20
 	writeTimeout          = 15 * time.Second
 	pingInterval          = 10 * time.Second
 	pingTimeout           = 20 * time.Second
@@ -56,6 +58,7 @@ type session struct {
 	steam       *steam.Service
 	games       *games.Service
 	checkFriend func(ctx context.Context, userID, friendID string) (friends.Friend, error)
+	trailerSem  chan struct{}
 	user        *protocol.User
 	sessionID   string
 	challenge   *account.Challenge
@@ -65,7 +68,7 @@ type session struct {
 	later       []*protocol.ServerFrame
 	upload      *imageUpload
 	send        chan []byte
-	trailerSem  chan struct{}
+	queued      atomic.Int64
 }
 
 func (s *session) run(ctx context.Context) {
@@ -76,6 +79,7 @@ func (s *session) run(ctx context.Context) {
 	go s.writeLoop(ctx, cancel)
 	go s.heartbeat(ctx)
 	s.readLoop(ctx)
+	s.dropUpload()
 	s.signOut()
 }
 
@@ -91,6 +95,7 @@ func (s *session) readLoop(ctx context.Context) {
 			return
 		}
 
+		s.expireUpload()
 		frame := &protocol.ClientFrame{}
 		if err := proto.Unmarshal(data, frame); err != nil {
 			s.reply(errorFrame(protocol.ErrorCode_ERROR_CODE_INVALID_REQUEST, "malformed frame"))
@@ -139,6 +144,7 @@ func (s *session) writeLoop(ctx context.Context, cancel context.CancelFunc) {
 			writeCtx, done := context.WithTimeout(ctx, writeTimeout)
 			err := s.conn.Write(writeCtx, websocket.MessageBinary, data)
 			done()
+			s.queued.Add(-int64(len(data)))
 			if err != nil {
 				return
 			}
@@ -187,20 +193,64 @@ func (s *session) offer(frame *protocol.ServerFrame) {
 	s.deliver(data)
 }
 
+func replyAll(sessions []*session, frame *protocol.ServerFrame, skip *session) {
+	data, ok := marshalShared(sessions, skip, frame)
+	if !ok {
+		return
+	}
+	for _, member := range sessions {
+		if member != skip {
+			member.push(data)
+		}
+	}
+}
+
+func offerAll(sessions []*session, frame *protocol.ServerFrame, skip *session) {
+	data, ok := marshalShared(sessions, skip, frame)
+	if !ok {
+		return
+	}
+	for _, member := range sessions {
+		if member != skip {
+			member.deliver(data)
+		}
+	}
+}
+
+func marshalShared(sessions []*session, skip *session, frame *protocol.ServerFrame) ([]byte, bool) {
+	if len(sessions) == 0 || (len(sessions) == 1 && sessions[0] == skip) {
+		return nil, false
+	}
+	data, err := proto.Marshal(frame)
+	if err != nil {
+		slog.Error("marshal frame", "error", err)
+		return nil, false
+	}
+	return data, true
+}
+
 func (s *session) deliver(data []byte) {
-	if len(s.send) >= sendBuffer/2 {
+	if len(s.send) >= sendBuffer/2 || s.queued.Load()+int64(len(data)) > offerQueuedBytes {
+		return
+	}
+	s.queued.Add(int64(len(data)))
+	select {
+	case s.send <- data:
+	default:
+		s.queued.Add(-int64(len(data)))
+	}
+}
+
+func (s *session) push(data []byte) {
+	if s.queued.Add(int64(len(data))) > maxQueuedBytes {
+		s.queued.Add(-int64(len(data)))
+		s.conn.CloseNow()
 		return
 	}
 	select {
 	case s.send <- data:
 	default:
-	}
-}
-
-func (s *session) push(data []byte) {
-	select {
-	case s.send <- data:
-	default:
+		s.queued.Add(-int64(len(data)))
 		s.conn.CloseNow()
 	}
 }
@@ -214,7 +264,7 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		return ackFrame()
 	case *protocol.ClientFrame_Register:
 		req := payload.Register
-		if !s.guard.allowAuth(s.ip) {
+		if !s.guard.allowSignup(s.ip) {
 			return tooManyRequests()
 		}
 		return s.signIn(func() (account.Outcome, error) {
@@ -275,8 +325,14 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 	case *protocol.ClientFrame_Logout:
 		return s.logout(ctx)
 	case *protocol.ClientFrame_ListConversations:
+		if !s.guard.reads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
 		return s.listConversations(ctx)
 	case *protocol.ClientFrame_LoadMessages:
+		if !s.guard.reads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
 		return s.loadMessages(ctx, payload.LoadMessages)
 	case *protocol.ClientFrame_OpenConversation:
 		if !s.guard.openings.Allow(s.user.Id) {
@@ -299,7 +355,7 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		}
 		return s.searchGifs(ctx, payload.SearchGifs)
 	case *protocol.ClientFrame_GetGifPreview:
-		if !s.guard.imageReads.Allow(s.user.Id) {
+		if !s.guard.gifPreviews.Allow(s.user.Id) {
 			return tooManyRequests()
 		}
 		return s.gifPreview(ctx, payload.GetGifPreview)
@@ -339,8 +395,14 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 		}
 		return s.setUsername(ctx, payload.SetUsername)
 	case *protocol.ClientFrame_ListFriends:
+		if !s.guard.reads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
 		return s.listFriends(ctx)
 	case *protocol.ClientFrame_ListBlocked:
+		if !s.guard.reads.Allow(s.user.Id) {
+			return tooManyRequests()
+		}
 		return s.listBlocked(ctx)
 	case *protocol.ClientFrame_SetIdentityKey:
 		return s.setIdentityKey(ctx, payload.SetIdentityKey)
@@ -545,16 +607,17 @@ func (s *session) handle(ctx context.Context, frame *protocol.ClientFrame) *prot
 	}
 }
 
-func (s *session) announce(presence protocol.Presence) {
+func (s *session) announce() {
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
 
-	watchers, err := s.account.PresenceIDs(ctx, s.user.Id)
+	userID := s.user.Id
+	watchers, err := s.account.PresenceIDs(ctx, userID)
 	if err != nil {
 		slog.Error("load presence audience", "error", err)
 		return
 	}
-	s.hub.publish(watchers, presenceChangedFrame(s.user.Id, presence), nil)
+	s.hub.publish(watchers, presenceChangedFrame(userID, s.hub.presence(userID)), nil)
 }
 
 func (s *session) announceActivity(state activityState) {
@@ -571,8 +634,12 @@ func (s *session) announceActivity(state activityState) {
 
 func (s *session) conversation(conversation chat.Conversation) *protocol.Conversation {
 	result := toConversation(conversation)
-	show(result.Peer, s.hub.presence(result.Peer.Id))
-	applyActivity(result.Peer, s.hub.publicActivityOf(result.Peer.Id))
+	if conversation.Blocked {
+		show(result.Peer, protocol.Presence_PRESENCE_OFFLINE)
+	} else {
+		show(result.Peer, s.hub.presence(result.Peer.Id))
+		applyActivity(result.Peer, s.hub.publicActivityOf(result.Peer.Id))
+	}
 	result.Call = callState(s.rooms, s.musicRooms, s.videoRooms, conversation.ID)
 	return result
 }

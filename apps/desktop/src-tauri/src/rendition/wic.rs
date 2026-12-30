@@ -21,6 +21,8 @@ use windows::core::{GUID, HSTRING, Interface, w};
 
 const MAX_SIDE: u32 = 65_535;
 const MAX_PIXELS: u64 = 300_000_000;
+const DENSE_PIXELS: u64 = 40_000_000;
+const MAX_PIXELS_PER_BYTE: u64 = 50;
 
 struct Apartment(bool);
 
@@ -74,8 +76,13 @@ pub fn reduce(
         let frame = decoder.GetFrame(0)?;
         let (mut width, mut height) = (0, 0);
         frame.GetSize(&mut width, &mut height)?;
-        let oversized =
-            width.max(height) > MAX_SIDE || u64::from(width) * u64::from(height) > MAX_PIXELS;
+        let pixels = u64::from(width) * u64::from(height);
+        let bytes = std::fs::metadata(path)
+            .map_or(0, |found| found.len())
+            .max(1);
+        let oversized = width.max(height) > MAX_SIDE
+            || pixels > MAX_PIXELS
+            || (pixels > DENSE_PIXELS && pixels / bytes > MAX_PIXELS_PER_BYTE);
         if oversized {
             return Ok(None);
         }

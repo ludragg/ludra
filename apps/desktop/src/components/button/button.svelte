@@ -46,7 +46,7 @@
   }
 
   .button--primary {
-    background: var(--muted-color);
+    background: linear-gradient(180deg, #ffffff, #e6e6ee);
     color: var(--on-brand-color);
   }
 

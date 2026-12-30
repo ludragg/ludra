@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"context"
+	"slices"
 
 	"ludra/internal/friends"
 	"ludra/internal/protocol"
@@ -84,6 +85,9 @@ func (s *session) blockUser(ctx context.Context, req *protocol.BlockUser) *proto
 	s.endDirectCall(req.UserId)
 	s.hub.publish([]string{s.user.Id}, friendRemovedFrame(req.UserId), nil)
 	s.hub.publish([]string{req.UserId}, friendRemovedFrame(s.user.Id), nil)
+	s.hub.publish([]string{req.UserId}, presenceChangedFrame(s.user.Id, protocol.Presence_PRESENCE_OFFLINE), nil)
+	s.hub.publish([]string{req.UserId}, activityChangedFrame(s.user.Id, activityState{}), nil)
+	s.hub.publish([]string{s.user.Id}, presenceChangedFrame(req.UserId, protocol.Presence_PRESENCE_OFFLINE), nil)
 	reply := s.listBlocked(ctx)
 	s.hub.publish([]string{s.user.Id}, reply, s)
 	return reply
@@ -95,6 +99,10 @@ func (s *session) unblockUser(ctx context.Context, req *protocol.UnblockUser) *p
 	}
 	if err := s.friends.Unblock(ctx, s.user.Id, req.UserId); err != nil {
 		return failed(err)
+	}
+	if watchers, err := s.account.PresenceIDs(ctx, s.user.Id); err == nil && slices.Contains(watchers, req.UserId) {
+		s.hub.publish([]string{req.UserId}, presenceChangedFrame(s.user.Id, s.hub.presence(s.user.Id)), nil)
+		s.hub.publish([]string{s.user.Id}, presenceChangedFrame(req.UserId, s.hub.presence(req.UserId)), nil)
 	}
 
 	reply := s.listBlocked(ctx)
@@ -135,7 +143,7 @@ func (s *session) setPresence(ctx context.Context, req *protocol.SetPresence) *p
 	}
 	statusChanged, visibleActivity, activityChanged := s.hub.setStatus(s.user.Id, req.Presence)
 	if statusChanged {
-		s.announce(s.hub.presence(s.user.Id))
+		s.announce()
 	}
 	if activityChanged {
 		s.announceActivity(visibleActivity)

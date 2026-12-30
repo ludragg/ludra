@@ -56,6 +56,7 @@
 
 <style>
   .group-music-bar {
+    position: relative;
     width: min(320px, 100%);
     flex: none;
   }

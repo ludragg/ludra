@@ -456,6 +456,23 @@ mod win_impl {
             return None;
         }
         let target_dir = install_dir.to_ascii_lowercase();
+        static MANIFESTS: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+        let manifests = MANIFESTS.get_or_init(|| Mutex::new(HashMap::new()));
+        let cache_key = format!("{}|{target_dir}", steamapps_dir.to_ascii_lowercase());
+        if let Some(known) = manifests.lock().ok()?.get(&cache_key) {
+            return known.clone();
+        }
+        let found = read_steam_manifest(steamapps_dir, &target_dir);
+        if let Ok(mut cache) = manifests.lock() {
+            if cache.len() >= ICON_CACHE_LIMIT {
+                cache.clear();
+            }
+            cache.insert(cache_key, found.clone());
+        }
+        found
+    }
+
+    fn read_steam_manifest(steamapps_dir: &str, target_dir: &str) -> Option<String> {
         let entries = fs::read_dir(steamapps_dir).ok()?;
         for entry in entries.flatten() {
             let fname = entry.file_name().to_string_lossy().to_ascii_lowercase();

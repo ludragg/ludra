@@ -15,6 +15,9 @@ use crate::storage;
 
 const CACHE_FOLDER: &str = "previews";
 const CACHE_LIFETIME: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const CACHE_LIMIT: u64 = 300 * 1024 * 1024;
+const DUMP_LIFETIME: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const DUMP_FOLDER: [&str; 3] = ["EBWebView", "Crashpad", "reports"];
 const EXTENSIONS: [&str; 2] = ["jpg", "png"];
 const JPEG_QUALITY: u8 = 86;
 
@@ -68,23 +71,60 @@ pub async fn image_rendition(app: AppHandle, path: String, view: bool) -> Result
 }
 
 pub fn prune() {
-    let Some(folder) = storage::directory().map(|directory| directory.join(CACHE_FOLDER)) else {
+    let Some(directory) = storage::directory() else {
         return;
     };
+    let folder = directory.join(CACHE_FOLDER);
+    let dumps = DUMP_FOLDER
+        .iter()
+        .fold(directory.to_path_buf(), |path, part| path.join(part));
     std::thread::spawn(move || {
-        let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-        for entry in entries {
-            let stale = entry
-                .metadata()
-                .and_then(|metadata| metadata.modified())
-                .ok()
-                .and_then(|modified| modified.elapsed().ok())
-                .is_some_and(|age| age > CACHE_LIFETIME);
-            if stale {
-                let _ = fs::remove_file(entry.path());
+        prune_cache(&folder);
+        for (path, _, age) in files(&dumps) {
+            if age > DUMP_LIFETIME && path.extension().is_some_and(|extension| extension == "dmp") {
+                let _ = fs::remove_file(path);
             }
         }
     });
+}
+
+fn prune_cache(folder: &Path) {
+    let mut kept = Vec::new();
+    for (path, size, age) in files(folder) {
+        let partial = path
+            .extension()
+            .is_some_and(|extension| extension == "part")
+            && age > Duration::from_secs(60);
+        if partial || age > CACHE_LIFETIME {
+            let _ = fs::remove_file(path);
+        } else {
+            kept.push((path, size, age));
+        }
+    }
+    kept.sort_by_key(|(_, _, age)| *age);
+    let mut total = 0;
+    for (path, size, _) in kept {
+        total += size;
+        if total > CACHE_LIMIT {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
+fn files(folder: &Path) -> Vec<(PathBuf, u64, Duration)> {
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let metadata = entry.metadata().ok()?;
+            if !metadata.is_file() {
+                return None;
+            }
+            let age = metadata.modified().ok()?.elapsed().unwrap_or_default();
+            Some((entry.path(), metadata.len(), age))
+        })
+        .collect()
 }
 
 fn render(source: &Path, size: Size) -> Option<PathBuf> {
@@ -96,6 +136,9 @@ fn render(source: &Path, size: Size) -> Option<PathBuf> {
     }
     let folder = storage::directory()?.join(CACHE_FOLDER);
     let key = key(source)?;
+    if let Some(cached) = find(&folder, &key, size) {
+        return Some(cached);
+    }
     let _turn = WORKER
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());

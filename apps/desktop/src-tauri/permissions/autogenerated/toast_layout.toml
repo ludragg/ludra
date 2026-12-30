@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toast-layout"
+description = "Enables the toast_layout command without any pre-configured scope."
+commands.allow = ["toast_layout"]
+
+[[permission]]
+identifier = "deny-toast-layout"
+description = "Denies the toast_layout command without any pre-configured scope."
+commands.deny = ["toast_layout"]

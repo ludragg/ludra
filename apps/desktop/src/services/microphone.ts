@@ -61,6 +61,10 @@ export class Microphone {
   #analyser = this.context.createAnalyser();
   #buffer: Float32Array<ArrayBuffer>;
   #suppressor: GtcrnWorkletNode | null = null;
+  #suppressorPending: Promise<GtcrnWorkletNode> | null = null;
+  #suppressionGeneration = 0;
+  #wantedSuppression = 0;
+  #idle = false;
   #threshold = 0;
   #gateTimer: number;
   #open = true;
@@ -103,11 +107,17 @@ export class Microphone {
     }, 20);
   }
 
-  static async open(): Promise<Microphone> {
+  static async open(idle = false): Promise<Microphone> {
     const microphone = new Microphone(await capture());
-    microphone.setVolume(preferences.values.inputVolume);
-    microphone.setSensitivity(preferences.values.sensitivity);
-    await microphone.setSuppression(suppressionStrength());
+    microphone.#idle = idle;
+    try {
+      microphone.setVolume(preferences.values.inputVolume);
+      microphone.setSensitivity(preferences.values.sensitivity);
+      await microphone.setSuppression(suppressionStrength());
+    } catch (cause) {
+      microphone.close();
+      throw cause;
+    }
     return microphone;
   }
 
@@ -157,13 +167,79 @@ export class Microphone {
   }
 
   async setSuppression(percent: number) {
-    const strength = percent / 100;
-    if (strength > 0 && !this.#suppressor) {
-      this.#suppressor = await this.#createSuppressor();
+    this.#wantedSuppression = percent;
+    await this.#applySuppression();
+  }
+
+  setIdle(idle: boolean) {
+    if (this.#idle !== idle) {
+      this.#idle = idle;
+      void this.#applySuppression();
+    }
+  }
+
+  async #applySuppression() {
+    const generation = ++this.#suppressionGeneration;
+    let strength = this.#idle ? 0 : this.#wantedSuppression / 100;
+    if (strength > 0) {
+      const ready = await this.#ensureSuppressor().then(
+        () => true,
+        () => false,
+      );
+      if (!ready) {
+        strength = 0;
+      }
+    }
+    if (generation !== this.#suppressionGeneration || this.#closed) {
+      return;
+    }
+    if (strength === 0) {
+      this.#dropSuppressor();
     }
     this.#wet.gain.value = strength;
     this.#dry.gain.value = 1 - strength;
     this.#alignment.delayTime.value = strength > 0 ? suppressorLatency : 0;
+  }
+
+  #ensureSuppressor(): Promise<GtcrnWorkletNode> {
+    if (this.#suppressor) {
+      return Promise.resolve(this.#suppressor);
+    }
+    if (!this.#suppressorPending) {
+      const pending: Promise<GtcrnWorkletNode> = this.#createSuppressor().then(
+        (node) => {
+          if (this.#suppressorPending !== pending || this.#closed) {
+            node.disconnect();
+            node.destroy();
+            throw new Error("suppressor dropped");
+          }
+          this.#source.connect(node);
+          this.#suppressor = node;
+          this.#suppressorPending = null;
+          return node;
+        },
+        (cause) => {
+          if (this.#suppressorPending === pending) {
+            this.#suppressorPending = null;
+          }
+          throw cause;
+        },
+      );
+      this.#suppressorPending = pending;
+    }
+    return this.#suppressorPending;
+  }
+
+  #dropSuppressor() {
+    this.#suppressorPending = null;
+    const node = this.#suppressor;
+    if (!node) {
+      return;
+    }
+    this.#suppressor = null;
+    this.#source.disconnect(node);
+    node.disconnect();
+    node.destroy();
   }
 
   setEnabled(enabled: boolean) {
@@ -174,6 +250,7 @@ export class Microphone {
     this.#closed = true;
     this.#unwatch();
     window.clearInterval(this.#gateTimer);
+    this.#suppressorPending = null;
     this.#suppressor?.destroy();
     for (const track of [...this.#stream.getTracks(), this.track]) {
       track.stop();
@@ -182,12 +259,15 @@ export class Microphone {
   }
 
   async #createSuppressor(): Promise<GtcrnWorkletNode> {
-    gtcrn ??= loadGtcrn({ url: gtcrnWasm });
+    gtcrn ??= loadGtcrn({ url: gtcrnWasm }).catch((cause) => {
+      gtcrn = null;
+      throw cause;
+    });
     const wasmBinary = await gtcrn;
     await this.context.audioWorklet.addModule(gtcrnWorklet);
 
     const node = new GtcrnWorkletNode(this.context, { maxChannels: 1, wasmBinary });
-    this.#source.connect(node).connect(this.#wet);
+    node.connect(this.#wet);
     return node;
   }
 }

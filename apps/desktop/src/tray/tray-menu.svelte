@@ -6,6 +6,7 @@
   let height = $state(0);
   let placed = false;
   let unfocused = false;
+  let inside = false;
 
   function run(command: "tray_open" | "tray_quit" | "tray_close") {
     invoke(command).catch(() => undefined);
@@ -16,7 +17,18 @@
       placed = true;
       invoke("tray_layout", { width, height })
         .catch(() => undefined)
-        .finally(() => window.setTimeout(() => (unfocused = !document.hasFocus()), 300));
+        .finally(() =>
+          window.setTimeout(() => {
+            unfocused = !document.hasFocus();
+            if (unfocused) {
+              window.setTimeout(() => {
+                if (!inside) {
+                  run("tray_close");
+                }
+              }, 3000);
+            }
+          }, 300),
+        );
     }
   });
 </script>
@@ -37,7 +49,9 @@
   tabindex="-1"
   bind:clientWidth={width}
   bind:clientHeight={height}
+  onpointerenter={() => (inside = true)}
   onpointerleave={() => {
+    inside = false;
     if (unfocused) {
       run("tray_close");
     }

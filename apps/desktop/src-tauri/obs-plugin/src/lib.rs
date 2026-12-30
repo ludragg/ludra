@@ -6,17 +6,16 @@ mod obs;
 mod owner;
 mod pipe;
 mod private;
+mod rival;
 mod session;
 
 use std::ffi::{c_int, c_void};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use pipe::Pipe;
-
-const CLOSING: Duration = Duration::from_secs(10);
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static WORKERS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
@@ -31,13 +30,9 @@ fn run(api: &'static obs::Api, owner: u32) {
             continue;
         }
         host::hide_tray();
+        obs::log("Ludra connected");
         session::serve(api, &pipe, &STOP);
-        if !STOP.load(Ordering::Acquire) && host::close() {
-            let asked = Instant::now();
-            while !STOP.load(Ordering::Acquire) && asked.elapsed() < CLOSING {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-        }
+        obs::log("Ludra disconnected");
     }
 }
 

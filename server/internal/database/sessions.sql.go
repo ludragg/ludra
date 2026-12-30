@@ -65,17 +65,17 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID string) error {
 }
 
 const extendSession = `-- name: ExtendSession :exec
-UPDATE sessions SET expires_at = $2
-WHERE id = $1
+UPDATE sessions SET expires_at = LEAST($1::timestamptz, created_at + interval '365 days')
+WHERE id = $2
 `
 
 type ExtendSessionParams struct {
-	ID        string
 	ExpiresAt time.Time
+	ID        string
 }
 
 func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) error {
-	_, err := q.db.Exec(ctx, extendSession, arg.ID, arg.ExpiresAt)
+	_, err := q.db.Exec(ctx, extendSession, arg.ExpiresAt, arg.ID)
 	return err
 }
 

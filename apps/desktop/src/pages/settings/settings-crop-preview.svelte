@@ -1,5 +1,6 @@
 <script lang="ts">
   import ProfileCard from "@/components/profile-card/profile-card.svelte";
+  import SettingsProfileDock from "./settings-profile-dock.svelte";
   import type { Area } from "@/helpers/crop";
   import type { ImageKind, ImageSource } from "@/helpers/profile-image";
   import { t } from "@/i18n";
@@ -35,7 +36,11 @@
         presence={chat.user.presence}
         art={kind === "banner" ? art : undefined}
         photo={kind === "photo" ? photo : undefined}
-      />
+      >
+        {#snippet footer()}
+          <SettingsProfileDock />
+        {/snippet}
+      </ProfileCard>
     </div>
     {#if kind === "photo"}
       <div class="crop-preview__chat">
@@ -74,7 +79,7 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    border-radius: 17px;
+    border-radius: 29px;
   }
 
   .crop-preview__chat {

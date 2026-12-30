@@ -3,7 +3,7 @@ import { SignalKind } from "@/protocol/ludra/v1/models_pb";
 import { onDeviceChange, route } from "@/services/audio-devices";
 import { acquireOutput, releaseOutput, useOutputDevice } from "@/services/audio-output";
 import { BitrateGuard } from "@/services/bitrate-guard";
-import { cameraCarrier, cameraEncoding, cameraScale } from "@/services/camera";
+import { cameraCarrier, cameraEncoding } from "@/services/camera";
 import {
   applyScreenEncoding,
   preferScreenCodecs,
@@ -77,6 +77,7 @@ export class PeerLink {
   #source: MediaStreamAudioSourceNode | null = null;
   #analyser = this.#context.createAnalyser();
   #boost = this.#context.createGain();
+  #boosting = false;
   #limiter = createLimiter(this.#context);
   #remote = new Audio();
   #buffer = new Float32Array(this.#analyser.fftSize);
@@ -96,6 +97,7 @@ export class PeerLink {
   #remoteCamera = "";
   #cameraIds = new Set<string>();
   #cameraSender: RTCRtpSender | null = null;
+  #cameraWanted = true;
   #screenSenders: RTCRtpSender[] = [];
   #senderKinds = new Map<RTCRtpSender, string>();
   #screenQuality: ScreenQuality | null = null;
@@ -335,7 +337,7 @@ export class PeerLink {
     if (this.#cameraSender) {
       await this.#cameraSender.replaceTrack(track).catch(() => undefined);
       if (track) {
-        await this.#scaleCamera(this.#cameraSender, cameraScale(track));
+        await this.#tuneCamera(this.#cameraSender, track);
       }
       return;
     }
@@ -345,18 +347,33 @@ export class PeerLink {
     const transceiver = this.#connection.addTransceiver(track, {
       direction: "sendrecv",
       streams: [cameraCarrier],
-      sendEncodings: [{ ...cameraEncoding, scaleResolutionDownBy: cameraScale(track) }],
+      sendEncodings: [{ ...cameraEncoding(track), active: this.#cameraWanted }],
     });
     this.#cameraSender = transceiver.sender;
   }
 
-  async #scaleCamera(sender: RTCRtpSender, scale: number) {
-    const parameters = sender.getParameters();
-    const [encoding] = parameters.encodings ?? [];
-    if (!encoding || encoding.scaleResolutionDownBy === scale) {
+  async setCameraWanted(wanted: boolean) {
+    this.#cameraWanted = wanted;
+    const sender = this.#cameraSender;
+    if (!sender) {
       return;
     }
-    encoding.scaleResolutionDownBy = scale;
+    const parameters = sender.getParameters();
+    const [encoding] = parameters.encodings ?? [];
+    if (!encoding || encoding.active === wanted) {
+      return;
+    }
+    encoding.active = wanted;
+    await sender.setParameters(parameters).catch(() => undefined);
+  }
+
+  async #tuneCamera(sender: RTCRtpSender, track: MediaStreamTrack) {
+    const parameters = sender.getParameters();
+    const [encoding] = parameters.encodings ?? [];
+    if (!encoding) {
+      return;
+    }
+    Object.assign(encoding, cameraEncoding(track));
     await sender.setParameters(parameters).catch(() => undefined);
   }
 
@@ -513,6 +530,19 @@ export class PeerLink {
     this.#remote.volume = Math.min(1, volume);
     this.#remote.muted = this.#deafened || boosted;
     this.#boost.gain.value = boosted ? volume : 0;
+    this.#routeBoost(boosted);
+  }
+
+  #routeBoost(boosted: boolean) {
+    if (!this.#source || boosted === this.#boosting) {
+      return;
+    }
+    this.#boosting = boosted;
+    if (boosted) {
+      this.#source.connect(this.#boost);
+    } else {
+      this.#source.disconnect(this.#boost);
+    }
   }
 
   #track(stream: MediaStream, track: MediaStreamTrack) {
@@ -550,14 +580,20 @@ export class PeerLink {
     this.#source?.disconnect();
     const source = this.#context.createMediaStreamSource(stream);
     this.#source = source;
+    this.#boosting = false;
     source.connect(this.#analyser);
-    source.connect(this.#boost).connect(this.#limiter);
+    this.#boost.connect(this.#limiter);
     this.#applyVolume();
   }
 
   #watchLatency() {
     window.clearInterval(this.#stats);
+    let skipped = 0;
     const measure = async () => {
+      if (!this.#switching && (document.hidden || !document.hasFocus()) && ++skipped < 3) {
+        return;
+      }
+      skipped = 0;
       const stats = await this.#connection.getStats().catch(() => null);
       if (!stats) {
         return;

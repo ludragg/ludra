@@ -87,7 +87,7 @@ func (c *Client) searchWeb(ctx context.Context, query string) ([]TrackInfo, erro
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.fetcher.PostJSON(ctx, webSearchURL, payload, webLimit)
+	body, err := c.youtubei(ctx, webSearchURL, payload, webLimit)
 	if err != nil {
 		return nil, err
 	}

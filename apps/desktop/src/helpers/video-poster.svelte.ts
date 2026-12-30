@@ -4,6 +4,8 @@ const maxWidth = 720;
 const timeoutMs = 15_000;
 const kept = 32;
 const posters = new Map<string, Promise<VideoPoster | null>>();
+const users = new Map<string, number>();
+const evicted = new Map<string, Promise<VideoPoster | null>>();
 let queue: Promise<unknown> = Promise.resolve();
 
 export function videoPoster(source: string): Promise<VideoPoster | null> {
@@ -26,9 +28,37 @@ export function videoPoster(source: string): Promise<VideoPoster | null> {
       break;
     }
     posters.delete(oldest);
-    void entry.then((dropped) => dropped && URL.revokeObjectURL(dropped.url));
+    if (users.has(oldest)) {
+      evicted.set(oldest, entry);
+    } else {
+      revoke(entry);
+    }
   }
   return poster;
+}
+
+function revoke(entry: Promise<VideoPoster | null>) {
+  void entry.then((dropped) => dropped && URL.revokeObjectURL(dropped.url));
+}
+
+function hold(source: string) {
+  users.set(source, (users.get(source) ?? 0) + 1);
+}
+
+function release(source: string) {
+  const left = (users.get(source) ?? 1) - 1;
+  if (left > 0) {
+    users.set(source, left);
+    return;
+  }
+  users.delete(source);
+  const entry = evicted.get(source);
+  if (entry) {
+    evicted.delete(source);
+    if (posters.get(source) !== entry) {
+      revoke(entry);
+    }
+  }
 }
 
 export function trackPoster(source: () => string | null | undefined) {
@@ -40,6 +70,7 @@ export function trackPoster(source: () => string | null | undefined) {
       return;
     }
     let alive = true;
+    hold(current);
     void videoPoster(current).then((done) => {
       if (alive) {
         poster = done;
@@ -47,6 +78,7 @@ export function trackPoster(source: () => string | null | undefined) {
     });
     return () => {
       alive = false;
+      release(current);
     };
   });
   return {

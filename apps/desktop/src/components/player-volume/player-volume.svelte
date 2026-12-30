@@ -2,7 +2,7 @@
   import { valueTip } from "@/helpers/value-tip";
   let {
     value,
-    max = 100,
+    max = 200,
     label,
     toggleLabel,
     onchange,

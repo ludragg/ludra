@@ -15,6 +15,7 @@
   const size = 320;
   const gap = 8;
   const edge = 12;
+  const titleBarHeight = 32;
 
   const youtubeLinkPattern = /(?:youtube\.com|youtu\.be)\//i;
   const streamLinkPattern = /(?:twitch\.tv|kick\.com)\//i;
@@ -33,10 +34,11 @@
     const lowest = window.innerHeight - size - edge;
     const below = rect.bottom + gap;
     const above = rect.top - gap - size;
-    const top = below <= lowest ? below : above >= 0 ? above : lowest;
+    const ceiling = titleBarHeight + edge;
+    const top = below <= lowest ? below : above >= ceiling ? above : lowest;
     return {
       left: Math.round(Math.max(edge, Math.min(centered, window.innerWidth - size - edge))),
-      top: Math.round(Math.max(0, top)),
+      top: Math.round(Math.max(ceiling, top)),
     };
   }
 

@@ -98,7 +98,7 @@
       }
     }}
   ></div>
-  {#if video.buffering || (video.playing && !video.rolling)}
+  {#if !video.feedback && (video.buffering || (video.playing && !video.rolling))}
     <span class="watch-player__loading"><Spinner label={t("video.loading")} /></span>
   {/if}
   {#key video.feedback}

@@ -4,7 +4,6 @@
   import { tick } from "svelte";
   import { Avatar, Button } from "@/components";
   import AttachmentTray from "@/components/attachment-tray/attachment-tray.svelte";
-  import GifPicker from "@/components/gif-picker/gif-picker.svelte";
   import VoiceRecorder from "@/components/voice-recorder/voice-recorder.svelte";
   import type { Picked } from "@/helpers/files";
   import { clean, cleanMessage, markup } from "@/helpers/text";
@@ -170,7 +169,11 @@
   function escape(event: KeyboardEvent) {
     if (event.key === "Escape") {
       if (!menuOpen && !gifOpen && !mention) {
-        chat.cancelReply();
+        window.setTimeout(() => {
+          if (!event.defaultPrevented) {
+            chat.cancelReply();
+          }
+        });
       }
       menuOpen = false;
       gifOpen = false;
@@ -397,7 +400,9 @@
         </button>
         {#if gifOpen}
           <div class="chat-composer__picker">
-            <GifPicker onpick={pickGif} />
+            {#await import("@/components/gif-picker/gif-picker.svelte") then { default: GifPicker }}
+              <GifPicker onpick={pickGif} />
+            {/await}
           </div>
         {/if}
       </div>
@@ -489,6 +494,7 @@
     border-radius: 8px;
     background: var(--dark-background-color);
     border: 1px solid var(--border-color);
+    box-shadow: var(--sheen);
     transition: border-color ease 0.2s;
   }
 

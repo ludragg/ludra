@@ -13,7 +13,7 @@ const ws = `${socket.protocol}//${socket.host}`;
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
-  `connect-src 'self' ipc: http://ipc.localhost blob: https://*.ttvnw.net https://*.live-video.net ${ws}`,
+  `connect-src 'self' ipc: http://ipc.localhost blob: https://*.ttvnw.net https://*.live-video.net ${ws} ${web}`,
   "style-src 'self'",
   "font-src 'self'",
   `img-src 'self' data: blob: http://asset.localhost https://i.ytimg.com ${web}`,
@@ -22,7 +22,10 @@ const csp = [
 ].join("; ");
 
 const obs = ["bin/", "data/", "obs-plugins/", "portable_mode.txt", "SOURCE.txt"];
-const resources = Object.fromEntries(obs.map((name) => [`obs-runtime/${name}`, `obs/${name}`]));
+const resources = {
+  ...Object.fromEntries(obs.map((name) => [`obs-runtime/${name}`, `obs/${name}`])),
+  "target/release/ludra-setup.exe": "ludra-setup.exe",
+};
 
 writeFileSync(
   new URL("../src-tauri/tauri.release.conf.json", import.meta.url),

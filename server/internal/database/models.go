@@ -42,6 +42,11 @@ type Friendship struct {
 	CreatedAt time.Time
 }
 
+type GifSend struct {
+	UserID string
+	SentAt time.Time
+}
+
 type GithubLink struct {
 	UserID    string
 	GithubID  int64

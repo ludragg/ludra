@@ -45,7 +45,9 @@
 ## Download
 
 Ludra runs on Windows. Builds are published as pre-releases on the
-[Releases](https://github.com/ludragg/ludra/releases) page while the app is in early development.
+[Releases](https://github.com/ludragg/ludra/releases) page while the app is in early development. Download
+`ludra-setup.exe` from the newest release: it fetches the latest version, checks its signature and installs it for your
+Windows account, without administrator rights.
 
 ## Running locally
 

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import ConfirmDialog from "@/components/confirm-dialog/confirm-dialog.svelte";
   import { t, type Key } from "@/i18n";
   import { chat, type SettingsTab } from "@/stores/chat.svelte";
   import { cropRequest } from "./crop-request.svelte";
+  import { removeRequest } from "./remove-request.svelte";
   import SettingsAccount from "./settings-account.svelte";
   import SettingsCropDialog from "./settings-crop-dialog.svelte";
   import SettingsNotifications from "./settings-notifications.svelte";
@@ -16,7 +18,10 @@
     { id: "notifications", label: "settings.notifications" },
   ];
 
-  onDestroy(() => cropRequest.finish(null));
+  onDestroy(() => {
+    cropRequest.finish(null);
+    removeRequest.finish();
+  });
 </script>
 
 <header class="settings__header">
@@ -72,6 +77,18 @@
     kind={cropRequest.current.kind}
     source={cropRequest.current.source}
     onclose={(area) => cropRequest.finish(area)}
+  />
+{/if}
+
+{#if removeRequest.current}
+  {@const request = removeRequest.current}
+  <ConfirmDialog
+    title={t(request.kind === "photo" ? "profile.removePhotoTitle" : "profile.removeBannerTitle")}
+    description={t(request.kind === "photo" ? "profile.removePhotoHint" : "profile.removeBannerHint")}
+    confirmLabel={t("profile.removeConfirm")}
+    failure={t("profile.removeFailed")}
+    onconfirm={request.run}
+    onclose={() => removeRequest.finish()}
   />
 {/if}
 

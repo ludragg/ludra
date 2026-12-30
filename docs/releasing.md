@@ -24,11 +24,12 @@ itself. That's why [`.github/workflows/release.yml`](../.github/workflows/releas
    the parts Ludra ships into `src-tauri/obs-runtime`. See [`security.md`](security.md#bundled-obs).
 4. Writes `tauri.release.conf.json` with `scripts/release-config.mjs`: the production CSP, the update endpoint, the OBS
    files as installer resources and `createUpdaterArtifacts: false`, so the build never asks for the key.
-5. Runs `tauri build` and uploads the NSIS installer as `ludra-installer.exe`, plus its SHA-256 as a job output.
+5. Runs `tauri build`, then builds the setup (`apps/installer`) with the same `LUDRA_SERVER`, and uploads the NSIS
+   installer as `ludra-installer.exe` and the setup as `ludra-setup.exe`, plus both SHA-256s as job outputs.
 
 ### `publish`
 
-1. Downloads the installer and checks its SHA-256 against the one `build` reported. This only catches an artifact that
+1. Downloads both files and checks their SHA-256s against the ones `build` reported. This only catches an artifact that
    changed between the two jobs. A compromised `build` job can still produce an installer with a backdoor, and
    `publish` will sign it. What the split protects is the key itself: no code running in `build` can read it, so it
    can't be stolen and reused outside a release.
@@ -41,10 +42,28 @@ itself. That's why [`.github/workflows/release.yml`](../.github/workflows/releas
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. It fails if no `.sig` file comes out (a wrong password, for example).
 5. Writes `latest.json` with `scripts/updater-manifest.mjs`. It has the same shape tauri-action wrote: `version`,
    `notes`, `pub_date` and the `windows-x86_64-nsis` and `windows-x86_64` platforms pointing at the installer.
-6. Creates the **draft** release with `gh`, with `ludra-installer.exe` and `latest.json`.
+6. Creates the **draft** release with `gh`, with `ludra-setup.exe`, `ludra-installer.exe` and `latest.json`.
 
 The asset names haven't changed, so the server's update feed (`server/internal/updates`) and installed apps keep
 working. A draft is invisible to the feed; installed apps only see the release once a maintainer publishes it.
+
+### The setup
+
+`ludra-setup.exe` is what people download. It is a small app (`apps/installer`) that reads the update feed, downloads
+the `ludra-installer.exe` that `latest.json` points to, checks it against the updater signature with the public key
+from `tauri.conf.json`, and runs it silently (`/S`), so the install, the uninstaller and the updater stay the NSIS
+ones. It always installs the newest published release, so an old copy of the setup still works. The setup itself is
+not signed by the updater key; it never runs anything the key did not sign.
+
+The same exe is also the uninstaller. It is built before the app and bundled into the install folder, and the NSIS
+uninstaller hands off to `ludra-setup.exe --uninstall` when someone uninstalls from Windows (`installer/hooks.nsh`; not
+for `/UPDATE`, `/P` or `/NATIVE`, so updates never see it). It copies itself to the temp folder, closes Ludra, runs
+`uninstall.exe /S` in place and, with "Remove everything", deletes the data folder, `Documents\Ludra`, the saved
+session and, when the download folder was changed, only the files Ludra downloaded there, never that folder.
+
+`apps/desktop/src/changelog.json` is also served by the server at `/changelog`, read from the released tag. Entries
+take `summary` and objects in `features` and `fixes` (`title`, `text`, `brief`, `icon`), and `"mandatory": true`
+makes every older version update before going on. A higher major or minor version is always mandatory.
 
 ## Repository settings
 
@@ -82,7 +101,7 @@ starts a release.
    from that entry, and `publish` fails if the tag's version has none.
 2. Merge to `main`, then tag that commit: `git tag v0.5.1 && git push origin v0.5.1`.
 3. Wait for `build`. With required reviewers on, approve the `publish` job when it asks.
-4. Check the draft release: it has `ludra-installer.exe` and `latest.json`, and no `.sig` file.
+4. Check the draft release: it has `ludra-setup.exe`, `ludra-installer.exe` and `latest.json`, and no `.sig` file.
 5. Publish the draft **as a pre-release**: tick "Set as a pre-release" before publishing. While Ludra is in early
    development, every release is a pre-release. The update feed still serves pre-releases, so installed apps update
    as usual.

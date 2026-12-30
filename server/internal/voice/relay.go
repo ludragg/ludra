@@ -19,6 +19,9 @@ const (
 	credentialLifetime = 12 * time.Hour
 	allocationsPerUser = 300
 	allocationWindow   = 10 * time.Minute
+	liveAllocations    = 40
+	liveAllocationsIP  = 120
+	socketBuffer       = 4 << 20
 )
 
 type Config struct {
@@ -69,34 +72,53 @@ func NewRelay(cfg Config) (*Relay, error) {
 		secret = hex.EncodeToString(random)
 	}
 
-	listener, err := net.ListenPacket("udp4", cfg.Listen)
+	listeners, err := listen(cfg.Listen)
 	if err != nil {
 		return nil, fmt.Errorf("turn listen: %w", err)
 	}
 
 	allocations := limit.New(allocationsPerUser, allocationWindow)
-	server, err := turn.NewServer(turn.ServerConfig{
-		Realm:       realm,
-		AuthHandler: turn.LongTermTURNRESTAuthHandler(secret, nil),
-		QuotaHandler: func(username, _ string, _ net.Addr) bool {
-			_, user, _ := strings.Cut(username, ":")
-			return allocations.Allow(user)
-		},
-		PacketConnConfigs: []turn.PacketConnConfig{{
+	live := newLive()
+	configs := make([]turn.PacketConnConfig, 0, len(listeners))
+	for _, listener := range listeners {
+		configs = append(configs, turn.PacketConnConfig{
 			PacketConn: listener,
 			RelayAddressGenerator: &turn.RelayAddressGeneratorPortRange{
 				RelayAddress: relayIP,
 				Address:      "0.0.0.0",
 				MinPort:      minPort,
 				MaxPort:      maxPort,
+				MaxRetries:   30,
 			},
 			PermissionHandler: func(_ net.Addr, peerIP net.IP) bool {
 				return peerIP.Equal(relayIP)
 			},
-		}},
+		})
+	}
+	server, err := turn.NewServer(turn.ServerConfig{
+		Realm:       realm,
+		AuthHandler: turn.LongTermTURNRESTAuthHandler(secret, nil),
+		QuotaHandler: func(username, _ string, source net.Addr) bool {
+			user := userOf(username)
+			if !live.admits(user, hostOf(source)) {
+				return false
+			}
+			return allocations.Allow(user)
+		},
+		EventHandler: turn.EventHandler{
+			OnAllocationCreated: func(source, _ net.Addr, _, username, _ string, _ net.Addr, _ int) {
+				live.add(userOf(username), hostOf(source))
+			},
+			OnAllocationDeleted: func(source, _ net.Addr, _, username, _ string) {
+				live.remove(userOf(username), hostOf(source))
+			},
+		},
+		PacketConnConfigs: configs,
 	})
 	if err != nil {
-		listener.Close()
+		for _, listener := range listeners {
+			listener.Close()
+		}
 		return nil, err
 	}
 
@@ -121,6 +143,22 @@ func (r *Relay) Credentials(userID string) (IceServer, error) {
 
 func (r *Relay) Close() error {
 	return r.server.Close()
+}
+
+func userOf(username string) string {
+	_, user, _ := strings.Cut(username, ":")
+	return user
+}
+
+func hostOf(address net.Addr) string {
+	if udp, ok := address.(*net.UDPAddr); ok {
+		return udp.IP.String()
+	}
+	host, _, err := net.SplitHostPort(address.String())
+	if err != nil {
+		return address.String()
+	}
+	return host
 }
 
 func localIP() string {

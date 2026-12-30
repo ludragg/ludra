@@ -33,7 +33,7 @@ type musicRoom struct {
 	endTimer       *time.Timer
 	countTimer     *time.Timer
 	counted        bool
-	skipped        map[string]bool
+	skipped        string
 	notice         string
 }
 
@@ -44,7 +44,12 @@ type musicRooms struct {
 	onChange func(conversationID string, state *protocol.MusicRoomState)
 	onTrack  func(conversationID string)
 	onPlayed func(conversationID string, track *protocol.MusicTrack)
+	alive    func(conversationID string, s *session) bool
 	now      func() time.Time
+}
+
+func (m *musicRooms) living(conversationID string, s *session) bool {
+	return m.alive == nil || m.alive(conversationID, s)
 }
 
 func newMusicRooms(onChange func(conversationID string, state *protocol.MusicRoomState)) *musicRooms {
@@ -186,8 +191,11 @@ func (m *musicRooms) addAll(conversationID string, tracks []music.TrackInfo, add
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if len(tracks) == 0 || !m.living(conversationID, nil) {
+		return nil, false
+	}
 	room := m.ensureLocked(conversationID)
-	if len(room.queue) >= maxMusicQueue || len(tracks) == 0 {
+	if len(room.queue) >= maxMusicQueue {
 		return nil, false
 	}
 
@@ -334,6 +342,9 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 		return m.snapshotLocked(room), true
 
 	case protocol.MusicAction_MUSIC_ACTION_SKIP:
+		if itemID != "" && (room.current == nil || room.current.ItemId != itemID) {
+			return m.snapshotLocked(room), false
+		}
 		room.notice = ""
 		m.advanceLocked(room)
 		return m.snapshotLocked(room), true
@@ -345,10 +356,10 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 		if itemID != "" && room.current.ItemId != itemID {
 			return m.snapshotLocked(room), false
 		}
-		if room.skipped[room.current.ItemId] {
+		if room.skipped == room.current.ItemId {
 			return m.snapshotLocked(room), false
 		}
-		room.skipped[room.current.ItemId] = true
+		room.skipped = room.current.ItemId
 		room.notice = "unplayable"
 		m.advanceLocked(room)
 		return m.snapshotLocked(room), true
@@ -366,10 +377,10 @@ func (m *musicRooms) control(conversationID string, action protocol.MusicAction,
 				return m.snapshotLocked(room), false
 			}
 		}
-		if room.skipped[room.current.ItemId] {
+		if room.skipped == room.current.ItemId {
 			return m.snapshotLocked(room), false
 		}
-		room.skipped[room.current.ItemId] = true
+		room.skipped = room.current.ItemId
 		room.notice = ""
 		m.advanceLocked(room)
 		return m.snapshotLocked(room), true
@@ -383,7 +394,16 @@ func (m *musicRooms) setListening(conversationID string, s *session, listening b
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	room := m.ensureLocked(conversationID)
+	if listening && !m.living(conversationID, s) {
+		return nil
+	}
+	room := m.rooms[conversationID]
+	if room == nil {
+		if !listening {
+			return nil
+		}
+		room = m.ensureLocked(conversationID)
+	}
 	if listening {
 		room.listeners[s] = struct{}{}
 		if room.phase == protocol.MusicPhase_MUSIC_PHASE_BUFFERING && room.readyTimer == nil {
@@ -413,9 +433,10 @@ func (m *musicRooms) markReady(conversationID string, s *session, itemID string)
 		return m.snapshotLocked(room), false
 	}
 	room.ready[s] = struct{}{}
-	if m.allReadyLocked(room) {
-		m.beginPlayingLocked(room)
+	if !m.allReadyLocked(room) {
+		return m.snapshotLocked(room), false
 	}
+	m.beginPlayingLocked(room)
 	return m.snapshotLocked(room), true
 }
 
@@ -463,7 +484,6 @@ func (m *musicRooms) ensureLocked(conversationID string) *musicRoom {
 		phase:          protocol.MusicPhase_MUSIC_PHASE_IDLE,
 		listeners:      make(map[*session]struct{}),
 		ready:          make(map[*session]struct{}),
-		skipped:        make(map[string]bool),
 	}
 	m.rooms[conversationID] = created
 	return created

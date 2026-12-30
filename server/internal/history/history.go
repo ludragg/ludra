@@ -2,6 +2,9 @@ package history
 
 import (
 	"context"
+	"slices"
+	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -14,8 +17,14 @@ const (
 	videosKept = 30
 )
 
+const topTTL = 5 * time.Minute
+
 type Service struct {
 	queries *database.Queries
+
+	mu         sync.Mutex
+	top        []music.TrackInfo
+	topExpires time.Time
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
@@ -49,6 +58,11 @@ func (s *Service) SaveVideo(ctx context.Context, userID string, track music.Trac
 }
 
 func (s *Service) TopMusic(ctx context.Context) ([]music.TrackInfo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if time.Now().Before(s.topExpires) {
+		return slices.Clone(s.top), nil
+	}
 	rows, err := s.queries.ListTopMusic(ctx, topRead)
 	if err != nil {
 		return nil, err
@@ -57,7 +71,8 @@ func (s *Service) TopMusic(ctx context.Context) ([]music.TrackInfo, error) {
 	for i, row := range rows {
 		tracks[i] = track(row.VideoID, row.Title, row.Author, row.DurationSeconds, row.Live)
 	}
-	return tracks, nil
+	s.top, s.topExpires = tracks, time.Now().Add(topTTL)
+	return slices.Clone(tracks), nil
 }
 
 func (s *Service) UserTopMusic(ctx context.Context, userID string) ([]music.TrackInfo, error) {

@@ -17,11 +17,17 @@ export const locales: { id: Locale; label: string; tag: string }[] = [
 
 export function t(key: Key, params: Record<string, string | number> = {}): string {
   let value: unknown = dictionaries[preferences.values.language] ?? pt;
-  for (const part of key.split(".")) {
+  for (const part of String(key).split(".")) {
+    if (typeof value !== "object" || value === null) {
+      return String(key);
+    }
     value = (value as Record<string, unknown>)[part];
   }
+  if (typeof value !== "string") {
+    return String(key);
+  }
 
-  return String(value).replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
+  return value.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
 }
 
 export function localeTag(): string {

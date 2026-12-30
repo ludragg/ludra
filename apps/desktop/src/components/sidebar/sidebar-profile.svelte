@@ -26,6 +26,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (menuOpen && event.key === "Escape") {
+      event.preventDefault();
       menuOpen = false;
     }
   }
@@ -112,7 +113,8 @@
     align-items: center;
     gap: 4px;
     border-radius: 4px;
-    background: var(--surface-color);
+    background: var(--raised-background);
+    box-shadow: var(--sheen);
   }
 
   .sidebar-profile__identity {

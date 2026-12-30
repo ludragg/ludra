@@ -10,6 +10,7 @@ export class FileChannel {
   #configuration: RTCConfiguration;
   #channel: Promise<RTCDataChannel>;
   #resolve: (channel: RTCDataChannel) => void = () => {};
+  #timer = 0;
 
   constructor(iceServers: IceServer[], direct: boolean, warm = false) {
     this.#configuration = {
@@ -19,9 +20,13 @@ export class FileChannel {
     };
     this.#connection = new RTCPeerConnection(this.#configuration);
     this.#channel = new Promise((resolve, reject) => {
-      this.#resolve = resolve;
-      window.setTimeout(() => reject(new Error("channel timeout")), openTimeout);
+      this.#resolve = (channel) => {
+        window.clearTimeout(this.#timer);
+        resolve(channel);
+      };
+      this.#timer = window.setTimeout(() => reject(new Error("channel timeout")), openTimeout);
     });
+    this.#channel.catch(() => undefined);
     this.#connection.ondatachannel = ({ channel }) => this.#ready(channel);
   }
 
@@ -48,11 +53,16 @@ export class FileChannel {
     this.#connection.setConfiguration(this.#configuration);
   }
 
+  stats(): Promise<RTCStatsReport> {
+    return this.#connection.getStats();
+  }
+
   open(): Promise<RTCDataChannel> {
     return this.#channel;
   }
 
   close() {
+    window.clearTimeout(this.#timer);
     this.#connection.close();
   }
 

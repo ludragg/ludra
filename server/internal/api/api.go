@@ -34,6 +34,7 @@ func NewHandler(
 	mux.HandleFunc("GET /game-covers/{id}", gameCovers(gameCatalog, proxies))
 	mux.HandleFunc("GET /game-media/{id}/{kind}/{index}", gameMedia(gameCatalog, proxies))
 	mux.HandleFunc("GET /update", latestUpdate(feed))
+	mux.HandleFunc("GET /changelog", changelog(feed))
 	mux.HandleFunc("GET /auth/steam/callback", steamCallback(steamLinks, proxies))
 	mux.Handle("GET /ws", realtime)
 	return mux

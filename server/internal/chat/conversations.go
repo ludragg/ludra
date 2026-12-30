@@ -14,6 +14,7 @@ type Conversation struct {
 	Peer        database.User
 	LastMessage *database.Message
 	IsFriend    bool
+	Blocked     bool
 }
 
 func (s *Service) ListConversations(ctx context.Context, userID string) ([]Conversation, error) {
@@ -28,6 +29,7 @@ func (s *Service) ListConversations(ctx context.Context, userID string) ([]Conve
 			ID:       row.ID,
 			Peer:     database.User{ID: row.PeerID, Username: row.PeerUsername, Avatar: row.PeerAvatar},
 			IsFriend: row.IsFriend,
+			Blocked:  row.Blocked,
 		}
 
 		if row.LastMessageID != nil {

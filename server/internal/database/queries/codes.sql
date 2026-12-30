@@ -12,9 +12,15 @@ ON CONFLICT (user_id, purpose) DO UPDATE SET
 SELECT * FROM verification_codes
 WHERE user_id = $1 AND purpose = $2;
 
--- name: CountCodeAttempt :exec
+-- name: TakeCodeAttempt :one
 UPDATE verification_codes SET attempts = attempts + 1
-WHERE user_id = $1 AND purpose = $2;
+WHERE user_id = sqlc.arg(user_id) AND purpose = sqlc.arg(purpose)
+  AND attempts < sqlc.arg(max_attempts)::int AND expires_at > now()
+RETURNING code_hash, target;
+
+-- name: ConsumeCode :execrows
+DELETE FROM verification_codes
+WHERE user_id = sqlc.arg(user_id) AND purpose = sqlc.arg(purpose) AND code_hash = sqlc.arg(code_hash);
 
 -- name: DeleteCode :exec
 DELETE FROM verification_codes

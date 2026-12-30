@@ -10,7 +10,6 @@
   import { ConversationKind } from "@/protocol/ludra/v1/models_pb";
   import Friends from "@/pages/friends/friends.svelte";
   import Group from "@/pages/group/group.svelte";
-  import Settings from "@/pages/settings/settings.svelte";
   import { chat } from "@/stores/chat.svelte";
   import { groupCall } from "@/stores/group-call.svelte";
   import { preferences } from "@/stores/preferences.svelte";
@@ -54,7 +53,9 @@
         {/if}
       {/key}
     {:else if chat.view === "settings"}
-      <Settings />
+      {#await import("@/pages/settings/settings.svelte") then { default: Settings }}
+        <Settings />
+      {/await}
     {:else}
       <Friends />
     {/if}
@@ -98,7 +99,9 @@
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(0deg, var(--dark-background-color) 50%, var(--background-color) 100%);
+    background:
+      radial-gradient(520px 130px at 18% 0, var(--ambient-color), transparent),
+      linear-gradient(0deg, var(--dark-background-color) 50%, var(--background-color) 100%);
   }
 
   .chat__locked {

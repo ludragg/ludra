@@ -39,9 +39,7 @@ func (s *session) relaySignal(req *protocol.CallSignal) *protocol.ServerFrame {
 	forwarded := callSignalFrame(&protocol.CallSignal{CallId: req.CallId, Kind: req.Kind, Payload: req.Payload, PeerId: s.user.Id})
 
 	if req.PeerId == "*" && req.Kind == protocol.SignalKind_SIGNAL_KIND_STATE {
-		for _, other := range s.rooms.others(req.CallId, s) {
-			other.offer(forwarded)
-		}
+		offerAll(s.rooms.others(req.CallId, s), forwarded, nil)
 		var state struct {
 			Muted    *bool    `json:"muted"`
 			Deafened bool     `json:"deafened"`

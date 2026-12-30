@@ -25,6 +25,7 @@ const ARGUMENTS: [&str; 5] = [
 ];
 const SETTINGS: &str = "[General]
 FirstRun=true
+Language=en-US
 
 [Basic]
 Profile=Ludra
@@ -62,12 +63,12 @@ ChannelSetup=Mono
 }
 
 #[cfg(debug_assertions)]
-fn root() -> Option<PathBuf> {
+pub fn root() -> Option<PathBuf> {
     Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("obs-runtime"))
 }
 
 #[cfg(not(debug_assertions))]
-fn root() -> Option<PathBuf> {
+pub fn root() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.join("obs"))
 }
 
@@ -102,7 +103,6 @@ fn tie(process: &Child) {
 fn prepare(root: &Path, fps: u32) -> io::Result<()> {
     let config = root.join(r"config\obs-studio");
     let _ = fs::remove_dir_all(config.join(".sentinel"));
-    let _ = fs::remove_dir_all(config.join("logs"));
     let profile = config.join(r"basic\profiles\Ludra");
     fs::create_dir_all(&profile)?;
     fs::write(config.join("user.ini"), SETTINGS)?;

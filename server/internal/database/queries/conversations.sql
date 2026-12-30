@@ -40,6 +40,11 @@ SELECT
         SELECT 1 FROM friendships f
         WHERE f.user_id = me.user_id AND f.friend_id = peer.id
     ) AS is_friend,
+    EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b.user_id = me.user_id AND b.blocked_id = peer.id)
+           OR (b.user_id = peer.id AND b.blocked_id = me.user_id)
+    ) AS blocked,
     last.id AS last_message_id,
     last.sender_id AS last_message_sender_id,
     last.content AS last_message_content,

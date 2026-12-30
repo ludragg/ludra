@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Button, Logo } from "@/components";
+  import Embers from "@/components/embers/embers.svelte";
   import { openExternal, repositoryUrl } from "@/helpers/external";
 
   type Link = {
@@ -31,6 +32,7 @@
 </script>
 
 <main class="auth">
+  <Embers />
   <form class="auth__card" onsubmit={submit} novalidate>
     <header class="auth__header">
       <Logo size="large" />
@@ -74,6 +76,7 @@
 
 <style>
   .auth {
+    position: relative;
     height: 100%;
     overflow-y: auto;
     padding: 32px 16px;
@@ -86,6 +89,7 @@
   }
 
   .auth__card {
+    position: relative;
     flex: none;
     width: 100%;
     max-width: 360px;
@@ -94,8 +98,9 @@
     flex-direction: column;
     gap: 24px;
     border-radius: 8px;
-    background: var(--dark-background-color);
+    background: linear-gradient(180deg, #131214, var(--dark-background-color) 45%);
     border: 1px solid var(--border-color);
+    box-shadow: var(--sheen);
   }
 
   .auth__header {
@@ -159,6 +164,7 @@
   }
 
   .auth__github {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;

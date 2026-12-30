@@ -112,7 +112,7 @@ func searchResults(tracks []music.TrackInfo) []*protocol.MusicSearchResult {
 }
 
 func (s *session) playlistTracks(ctx context.Context, link music.PlaylistLink, musicOnly bool) ([]music.TrackInfo, *protocol.ServerFrame) {
-	if !s.music.IsCachedPlaylist(link, musicOnly) && !s.guard.allowMusicResolve(s.user.Id) {
+	if !s.music.IsCachedPlaylist(link, musicOnly) && (!s.guard.musicLists.Allow(s.user.Id) || !s.guard.allowMusicResolve(s.user.Id)) {
 		return nil, tooManyRequests()
 	}
 	tracks, err := s.music.Playlist(ctx, link, musicOnly)
@@ -123,7 +123,7 @@ func (s *session) playlistTracks(ctx context.Context, link music.PlaylistLink, m
 }
 
 func (s *session) spotifyTracks(ctx context.Context, link music.SpotifyLink) ([]music.TrackInfo, *protocol.ServerFrame) {
-	if !s.music.IsCachedSpotify(link) && (!s.guard.allowMusicResolve(s.user.Id) || !s.guard.allowMusicSearch(s.user.Id)) {
+	if !s.music.IsCachedSpotify(link) && (!s.guard.musicLists.Allow(s.user.Id) || !s.guard.allowMusicResolve(s.user.Id) || !s.guard.allowMusicSearch(s.user.Id)) {
 		return nil, tooManyRequests()
 	}
 	tracks, err := s.music.Spotify(ctx, link)
@@ -154,6 +154,9 @@ func (s *session) musicAddList(ctx context.Context, req *protocol.MusicAddList) 
 	if !s.hearsMusic(req.ConversationId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
+	if len(tracks) == 0 {
+		return errorFrame(protocol.ErrorCode_ERROR_CODE_NOT_FOUND, "playlist has no playable tracks")
+	}
 	state, ok := s.mediaRooms(req.Media).addAll(req.ConversationId, tracks, s.user.Id)
 	if !ok {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_QUOTA_EXCEEDED, "queue is full")
@@ -165,7 +168,11 @@ func (s *session) musicAddList(ctx context.Context, req *protocol.MusicAddList) 
 func (s *session) musicThumb(ctx context.Context, req *protocol.MusicThumb) *protocol.ServerFrame {
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
-	if !s.inMusicCall() && !s.seesVideo(ctx, req.VideoId) {
+	if music.IsStreamID(req.VideoId) {
+		if !s.seesVideo(ctx, req.VideoId) && !(s.inMusicCall() && s.music.KnownStream(req.VideoId)) {
+			return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
+		}
+	} else if !s.inMusicCall() && !s.seesVideo(ctx, req.VideoId) {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
 	if !s.music.IsCachedThumb(req.VideoId) && !s.guard.thumbFetches.Allow(s.user.Id) {
@@ -307,6 +314,9 @@ func (s *session) musicListen(req *protocol.MusicListen) *protocol.ServerFrame {
 		return errorFrame(protocol.ErrorCode_ERROR_CODE_FORBIDDEN, "join a call first")
 	}
 	state := s.mediaRooms(req.Media).setListening(req.ConversationId, s, req.Listening)
+	if state == nil {
+		return mediaFrame(req.Media, &protocol.MusicRoomState{ConversationId: req.ConversationId})
+	}
 	s.broadcastMedia(req.Media, req.ConversationId, state)
 	if isVideo(req.Media) && s.rooms.exists(req.ConversationId) {
 		s.announceRoom(req.ConversationId)
@@ -329,10 +339,5 @@ func (s *session) musicReady(req *protocol.MusicReady) *protocol.ServerFrame {
 }
 
 func (s *session) broadcastMedia(media protocol.MusicMedia, conversationID string, state *protocol.MusicRoomState) {
-	frame := mediaFrame(media, state)
-	for _, member := range s.musicSessions(conversationID) {
-		if member != s {
-			member.reply(frame)
-		}
-	}
+	replyAll(s.musicSessions(conversationID), mediaFrame(media, state), s)
 }

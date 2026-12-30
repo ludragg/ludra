@@ -108,7 +108,7 @@ func (c *Client) playerResponse(ctx context.Context, videoID string) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	return c.fetcher.PostJSON(ctx, webPlayerURL, payload, webPlayerLimit)
+	return c.youtubei(ctx, webPlayerURL, payload, webPlayerLimit)
 }
 
 func parseCategory(body []byte) (string, error) {
@@ -138,7 +138,7 @@ func (c *Client) inMusicCatalog(ctx context.Context, videoID string) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	body, err := c.fetcher.PostJSON(ctx, remixNextURL, payload, remixNextLimit)
+	body, err := c.youtubei(ctx, remixNextURL, payload, remixNextLimit)
 	if err != nil {
 		return false, err
 	}

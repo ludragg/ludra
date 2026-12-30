@@ -84,6 +84,7 @@
     } else if (event.key === "ArrowRight") {
       next();
     } else if (event.key === "Escape") {
+      event.preventDefault();
       onclose();
     }
   }

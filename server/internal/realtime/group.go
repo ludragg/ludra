@@ -197,7 +197,7 @@ func (s *session) joinGroupCall(ctx context.Context, req *protocol.JoinGroupCall
 		return s.joinedRoom(target)
 	}
 
-	if !s.rooms.exists(target.ID) && !s.mayStartRoom(target) {
+	if !s.rooms.exists(target.ID) && !s.rooms.recoverable(target.ID) && !s.mayStartRoom(target) {
 		return tooManyRequests()
 	}
 
@@ -214,12 +214,12 @@ func (s *session) joinGroupCall(ctx context.Context, req *protocol.JoinGroupCall
 		return failed(err)
 	}
 
-	if created {
+	if created && !current.recovered {
 		me := &protocol.User{Id: s.user.Id, Username: s.user.Username, Avatar: s.user.Avatar}
 		others := without(target.Members, s.user.Id)
 		s.rooms.ring(current.id, others, func() { s.announceRoom(target.ID) })
 		s.hub.publish(others, groupCallRingingFrame(target.ID, me), nil)
-		s.logCall(ctx, current.id, target.ID, target.Members)
+		s.logCall(ctx, current, target.ID, target.Members)
 	}
 
 	return s.joinedRoom(target)
@@ -229,7 +229,7 @@ func (s *session) mayStartRoom(target chat.CallTarget) bool {
 	if target.Direct {
 		return s.guard.callCooldown.Allow(s.user.Id)
 	}
-	return s.guard.roomStarts.Allow(target.ID)
+	return s.guard.roomStarts.Allow(target.ID+"|"+s.user.Id) && s.guard.groupStarts.Allow(target.ID)
 }
 
 func (s *session) joinedRoom(target chat.CallTarget) *protocol.ServerFrame {
@@ -320,7 +320,7 @@ func (s *session) sharePreview(roomID, image string) {
 	s.hub.offer(outside, streamPreviewFrame(conversationID, s.user.Id, image))
 }
 
-func (s *session) logCall(ctx context.Context, roomID, conversationID string, members []string) {
+func (s *session) logCall(ctx context.Context, current *room, conversationID string, members []string) {
 	message, err := s.chat.StartCallMessage(ctx, conversationID, s.user.Id)
 	if err != nil {
 		slog.Error("start call message", "error", err)
@@ -328,8 +328,9 @@ func (s *session) logCall(ctx context.Context, roomID, conversationID string, me
 	}
 
 	s.hub.publish(members, messageCreatedFrame(named(toMessage(message), s.user.Username, nil)), nil)
-	if !s.rooms.attachMessage(roomID, message.ID) {
-		go s.rooms.finish(conversationID, message.ID, "missed", 0)
+	if !s.rooms.attachMessage(current.id, message.ID) {
+		outcome, duration := s.rooms.outcome(current)
+		go s.rooms.finish(conversationID, message.ID, outcome, duration)
 	}
 }
 

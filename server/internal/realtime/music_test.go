@@ -37,7 +37,7 @@ func TestMusicRoomsSyncAndBarriers(t *testing.T) {
 
 	itemID := state.Current.ItemId
 	state, changed := mgr.markReady(conv, a, itemID)
-	if !changed || state.Phase != protocol.MusicPhase_MUSIC_PHASE_BUFFERING || state.ReadyCount != 1 {
+	if changed || state.Phase != protocol.MusicPhase_MUSIC_PHASE_BUFFERING || state.ReadyCount != 1 {
 		t.Fatalf("expected still buffering after 1/2 ready, got %+v", state)
 	}
 

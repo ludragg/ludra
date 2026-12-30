@@ -34,10 +34,55 @@
     }
   }
 
+  const routes = new WeakMap();
+  let mixer = null;
+  let boost = 1;
+
+  function route(element) {
+    let gain = routes.get(element);
+    if (!gain) {
+      mixer ??= new AudioContext();
+      const source = mixer.createMediaElementSource(element);
+      gain = mixer.createGain();
+      const limiter = new DynamicsCompressorNode(mixer, {
+        threshold: -3,
+        knee: 0,
+        ratio: 20,
+        attack: 0.003,
+        release: 0.25,
+      });
+      source.connect(gain).connect(limiter).connect(mixer.destination);
+      routes.set(element, gain);
+    }
+    return gain;
+  }
+
+  function applyBoost() {
+    for (const element of document.querySelectorAll("video, audio")) {
+      if (boost > 1 || routes.has(element)) {
+        try {
+          route(element).gain.value = boost;
+        } catch {}
+      }
+    }
+    if (mixer && mixer.state !== "running") {
+      mixer.resume().catch(() => {});
+    }
+  }
+
+  setInterval(() => {
+    if (boost > 1) {
+      applyBoost();
+    }
+  }, 1000);
+
   addEventListener("message", (event) => {
     const data = event.data;
     if (event.source === window.parent && data?.source === "ludra" && data.type === "volume") {
       scaleVolume(Number(data.value));
+      const wanted = Number(data.boost);
+      boost = Number.isFinite(wanted) ? Math.min(Math.max(wanted, 1), 4) : 1;
+      applyBoost();
     }
   });
 

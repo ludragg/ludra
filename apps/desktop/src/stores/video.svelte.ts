@@ -114,7 +114,7 @@ class VideoStore extends MediaRoom {
   }
 
   setVolume(volume: number) {
-    const clamped = Math.min(Math.max(Math.round(volume), 0), 100);
+    const clamped = Math.min(Math.max(Math.round(volume), 0), 200);
     preferences.set("videoVolume", clamped);
     this.player.setVolume(clamped);
   }

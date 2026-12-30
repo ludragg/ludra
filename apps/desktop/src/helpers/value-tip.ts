@@ -15,6 +15,7 @@ export function valueTip(scale = 1): Attachment<HTMLInputElement> {
     }
 
     function place() {
+      cancelAnimationFrame(frame);
       if (!bubble) {
         return;
       }
@@ -30,7 +31,9 @@ export function valueTip(scale = 1): Attachment<HTMLInputElement> {
       bubble.style.left = `${rect.left + thumb / 2 + share * Math.max(rect.width - thumb, 0)}px`;
       bubble.style.top = `${rect.top - gap}px`;
       bubble.style.opacity = rect.width < thumb * 3 ? "0" : "";
-      frame = requestAnimationFrame(place);
+      if (hovering || dragging) {
+        frame = requestAnimationFrame(place);
+      }
     }
 
     function show() {
@@ -54,6 +57,7 @@ export function valueTip(scale = 1): Attachment<HTMLInputElement> {
       const wanted = !input.disabled && (hovering || dragging || input.matches(":focus-visible"));
       if (wanted) {
         show();
+        place();
       } else {
         hide();
       }
@@ -89,8 +93,10 @@ export function valueTip(scale = 1): Attachment<HTMLInputElement> {
     input.addEventListener("focus", update);
     input.addEventListener("blur", update);
     input.addEventListener("keyup", update);
+    input.addEventListener("input", update);
 
     return () => {
+      input.removeEventListener("input", update);
       input.removeEventListener("pointerenter", enter);
       input.removeEventListener("pointerleave", leave);
       input.removeEventListener("pointerdown", press);

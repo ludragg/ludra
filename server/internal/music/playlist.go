@@ -13,6 +13,7 @@ import (
 const (
 	MaxPlaylist      = 100
 	apiPage          = 50
+	maxPlaylistPages = 3
 	playlistTTL      = 10 * time.Minute
 	playlistCacheMax = 200
 	webNextURL       = "https://www.youtube.com/youtubei/v1/next?prettyPrint=false"
@@ -129,7 +130,7 @@ func (c *Client) playlistIDs(ctx context.Context, listID string) ([]string, erro
 	var ids []string
 	seen := make(map[string]bool)
 	page := ""
-	for len(ids) < MaxPlaylist {
+	for pages := 0; len(ids) < MaxPlaylist && pages < maxPlaylistPages; pages++ {
 		params := url.Values{}
 		params.Set("key", c.apiKey)
 		params.Set("part", "contentDetails")
@@ -156,6 +157,7 @@ func (c *Client) playlistIDs(ctx context.Context, listID string) ([]string, erro
 		if err := json.Unmarshal(body, &parsed); err != nil {
 			return nil, err
 		}
+		before := len(ids)
 		for _, item := range parsed.Items {
 			id := item.Content.VideoID
 			if ValidVideoID(id) && !seen[id] && len(ids) < MaxPlaylist {
@@ -163,7 +165,7 @@ func (c *Client) playlistIDs(ctx context.Context, listID string) ([]string, erro
 				ids = append(ids, id)
 			}
 		}
-		if parsed.Next == "" {
+		if parsed.Next == "" || len(ids) == before {
 			break
 		}
 		page = parsed.Next
@@ -185,7 +187,7 @@ func (c *Client) playlistWeb(ctx context.Context, link PlaylistLink) ([]TrackInf
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.fetcher.PostJSON(ctx, webNextURL, payload, webNextLimit)
+	body, err := c.youtubei(ctx, webNextURL, payload, webNextLimit)
 	if err != nil {
 		return nil, err
 	}

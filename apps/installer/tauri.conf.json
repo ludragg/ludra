@@ -1,0 +1,21 @@
+{
+  "$schema": "../desktop/node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Ludra Setup",
+  "identifier": "app.ludra.setup",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "icon": ["../desktop/src-tauri/icons/icon.ico"],
+    "publisher": "Ludra",
+    "copyright": "Copyright © 2026 Ludra contributors. AGPL-3.0-only.",
+    "shortDescription": "Ludra setup"
+  }
+}

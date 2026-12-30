@@ -53,7 +53,11 @@ pub fn write(location: &Path, map: &HashMap<String, PathBuf>) -> std::io::Result
     if let Some(directory) = location.parent() {
         std::fs::create_dir_all(directory)?;
     }
-    std::fs::write(location, serde_json::to_string(map)?)
+    let mut temporary = location.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let temporary = PathBuf::from(temporary);
+    std::fs::write(&temporary, serde_json::to_string(map)?)?;
+    std::fs::rename(&temporary, location)
 }
 
 fn location(file: &str) -> Option<PathBuf> {

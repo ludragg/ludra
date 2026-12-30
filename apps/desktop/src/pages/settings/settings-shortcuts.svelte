@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { t } from "@/i18n";
-  import { syncShortcuts } from "@/services/shortcuts";
+  import { syncShortcuts } from "@/services/shortcuts.svelte";
   import { preferences, type ShortcutAction } from "@/stores/preferences.svelte";
 
   type Key = { code: number; name: string };
