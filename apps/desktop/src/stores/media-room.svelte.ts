@@ -126,6 +126,16 @@ export abstract class MediaRoom {
     this.#clearThumbs();
   }
 
+  suspend() {
+    this.client = null;
+    this.#clockSyncGeneration++;
+  }
+
+  resumedCall(conversationId: string) {
+    void this.#calibrateClock();
+    void this.listen(conversationId, this.listening);
+  }
+
   joinedCall(conversationId: string) {
     const pending = this.#pendingState;
     this.#pendingState = null;

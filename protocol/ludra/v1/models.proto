@@ -58,6 +58,28 @@ message Profile {
   string animation = 4;
   repeated Badge badges = 5;
   string github = 6;
+  SteamProfile steam = 7;
+  repeated ProfileGame games = 8;
+}
+
+message GameEntry {
+  string id = 1;
+  string name = 2;
+  uint64 playtime_minutes = 3;
+  uint32 achievements_done = 4;
+  uint32 achievements_total = 5;
+  bool achievements_hidden = 6;
+}
+
+message ProfileGame {
+  string id = 1;
+  string name = 2;
+  string art = 3;
+  string image = 4;
+  uint64 playtime_minutes = 5;
+  uint32 achievements_done = 6;
+  uint32 achievements_total = 7;
+  bool achievements_hidden = 8;
 }
 
 message GitHubConnection {
@@ -65,6 +87,16 @@ message GitHubConnection {
   bool developer = 2;
   bool bug_hunter = 3;
   bool pioneer = 4;
+}
+
+message SteamConnection {
+  string persona_name = 1;
+  string profile_url = 2;
+}
+
+message SteamProfile {
+  string persona_name = 1;
+  string profile_url = 2;
 }
 
 enum MessageKind {

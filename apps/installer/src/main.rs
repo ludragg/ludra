@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 
 mod failure;
+#[cfg_attr(debug_assertions, allow(dead_code))]
+mod handoff;
 mod install;
 #[cfg(debug_assertions)]
 mod rehearsal;
@@ -9,11 +11,12 @@ mod release;
 mod uninstall;
 
 use failure::Failure;
+use handoff::{Handoff, Mode, Request};
 use serde::Serialize;
 use std::process::Command;
 use tauri::ipc::Channel;
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 const FALLBACK_PAGE: &str = "https://github.com/ludragg/ludra/releases";
 
@@ -38,12 +41,24 @@ impl From<uninstall::Stage> for Step {
 }
 
 #[tauri::command]
-fn mode() -> &'static str {
-    if uninstall::requested() {
-        "uninstall"
-    } else {
-        "install"
+fn request(handoff: State<Handoff>) -> Request {
+    handoff.request.clone()
+}
+
+#[tauri::command]
+async fn update(app: AppHandle) -> Result<(), Failure> {
+    #[cfg(debug_assertions)]
+    {
+        let _ = app;
+        rehearsal::update(rehearsal::outcome().unwrap_or_default()).await
     }
+    #[cfg(not(debug_assertions))]
+    tauri::async_runtime::spawn_blocking(move || {
+        let installer = app.state::<Handoff>().wait()?;
+        install::silently(&installer, &["/S", "/UPDATE"]).map_err(|_| Failure::Update)
+    })
+    .await
+    .map_err(|_| Failure::Update)?
 }
 
 #[tauri::command]
@@ -63,10 +78,22 @@ async fn uninstall(wipe: bool, progress: Channel<Step>) -> Result<(), Failure> {
 }
 
 #[tauri::command]
-async fn install(progress: Channel<Step>) -> Result<(), Failure> {
+async fn install(
+    handoff: State<'_, Handoff>,
+    local: bool,
+    progress: Channel<Step>,
+) -> Result<(), Failure> {
     #[cfg(debug_assertions)]
     if let Some(outcome) = rehearsal::outcome() {
         return rehearsal::install(progress, outcome).await;
+    }
+    if let Some(installer) = handoff.installer().filter(|_| local) {
+        let _ = progress.send(Step::Installing);
+        return tauri::async_runtime::spawn_blocking(move || {
+            install::silently(&installer, &["/S"])
+        })
+        .await
+        .map_err(|_| Failure::Install)?;
     }
     let latest = release::latest().await?;
     let installer = release::download(&latest, |received, total| {
@@ -80,14 +107,16 @@ async fn install(progress: Channel<Step>) -> Result<(), Failure> {
 }
 
 #[tauri::command]
-fn open_ludra(app: AppHandle) -> Result<(), Failure> {
+async fn open_ludra(app: AppHandle) -> Result<(), Failure> {
     #[cfg(debug_assertions)]
     if let Some(outcome) = rehearsal::outcome() {
         rehearsal::launch(&outcome)?;
         app.exit(0);
         return Ok(());
     }
-    install::launch()?;
+    tauri::async_runtime::spawn_blocking(install::launch)
+        .await
+        .map_err(|_| Failure::Launch)??;
     app.exit(0);
     Ok(())
 }
@@ -97,6 +126,12 @@ fn fallback(app: &AppHandle) {
         if let Some(folder) = install::folder() {
             let _ = Command::new(folder.join("uninstall.exe"))
                 .arg("/NATIVE")
+                .spawn();
+        }
+    } else if app.state::<Handoff>().request.mode == Mode::Update {
+        if let Some(installer) = app.state::<Handoff>().installer() {
+            let _ = Command::new(installer)
+                .args(["/S", "/UPDATE", "/R"])
                 .spawn();
         }
     } else {
@@ -110,15 +145,17 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
+            handoff::receive(app, arguments);
             if let Some(window) = app.get_webview_window("setup") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
         }))
         .invoke_handler(tauri::generate_handler![
-            install, open_ludra, mode, uninstall
+            install, update, open_ludra, request, uninstall
         ])
+        .manage(Handoff::new(Request::parse(std::env::args().skip(1))))
         .setup(|app| {
             let window = WebviewWindowBuilder::new(app, "setup", WebviewUrl::default())
                 .title("Ludra")
@@ -130,8 +167,9 @@ fn main() {
                 .background_color(Color(8, 8, 10, 255))
                 .data_directory(std::env::temp_dir().join("ludra-setup").join("webview"))
                 .build();
-            if window.is_err() {
-                fallback(app.handle());
+            match window {
+                Ok(window) => app.state::<Handoff>().request.place(&window),
+                Err(_) => fallback(app.handle()),
             }
             Ok(())
         })

@@ -77,8 +77,8 @@ The server runs on `127.0.0.1:8080` and runs the database migrations on startup.
 `LUDRA_ADDR`, `LUDRA_DATABASE_URL` and `LUDRA_ORIGINS`. The app connects to `ws://127.0.0.1:8080/ws`, or to
 `VITE_LUDRA_SERVER` if set.
 
-Calls go through the TURN relay built into the server. It listens on UDP `3478` by default and is configured with the
-`LUDRA_TURN_*` variables in [`.env.example`](.env.example).
+Calls go through the TURN relay built into the server. It listens on UDP `3478` and works locally without any setup. You
+can change it with `LUDRA_TURN_LISTEN`, `LUDRA_TURN_HOST`, `LUDRA_TURN_PORTS` and `LUDRA_TURN_SECRET`.
 
 Without SMTP settings, the server prints verification and password reset codes to its log instead of sending
 emails. To send real emails, set the variables listed in [`.env.example`](.env.example). With Gmail, use an
@@ -92,6 +92,15 @@ pioneer badge if you are one of the first five people to author a commit on it (
 and the bug hunter badge for an issue you opened that has the `valid bug` label. Create a [GitHub OAuth app](https://github.com/settings/developers), turn on
 **Enable Device Flow** and set `LUDRA_GITHUB_CLIENT_ID` to its client ID. No client secret is used. The repository
 checked is `ludragg/ludra`, or `LUDRA_GITHUB_REPO` if set.
+
+Linking a Steam account uses Steam OpenID 2.0 in the browser and lets people show up to three games from their library,
+with hours played and achievements. Set `LUDRA_STEAM_KEY` to a
+[Steam Web API key](https://steamcommunity.com/dev/apikey) and `LUDRA_PUBLIC_URL` to the server's public HTTP/HTTPS
+base URL (for example `http://127.0.0.1:8080` locally or `https://api.example.com` in production, where Steam redirects
+back to `/auth/steam/callback`). Without them, Steam appears as unavailable in Settings. To also offer
+[SteamGridDB](https://www.steamgriddb.com) artwork for those games, set `LUDRA_STEAMGRIDDB_KEY` to an
+[API key](https://www.steamgriddb.com/profile/preferences/api). Without it, only Steam's own art is offered. Both keys stay on the server and are never sent to the
+desktop app.
 
 ## Project layout
 

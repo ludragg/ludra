@@ -1,5 +1,108 @@
 [
   {
+    "version": "0.8.6",
+    "notes": {
+      "pt": {
+        "summary": "Conecte a Steam e mostre no perfil os jogos que você mais curte.",
+        "features": [
+          {
+            "icon": "profile",
+            "title": "Conexão com a Steam",
+            "brief": "Ligue sua conta da Steam em Configurações, na parte de Conexões.",
+            "text": "Em Configurações, na parte de Conexões, entre com a Steam pelo navegador. Um botão da Steam aparece no seu perfil, respeitando a privacidade de conexões que você escolheu. Desconectar apaga os dados da Steam guardados."
+          },
+          {
+            "icon": "game",
+            "title": "Meus Jogos no perfil",
+            "brief": "Mostre até três jogos da sua biblioteca, com horas jogadas e conquistas.",
+            "text": "Escolha até três jogos da sua biblioteca. Quem abre o seu perfil vê os três juntos, com as horas jogadas e as conquistas registradas na Steam. Deixe os detalhes de jogos públicos na Steam para a lista aparecer."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Escolha a foto do jogo",
+            "brief": "Use a arte da Steam ou uma das várias do SteamGridDB.",
+            "text": "Cada jogo aparece com uma foto quadrada. Escolha entre a arte da Steam e as do SteamGridDB."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Chamadas que caíam nas manutenções",
+            "text": "Quando o servidor reinicia, a chamada volta sozinha em alguns segundos, com a tela, a câmera, a música e o vídeo como estavam."
+          },
+          {
+            "title": "Câmera preta nas chamadas",
+            "text": "A câmera de quem estava na chamada aparecia toda preta para as outras pessoas."
+          },
+          {
+            "title": "Transmissão presa em qualidade baixa",
+            "text": "Em conexões com uma pequena perda constante, a transmissão caía para uma qualidade muito baixa e não voltava mais."
+          },
+          {
+            "title": "Estalo ao abrir as configurações de áudio",
+            "text": "Entrar em Áudio não liga mais o microfone sozinho, o que causava um estalo em alguns fones."
+          },
+          {
+            "title": "Chiado no teste de voz",
+            "text": "Ouvir a própria voz em Configurações não chia mais."
+          },
+          {
+            "title": "Atualização sem o instalador antigo",
+            "text": "Atualizar o Ludra agora acontece só nas telas novas, sem abrir a janela padrão do instalador."
+          }
+        ]
+      },
+      "en": {
+        "summary": "Connect Steam and show the games you like most on your profile.",
+        "features": [
+          {
+            "icon": "profile",
+            "title": "Steam connection",
+            "brief": "Link your Steam account in Settings, under Connections.",
+            "text": "In Settings, under Connections, sign in with Steam in your browser. A Steam button shows up on your profile, following the connections privacy you chose. Disconnecting deletes the stored Steam data."
+          },
+          {
+            "icon": "game",
+            "title": "My Games on your profile",
+            "brief": "Show up to three games from your library, with hours played and achievements.",
+            "text": "Pick up to three games from your library. Whoever opens your profile sees all three at once, with the hours played and achievements recorded on Steam. Set your Steam game details to public so the list shows up."
+          },
+          {
+            "icon": "sparkle",
+            "title": "Pick the game picture",
+            "brief": "Use the art from Steam or one of many from SteamGridDB.",
+            "text": "Each game shows a square picture. Pick the one from Steam or one from SteamGridDB."
+          }
+        ],
+        "fixes": [
+          {
+            "title": "Calls dropped by maintenance",
+            "text": "When the server restarts, the call comes back by itself in a few seconds, with the screen, camera, music and video as they were."
+          },
+          {
+            "title": "Black camera in calls",
+            "text": "The camera of anyone in a call showed up completely black for everyone else."
+          },
+          {
+            "title": "Stream stuck at low quality",
+            "text": "On connections with a small constant loss, the stream dropped to a very low quality and never came back."
+          },
+          {
+            "title": "Pop when opening the audio settings",
+            "text": "Opening Audio no longer turns the microphone on by itself, which made some headsets pop."
+          },
+          {
+            "title": "Crackle in the voice test",
+            "text": "Hearing your own voice in Settings no longer crackles."
+          },
+          {
+            "title": "Updates without the old installer",
+            "text": "Updating Ludra now happens only in the new screens, without the default installer window."
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "0.8.5",
     "notes": {
       "pt": {

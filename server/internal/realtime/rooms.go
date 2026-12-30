@@ -10,7 +10,6 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"ludra/internal/chat"
 	"ludra/internal/protocol"
 )
 
@@ -18,6 +17,7 @@ type room struct {
 	id             string
 	conversationID string
 	sessions       map[*session]string
+	absent         map[string]bool
 	startedAt      time.Time
 	messageID      string
 	alone          *time.Timer
@@ -53,6 +53,55 @@ func (c *room) result() (string, time.Duration) {
 	}
 }
 
+func newRoom(id, conversationID string) *room {
+	return &room{
+		id:             id,
+		conversationID: conversationID,
+		sessions:       make(map[*session]string),
+		absent:         make(map[string]bool),
+		ringing:        make(map[string]bool),
+		voice:          make(map[string]voiceState),
+		direct:         make(map[string]bool),
+		previews:       make(map[string]string),
+		forwarded:      make(map[string]time.Time),
+		startedAt:      time.Now(),
+		limit:          aloneTimeout,
+	}
+}
+
+func (c *room) empty() bool {
+	return len(c.sessions) == 0 && len(c.absent) == 0
+}
+
+func (c *room) members() []string {
+	members := make([]string, 0, len(c.sessions)+len(c.absent))
+	for _, userID := range c.sessions {
+		members = append(members, userID)
+	}
+	for userID := range c.absent {
+		members = append(members, userID)
+	}
+	sort.Strings(members)
+	return members
+}
+
+func (c *room) forget(userID string) {
+	delete(c.voice, userID)
+	delete(c.direct, userID)
+	delete(c.previews, userID)
+	delete(c.forwarded, userID)
+}
+
+func (c *room) stopTimers() {
+	if c.ringTimer != nil {
+		c.ringTimer.Stop()
+	}
+	if c.alone != nil {
+		c.alone.Stop()
+		c.alone = nil
+	}
+}
+
 type voiceState struct {
 	muted    bool
 	deafened bool
@@ -80,7 +129,7 @@ func (v voiceState) normalized() voiceState {
 
 const (
 	aloneTimeout       = 3 * time.Hour
-	recoveryGrace      = 2 * time.Minute
+	recoveryGrace      = time.Minute
 	directAloneTimeout = 5 * time.Minute
 	ringTimeout        = 30 * time.Second
 	alonePreviewEvery  = 55 * time.Second
@@ -93,7 +142,9 @@ type roomLeaveHandler func(conversationID string, s *session, empty bool)
 type rooms struct {
 	finish         roomFinisher
 	onLeave        roomLeaveHandler
+	announce       func(conversationID string)
 	mu             sync.Mutex
+	closed         bool
 	byID           map[string]*room
 	byConversation map[string]*room
 	byUser         map[string]*room
@@ -104,35 +155,11 @@ func newRooms(finish roomFinisher, onLeave roomLeaveHandler) *rooms {
 	return &rooms{
 		finish:         finish,
 		onLeave:        onLeave,
+		announce:       func(string) {},
 		byID:           make(map[string]*room),
 		byConversation: make(map[string]*room),
 		byUser:         make(map[string]*room),
 		recovering:     make(map[string]recoveredCall),
-	}
-}
-
-func (r *rooms) recover(calls []chat.OngoingCall, grace time.Duration) {
-	r.mu.Lock()
-	for _, call := range calls {
-		r.recovering[call.ConversationID] = recoveredCall{messageID: call.MessageID, startedAt: call.StartedAt, group: call.Group}
-	}
-	r.mu.Unlock()
-	time.AfterFunc(grace, r.expireRecovery)
-}
-
-func (r *rooms) expireRecovery() {
-	r.mu.Lock()
-	expired := r.recovering
-	r.recovering = make(map[string]recoveredCall)
-	r.mu.Unlock()
-
-	for conversationID, call := range expired {
-		elapsed := time.Since(call.startedAt)
-		if call.group || elapsed > ringTimeout {
-			r.finish(conversationID, call.messageID, "completed", elapsed)
-		} else {
-			r.finish(conversationID, call.messageID, "missed", 0)
-		}
 	}
 }
 
@@ -198,7 +225,7 @@ func (r *rooms) join(conversationID string, s *session, direct bool) (*room, boo
 	defer r.mu.Unlock()
 
 	userID := s.user.Id
-	if r.byUser[userID] != nil {
+	if r.closed || r.byUser[userID] != nil {
 		return nil, false, false
 	}
 
@@ -207,18 +234,7 @@ func (r *rooms) join(conversationID string, s *session, direct bool) (*room, boo
 	if created {
 		id := make([]byte, 16)
 		rand.Read(id)
-		current = &room{
-			id:             hex.EncodeToString(id),
-			conversationID: conversationID,
-			sessions:       make(map[*session]string),
-			ringing:        make(map[string]bool),
-			voice:          make(map[string]voiceState),
-			direct:         make(map[string]bool),
-			previews:       make(map[string]string),
-			forwarded:      make(map[string]time.Time),
-			startedAt:      time.Now(),
-			limit:          aloneTimeout,
-		}
+		current = newRoom(hex.EncodeToString(id), conversationID)
 		if call, ok := r.recovering[conversationID]; ok {
 			delete(r.recovering, conversationID)
 			current.startedAt = call.startedAt
@@ -232,8 +248,10 @@ func (r *rooms) join(conversationID string, s *session, direct bool) (*room, boo
 		r.byConversation[conversationID] = current
 	}
 
+	delete(current.absent, userID)
 	current.sessions[s] = userID
 	r.byUser[userID] = current
+	delete(current.direct, userID)
 	if direct {
 		current.direct[userID] = true
 	}
@@ -276,6 +294,7 @@ func (r *rooms) endPair(userID, otherID string) string {
 		return ""
 	}
 	clear(found.ringing)
+	clear(found.absent)
 	members := make([]*session, 0, len(found.sessions))
 	for s := range found.sessions {
 		members = append(members, s)
@@ -283,9 +302,15 @@ func (r *rooms) endPair(userID, otherID string) string {
 	for _, s := range members {
 		r.leaveLocked(found, s)
 	}
+	if len(members) == 0 {
+		r.removeLocked(found)
+	}
 	r.mu.Unlock()
 
 	if r.onLeave != nil {
+		if len(members) == 0 {
+			r.onLeave(found.conversationID, nil, true)
+		}
 		for index, s := range members {
 			r.onLeave(found.conversationID, s, index == len(members)-1)
 		}
@@ -362,41 +387,21 @@ func (r *rooms) leave(s *session) (string, bool) {
 }
 
 func (r *rooms) leaveLocked(found *room, s *session) bool {
-	delete(found.voice, found.sessions[s])
-	delete(found.direct, found.sessions[s])
-	delete(found.previews, found.sessions[s])
-	delete(found.forwarded, found.sessions[s])
+	found.forget(found.sessions[s])
 	delete(r.byUser, found.sessions[s])
 	delete(found.sessions, s)
-	empty := len(found.sessions) == 0
+	empty := found.empty()
 	if empty {
-		delete(r.byID, found.id)
-		delete(r.byConversation, found.conversationID)
-		if found.ringTimer != nil {
-			found.ringTimer.Stop()
-		}
+		r.removeLocked(found)
 	}
 	r.watchAlone(found)
 	return empty
 }
 
-func (r *rooms) stopAll() {
-	r.mu.Lock()
-	for _, current := range r.byID {
-		for _, userID := range current.sessions {
-			delete(r.byUser, userID)
-		}
-		if current.ringTimer != nil {
-			current.ringTimer.Stop()
-		}
-		if current.alone != nil {
-			current.alone.Stop()
-			current.alone = nil
-		}
-	}
-	clear(r.byID)
-	clear(r.byConversation)
-	r.mu.Unlock()
+func (r *rooms) removeLocked(found *room) {
+	delete(r.byID, found.id)
+	delete(r.byConversation, found.conversationID)
+	found.stopTimers()
 }
 
 func (r *rooms) finishIfEmpty(found *room, empty bool) {
@@ -505,10 +510,12 @@ func (r *rooms) ring(roomID string, userIDs []string, expired func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	current := r.byID[roomID]
-	if current == nil || len(userIDs) == 0 {
-		return
+	if current := r.byID[roomID]; current != nil {
+		r.ringLocked(current, userIDs, expired)
 	}
+}
+
+func (r *rooms) ringLocked(current *room, userIDs []string, expired func()) {
 	for _, userID := range userIDs {
 		if r.byUser[userID] != current {
 			current.ringing[userID] = true
@@ -519,7 +526,7 @@ func (r *rooms) ring(roomID string, userIDs []string, expired func()) {
 	}
 	current.ringTimer = time.AfterFunc(ringTimeout, func() {
 		r.mu.Lock()
-		pending := r.byID[roomID] == current && len(current.ringing) > 0
+		pending := r.byID[current.id] == current && len(current.ringing) > 0
 		clear(current.ringing)
 		r.mu.Unlock()
 		if pending {
@@ -529,7 +536,7 @@ func (r *rooms) ring(roomID string, userIDs []string, expired func()) {
 }
 
 func (r *rooms) watchAlone(current *room) {
-	if len(current.sessions) != 1 {
+	if len(current.sessions) != 1 || len(current.absent) > 0 {
 		if current.alone != nil {
 			current.alone.Stop()
 			current.alone = nil
@@ -545,7 +552,7 @@ func (r *rooms) watchAlone(current *room) {
 
 func (r *rooms) endAlone(current *room, timer *time.Timer) {
 	r.mu.Lock()
-	if r.byID[current.id] != current || current.alone != timer || len(current.sessions) != 1 {
+	if r.byID[current.id] != current || current.alone != timer || len(current.sessions) != 1 || len(current.absent) > 0 {
 		r.mu.Unlock()
 		return
 	}
@@ -677,14 +684,13 @@ func (r *rooms) state(conversationID string) *protocol.GroupCall {
 
 	current := r.byConversation[conversationID]
 	if current == nil {
+		if call, ok := r.recovering[conversationID]; ok {
+			return &protocol.GroupCall{StartedAt: timestamppb.New(call.startedAt)}
+		}
 		return nil
 	}
 
-	participants := make([]string, 0, len(current.sessions))
-	for _, id := range current.sessions {
-		participants = append(participants, id)
-	}
-	sort.Strings(participants)
+	participants := current.members()
 	ringing := make([]string, 0, len(current.ringing))
 	for id := range current.ringing {
 		ringing = append(ringing, id)

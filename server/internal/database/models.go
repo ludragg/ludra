@@ -20,6 +20,12 @@ type Block struct {
 	CreatedAt time.Time
 }
 
+type CallHandoff struct {
+	ID      bool
+	Data    []byte
+	SavedAt time.Time
+}
+
 type Conversation struct {
 	ID        string
 	CreatedAt time.Time
@@ -131,6 +137,20 @@ type Participant struct {
 	JoinedAt       time.Time
 }
 
+type ProfileGame struct {
+	UserID            string
+	Position          int16
+	AppID             string
+	Name              string
+	Art               string
+	ImageID           string
+	Image             []byte
+	PlaytimeMinutes   int64
+	AchievementsDone  int32
+	AchievementsTotal int32
+	CheckedAt         time.Time
+}
+
 type ProfileImage struct {
 	UserID    string
 	Kind      string
@@ -144,6 +164,21 @@ type Session struct {
 	TokenHash []byte
 	CreatedAt time.Time
 	ExpiresAt time.Time
+}
+
+type SteamLibrary struct {
+	UserID    string
+	Visible   bool
+	Games     []byte
+	CheckedAt time.Time
+}
+
+type SteamLink struct {
+	UserID      string
+	SteamID     string
+	PersonaName string
+	ProfileUrl  string
+	LinkedAt    time.Time
 }
 
 type User struct {

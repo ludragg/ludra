@@ -3,13 +3,14 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Area } from "@/helpers/crop";
 import { splitKey } from "@/helpers/files";
 import { t } from "@/i18n";
-import { ClientFrameSchema, type CodePurpose } from "@/protocol/ludra/v1/client_pb";
+import { ClientFrameSchema, type CodePurpose, type GameChoiceSchema } from "@/protocol/ludra/v1/client_pb";
 import {
   FileSignalKind,
   type CallSignal,
   type Conversation,
   type FileSignal,
   type Friend,
+  type GameEntry,
   type GroupCall,
   type Message,
   type MusicAction,
@@ -25,6 +26,7 @@ import {
 } from "@/protocol/ludra/v1/models_pb";
 import {
   ErrorCode,
+  GameLibraryStatus,
   ServerFrameSchema,
   type Connections,
   type GroupCallJoined,
@@ -351,6 +353,21 @@ export class Client {
     return profile!;
   }
 
+  async searchGames(query: string): Promise<{ games: GameEntry[]; status: GameLibraryStatus }> {
+    const reply = await this.#request({ case: "searchGames", value: { query } }, "gameResults");
+    return { games: reply.games, status: reply.status };
+  }
+
+  async setGames(games: MessageInitShape<typeof GameChoiceSchema>[]): Promise<Profile> {
+    const { profile } = await this.#request({ case: "setGameWall", value: { games } }, "profileData");
+    return profile!;
+  }
+
+  async getGameArt(id: string): Promise<string[]> {
+    const { art } = await this.#request({ case: "getGameArt", value: { id } }, "gameArtList");
+    return art;
+  }
+
   async uploadProfileImage(
     kind: ProfileImageKind,
     data: Uint8Array,
@@ -418,6 +435,18 @@ export class Client {
 
   disconnectGithub() {
     return this.#request({ case: "disconnectGithub", value: {} }, "connections");
+  }
+
+  connectSteam() {
+    return this.#request({ case: "connectSteam", value: {} }, "connections");
+  }
+
+  cancelSteam() {
+    return this.#request({ case: "cancelSteam", value: {} }, "connections");
+  }
+
+  disconnectSteam() {
+    return this.#request({ case: "disconnectSteam", value: {} }, "connections");
   }
 
   async sendSignal(callId: string, kind: SignalKind, payload: string, peerId: string) {

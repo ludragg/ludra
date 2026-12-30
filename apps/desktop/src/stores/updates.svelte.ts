@@ -1,18 +1,32 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { localReleases, parseReleases, type Release } from "@/changelog";
 import { changelogUrl } from "@/services/server";
+import { preferences } from "@/stores/preferences.svelte";
 
 type Phase = "idle" | "available" | "downloading" | "installing" | "failed";
 type View = "none" | "offer" | "notes";
 
 const seenKey = "ludra.version";
 const attemptKey = "ludra.updating";
+const enteredKey = "ludra.entered";
 const checkEvery = 5 * 60 * 1000;
 const offerWindow = 2 * 60 * 1000;
 const notesTimeout = 8000;
-const previews = ["optional", "mandatory", "downloading", "installing", "failed", "stuck", "strip", "after", "none"];
+const previews = [
+  "optional",
+  "opening",
+  "mandatory",
+  "downloading",
+  "installing",
+  "failed",
+  "stuck",
+  "strip",
+  "after",
+  "none",
+];
 
 class UpdateStore {
   phase = $state<Phase>("idle");
@@ -25,6 +39,7 @@ class UpdateStore {
   release = $state<Release | null>(null);
   view = $state<View>("none");
   stuck = $state(false);
+  atOpening = $state(false);
   readonly resumed = takeAttempt();
 
   #update: Update | null = null;
@@ -32,6 +47,7 @@ class UpdateStore {
   #started = false;
   #startedAt = Date.now();
   #offered = false;
+  #entered = hasEntered();
   #notesFrom: View = "none";
   #checking: Promise<void> | null = null;
   #previewing = -1;
@@ -39,6 +55,10 @@ class UpdateStore {
 
   get strip(): boolean {
     return this.phase === "available" && !this.mandatory && this.view === "none";
+  }
+
+  get skippable(): boolean {
+    return !this.mandatory && (!this.atOpening || this.phase === "failed" || this.stuck);
   }
 
   async start() {
@@ -75,8 +95,17 @@ class UpdateStore {
   }
 
   async #fetch() {
-    const update = await check().catch(() => null);
-    if (!update || (update.version === this.version && this.#update)) {
+    let update: Update | null;
+    try {
+      update = await check();
+    } catch {
+      return;
+    }
+    if (!update) {
+      this.#enter();
+      return;
+    }
+    if (update.version === this.version && this.#update) {
       return;
     }
     this.#current ||= await getVersion().catch(() => "");
@@ -92,8 +121,19 @@ class UpdateStore {
     this.#offer();
   }
 
+  #enter() {
+    this.#entered = true;
+    this.atOpening = false;
+    rememberEntered();
+  }
+
   #offer() {
-    if (this.mandatory || this.stuck) {
+    if (!this.#entered && Date.now() - this.#startedAt < offerWindow) {
+      this.atOpening = true;
+    } else if (!this.atOpening) {
+      this.#enter();
+    }
+    if (this.mandatory || this.stuck || this.atOpening) {
       this.view = "offer";
     } else if (!this.#offered && Date.now() - this.#startedAt < offerWindow) {
       this.view = "offer";
@@ -102,7 +142,8 @@ class UpdateStore {
   }
 
   skip() {
-    if (!this.mandatory && this.phase !== "downloading" && this.phase !== "installing") {
+    if (this.skippable && this.phase !== "downloading" && this.phase !== "installing") {
+      this.#enter();
       if (this.phase === "failed") {
         this.phase = "available";
       }
@@ -134,19 +175,23 @@ class UpdateStore {
     this.received = 0;
     this.total = 0;
     try {
-      await update.downloadAndInstall((event) => {
+      await update.download((event) => {
         if (event.event === "Started") {
           this.total = event.data.contentLength ?? 0;
         } else if (event.event === "Progress") {
           this.received += event.data.chunkLength;
           this.progress = this.total ? Math.min(100, Math.round((this.received / this.total) * 100)) : 0;
-        } else {
-          this.phase = "installing";
-          rememberAttempt(update.version);
         }
       });
+      this.phase = "installing";
+      rememberAttempt(update.version);
+      await invoke("update_window", { language: preferences.values.language, alert: this.mandatory }).catch(
+        () => undefined,
+      );
+      await update.install();
       await relaunch();
     } catch {
+      invoke("update_window_close").catch(() => undefined);
       forgetAttempt();
       this.phase = "failed";
     }
@@ -186,6 +231,7 @@ class UpdateStore {
     this.view = "none";
     this.mandatory = false;
     this.stuck = false;
+    this.atOpening = false;
     this.upcoming = null;
     this.release = null;
     if (!kind || !sample || kind === "none") {
@@ -199,6 +245,7 @@ class UpdateStore {
     this.upcoming = sample;
     this.mandatory = kind === "mandatory";
     this.stuck = kind === "stuck";
+    this.atOpening = kind === "opening";
     this.phase = kind === "downloading" || kind === "installing" || kind === "failed" ? kind : "available";
     this.progress = 64;
     this.received = 12.4 * 1024 * 1024;
@@ -287,6 +334,22 @@ function rememberAttempt(version: string) {
 function forgetAttempt() {
   try {
     localStorage.removeItem(attemptKey);
+  } catch {
+    return;
+  }
+}
+
+function hasEntered(): boolean {
+  try {
+    return sessionStorage.getItem(enteredKey) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberEntered() {
+  try {
+    sessionStorage.setItem(enteredKey, "1");
   } catch {
     return;
   }

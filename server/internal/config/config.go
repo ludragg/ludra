@@ -10,34 +10,40 @@ import (
 )
 
 type Config struct {
-	Addr        string
-	DatabaseURL string
-	Origins     []string
-	Proxies     []netip.Prefix
-	UpdatesRepo string
-	KlipyKey    string
-	YouTubeKey  string
-	TwitchID    string
-	TwitchKey   string
-	GitHubID    string
-	GitHubRepo  string
-	Mail        mail.Config
-	Turn        voice.Config
+	Addr         string
+	DatabaseURL  string
+	Origins      []string
+	Proxies      []netip.Prefix
+	UpdatesRepo  string
+	KlipyKey     string
+	YouTubeKey   string
+	TwitchID     string
+	TwitchKey    string
+	GitHubID     string
+	GitHubRepo   string
+	SteamKey     string
+	PublicURL    string
+	SteamGridKey string
+	Mail         mail.Config
+	Turn         voice.Config
 }
 
 func Load() Config {
 	return Config{
-		Addr:        env("LUDRA_ADDR", "127.0.0.1:8080"),
-		DatabaseURL: env("LUDRA_DATABASE_URL", "postgres://ludra:ludra@localhost:5433/ludra?sslmode=disable"),
-		Origins:     strings.Split(env("LUDRA_ORIGINS", "localhost,localhost:*,tauri.localhost"), ","),
-		Proxies:     prefixes(env("LUDRA_TRUSTED_PROXIES", "")),
-		UpdatesRepo: env("LUDRA_UPDATES_REPO", "ludragg/ludra"),
-		KlipyKey:    env("LUDRA_KLIPY_KEY", ""),
-		YouTubeKey:  env("LUDRA_YOUTUBE_KEY", ""),
-		TwitchID:    env("LUDRA_TWITCH_CLIENT_ID", ""),
-		TwitchKey:   env("LUDRA_TWITCH_CLIENT_SECRET", ""),
-		GitHubID:    env("LUDRA_GITHUB_CLIENT_ID", ""),
-		GitHubRepo:  env("LUDRA_GITHUB_REPO", "ludragg/ludra"),
+		Addr:         env("LUDRA_ADDR", "127.0.0.1:8080"),
+		DatabaseURL:  env("LUDRA_DATABASE_URL", "postgres://ludra:ludra@localhost:5433/ludra?sslmode=disable"),
+		Origins:      strings.Split(env("LUDRA_ORIGINS", "localhost,localhost:*,tauri.localhost"), ","),
+		Proxies:      prefixes(env("LUDRA_TRUSTED_PROXIES", "")),
+		UpdatesRepo:  env("LUDRA_UPDATES_REPO", "ludragg/ludra"),
+		KlipyKey:     env("LUDRA_KLIPY_KEY", ""),
+		YouTubeKey:   env("LUDRA_YOUTUBE_KEY", ""),
+		TwitchID:     env("LUDRA_TWITCH_CLIENT_ID", ""),
+		TwitchKey:    env("LUDRA_TWITCH_CLIENT_SECRET", ""),
+		GitHubID:     env("LUDRA_GITHUB_CLIENT_ID", ""),
+		GitHubRepo:   env("LUDRA_GITHUB_REPO", "ludragg/ludra"),
+		SteamKey:     strings.TrimSpace(env("LUDRA_STEAM_KEY", "")),
+		SteamGridKey: strings.TrimSpace(env("LUDRA_STEAMGRIDDB_KEY", "")),
+		PublicURL:    strings.TrimRight(strings.TrimSpace(env("LUDRA_PUBLIC_URL", "")), "/"),
 		Mail: mail.Config{
 			Host:     env("LUDRA_SMTP_HOST", ""),
 			Port:     env("LUDRA_SMTP_PORT", "587"),

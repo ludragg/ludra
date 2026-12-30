@@ -74,10 +74,6 @@
   }
 
   @container (min-width: 598px) {
-    .settings-account__card {
-      margin-bottom: -56px;
-    }
-
     .settings-account__security {
       margin-top: 28px;
     }

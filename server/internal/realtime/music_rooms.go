@@ -465,16 +465,6 @@ func (m *musicRooms) leave(conversationID string, s *session, roomEmpty bool) (*
 	return m.snapshotLocked(room), true
 }
 
-func (m *musicRooms) clearAll() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	for _, room := range m.rooms {
-		m.stopTimersLocked(room)
-	}
-	clear(m.rooms)
-}
-
 func (m *musicRooms) ensureLocked(conversationID string) *musicRoom {
 	if existing := m.rooms[conversationID]; existing != nil {
 		return existing

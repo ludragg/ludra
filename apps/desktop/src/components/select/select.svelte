@@ -47,7 +47,12 @@
     const focused = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const selected = options.findIndex((option) => option.value === value);
     const next = focused === -1 ? Math.max(selected, 0) : (focused + step + buttons.length) % buttons.length;
-    buttons[next]?.focus();
+    buttons[next]?.focus({ preventScroll: true });
+  }
+
+  function showWhole(list: HTMLElement) {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollIntoView({ block: "nearest", behavior: still ? "instant" : "smooth" });
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -113,7 +118,7 @@
     </button>
 
     {#if open}
-      <div class="select__list" role="listbox" aria-labelledby="{id}-label">
+      <div class="select__list" role="listbox" aria-labelledby="{id}-label" {@attach showWhole}>
         {#each options as option (option.value)}
           <button
             type="button"
@@ -248,6 +253,7 @@
     border: 1px solid var(--border-color);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     z-index: 1;
+    scroll-margin-block: 16px;
   }
 
   .select__option {

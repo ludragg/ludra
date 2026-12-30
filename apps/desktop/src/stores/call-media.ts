@@ -11,6 +11,12 @@ function joined(conversationId: string) {
   }
 }
 
+function resumed(conversationId: string) {
+  for (const room of rooms) {
+    room.resumedCall(conversationId);
+  }
+}
+
 function left() {
   for (const room of rooms) {
     room.leaveCall();
@@ -25,6 +31,13 @@ export function attachCallMedia(client: Client) {
   video.onPopupOpen = () => music.closePopup();
   groupCall.onJoin = joined;
   groupCall.onLeave = left;
+  groupCall.onResume = resumed;
+}
+
+export function suspendCallMedia() {
+  for (const room of rooms) {
+    room.suspend();
+  }
 }
 
 export function detachCallMedia() {

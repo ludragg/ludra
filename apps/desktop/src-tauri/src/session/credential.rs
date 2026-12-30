@@ -7,10 +7,6 @@ use windows::core::{HSTRING, PWSTR, Result};
 
 const USER_NAME: &str = "Ludra";
 
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(Some(0)).collect()
-}
-
 fn not_found(error: &windows::core::Error) -> bool {
     error.code() == ERROR_NOT_FOUND.to_hresult()
 }
@@ -39,15 +35,15 @@ pub fn read(target: &str) -> Result<Option<Vec<u8>>> {
 }
 
 pub fn write(target: &str, secret: &[u8]) -> Result<()> {
-    let mut target = wide(target);
-    let mut user = wide(USER_NAME);
+    let target = HSTRING::from(target);
+    let user = HSTRING::from(USER_NAME);
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
-        TargetName: PWSTR(target.as_mut_ptr()),
+        TargetName: PWSTR(target.as_ptr().cast_mut()),
         CredentialBlobSize: secret.len() as u32,
         CredentialBlob: secret.as_ptr() as *mut u8,
         Persist: CRED_PERSIST_LOCAL_MACHINE,
-        UserName: PWSTR(user.as_mut_ptr()),
+        UserName: PWSTR(user.as_ptr().cast_mut()),
         ..Default::default()
     };
     unsafe { CredWriteW(&credential, 0) }

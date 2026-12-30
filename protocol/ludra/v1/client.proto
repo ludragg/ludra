@@ -81,6 +81,12 @@ message ClientFrame {
     MusicLyrics music_lyrics = 79;
     MusicAddList music_add_list = 80;
     MusicHistory music_history = 81;
+    ConnectSteam connect_steam = 82;
+    CancelSteam cancel_steam = 83;
+    DisconnectSteam disconnect_steam = 84;
+    SearchGames search_games = 85;
+    SetGameWall set_game_wall = 86;
+    GetGameArt get_game_art = 87;
   }
   reserved 24, 25, 26, 58;
 }
@@ -182,6 +188,29 @@ message ConnectGitHub {}
 message CancelGitHub {}
 
 message DisconnectGitHub {}
+
+message ConnectSteam {}
+
+message CancelSteam {}
+
+message DisconnectSteam {}
+
+message SearchGames {
+  string query = 1;
+}
+
+message SetGameWall {
+  repeated GameChoice games = 1;
+}
+
+message GameChoice {
+  string id = 1;
+  string art = 2;
+}
+
+message GetGameArt {
+  string id = 1;
+}
 
 message StartEmailChange {
   string email = 1;

@@ -33,8 +33,9 @@ async function assign(target: object, sink: Sink) {
   await (target as SinkTarget).setSinkId?.(sink);
 }
 
-export async function detach(context: AudioContext) {
-  await assign(context, { type: "none" }).catch(() => undefined);
+export function silentContext(sampleRate: number): AudioContext {
+  const options: AudioContextOptions & { sinkId: Sink } = { sampleRate, sinkId: { type: "none" } };
+  return new AudioContext(options);
 }
 
 export async function route(target: object, deviceId: string, reopen = false) {

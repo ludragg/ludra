@@ -6,7 +6,13 @@ on:
     paths:
       - apps/desktop/src-tauri/Cargo.lock
       - apps/desktop/src-tauri/Cargo.toml
+      - apps/desktop/src-tauri/obs-plugin/Cargo.lock
+      - apps/desktop/src-tauri/obs-plugin/Cargo.toml
+      - apps/installer/Cargo.lock
+      - apps/installer/Cargo.toml
       - .github/workflows/cache.yml
+  schedule:
+    - cron: "0 6 * * 2,5"
   workflow_dispatch:
 
 permissions:
@@ -35,12 +41,23 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/desktop/src-tauri/obs-plugin
+            apps/installer -> shared
           shared-key: release
 
       - name: Install
         working-directory: apps/desktop
         run: npm ci --ignore-scripts
+
+      - name: Build the OBS plugin
+        working-directory: apps/desktop/src-tauri/obs-plugin
+        run: cargo build --release --locked
+
+      - name: Build setup
+        working-directory: apps/installer
+        run: cargo build --release --locked
 
       - name: Build
         working-directory: apps/desktop

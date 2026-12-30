@@ -86,7 +86,7 @@
           <Button onclick={() => updates.install()} {@attach (button) => button.focus()}>
             {updates.phase === "failed" ? t("updates.retry") : t("updates.install")}
           </Button>
-          {#if !updates.mandatory}
+          {#if updates.skippable}
             <Button theme="outline" onclick={() => updates.skip()}>{t("updates.later")}</Button>
           {/if}
         </div>

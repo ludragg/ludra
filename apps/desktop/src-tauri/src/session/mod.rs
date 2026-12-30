@@ -14,6 +14,10 @@ fn main_window(webview: &Webview) -> Result<(), String> {
     }
 }
 
+fn message(error: windows::core::Error) -> String {
+    error.to_string()
+}
+
 fn valid(token: &str) -> bool {
     !token.is_empty()
         && token.len() <= MAX_TOKEN
@@ -36,7 +40,7 @@ fn target(app: &AppHandle) -> String {
 #[tauri::command]
 pub fn session_token_read(app: AppHandle, webview: Webview) -> Result<Option<String>, String> {
     main_window(&webview)?;
-    let Some(secret) = credential::read(&target(&app)).map_err(|error| error.to_string())? else {
+    let Some(secret) = credential::read(&target(&app)).map_err(message)? else {
         return Ok(None);
     };
     Ok(String::from_utf8(secret).ok().filter(|token| valid(token)))
@@ -48,13 +52,13 @@ pub fn session_token_save(app: AppHandle, webview: Webview, token: String) -> Re
     if !valid(&token) {
         return Err("invalid token".into());
     }
-    credential::write(&target(&app), token.as_bytes()).map_err(|error| error.to_string())
+    credential::write(&target(&app), token.as_bytes()).map_err(message)
 }
 
 #[tauri::command]
 pub fn session_token_clear(app: AppHandle, webview: Webview) -> Result<(), String> {
     main_window(&webview)?;
-    credential::delete(&target(&app)).map_err(|error| error.to_string())
+    credential::delete(&target(&app)).map_err(message)
 }
 
 #[cfg(test)]

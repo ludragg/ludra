@@ -7,6 +7,7 @@ type Anchor = { element: Element | null; left: number; right: number; top: numbe
 
 class ProfileStore {
   open = $state<{ person: Person; anchor: Anchor } | null>(null);
+  gamesFor = $state<Person | null>(null);
   loaded = $state<Record<string, Profile>>({});
   failed = $state<string | null>(null);
 
@@ -25,6 +26,19 @@ class ProfileStore {
 
   showAt(person: Person, x: number, y: number) {
     this.#show(person, { element: null, left: x, right: x, top: y });
+  }
+
+  openGames(person: Person) {
+    if (!person.id || person.username === "?") {
+      return;
+    }
+    this.open = null;
+    this.gamesFor = person;
+    void this.refresh(person.id);
+  }
+
+  closeGames() {
+    this.gamesFor = null;
   }
 
   close() {
@@ -46,6 +60,7 @@ class ProfileStore {
 
   reset() {
     this.open = null;
+    this.gamesFor = null;
     this.loaded = {};
     this.failed = null;
   }

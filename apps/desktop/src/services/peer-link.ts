@@ -98,6 +98,7 @@ export class PeerLink {
   #cameraIds = new Set<string>();
   #cameraSender: RTCRtpSender | null = null;
   #cameraWanted = true;
+  #cameraTuning: Promise<void> = Promise.resolve();
   #screenSenders: RTCRtpSender[] = [];
   #senderKinds = new Map<RTCRtpSender, string>();
   #screenQuality: ScreenQuality | null = null;
@@ -116,6 +117,7 @@ export class PeerLink {
   #switchTimer: number | undefined;
   #makingOffer = false;
   #ignoreOffer = false;
+  #retired = false;
 
   constructor(iceServers: IceServer[], track: MediaStreamTrack, polite: boolean, direct: boolean) {
     this.#polite = polite;
@@ -158,8 +160,23 @@ export class PeerLink {
     return !!current && !!incoming && current !== incoming;
   }
 
+  get retired(): boolean {
+    return this.#retired;
+  }
+
+  retire() {
+    this.#retired = true;
+    this.onSignal = () => {};
+    this.onConnected = () => {};
+    this.onFailed = () => {};
+    this.onLatency = () => {};
+    this.onScreen = () => {};
+    this.onCamera = () => {};
+    this.onStatus = () => {};
+  }
+
   setDirect(direct: boolean, restart: boolean) {
-    if (direct === this.#direct) {
+    if (this.#retired || direct === this.#direct) {
       return;
     }
     this.#direct = direct;
@@ -337,7 +354,7 @@ export class PeerLink {
     if (this.#cameraSender) {
       await this.#cameraSender.replaceTrack(track).catch(() => undefined);
       if (track) {
-        await this.#tuneCamera(this.#cameraSender, track);
+        await this.#tuneCamera();
       }
       return;
     }
@@ -354,27 +371,21 @@ export class PeerLink {
 
   async setCameraWanted(wanted: boolean) {
     this.#cameraWanted = wanted;
-    const sender = this.#cameraSender;
-    if (!sender) {
-      return;
-    }
-    const parameters = sender.getParameters();
-    const [encoding] = parameters.encodings ?? [];
-    if (!encoding || encoding.active === wanted) {
-      return;
-    }
-    encoding.active = wanted;
-    await sender.setParameters(parameters).catch(() => undefined);
+    await this.#tuneCamera();
   }
 
-  async #tuneCamera(sender: RTCRtpSender, track: MediaStreamTrack) {
-    const parameters = sender.getParameters();
-    const [encoding] = parameters.encodings ?? [];
-    if (!encoding) {
-      return;
-    }
-    Object.assign(encoding, cameraEncoding(track));
-    await sender.setParameters(parameters).catch(() => undefined);
+  #tuneCamera(): Promise<void> {
+    this.#cameraTuning = this.#cameraTuning.then(async () => {
+      const sender = this.#cameraSender;
+      const parameters = sender?.getParameters();
+      const encoding = parameters?.encodings?.[0];
+      if (!sender || !parameters || !encoding) {
+        return;
+      }
+      Object.assign(encoding, sender.track ? cameraEncoding(sender.track) : {}, { active: this.#cameraWanted });
+      await sender.setParameters(parameters).catch(() => undefined);
+    });
+    return this.#cameraTuning;
   }
 
   setRemoteCamera(streamId: string) {

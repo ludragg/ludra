@@ -59,6 +59,9 @@ export type VoiceSnapshot = {
 };
 
 const ringTimeout = 30_000;
+const resumeAttempts = 4;
+const resumeRetryDelay = 2000;
+const staleViewerAfter = 60_000;
 const alonePreviewEvery = 60_000;
 
 class GroupCallStore {
@@ -88,6 +91,7 @@ class GroupCallStore {
   nameOf: (userId: string) => string = () => "";
   onJoin: (conversationId: string) => void = () => {};
   onLeave: () => void = () => {};
+  onResume: (conversationId: string) => void = () => {};
 
   #client: Client | null = null;
   #room: VoiceRoom | null = null;
@@ -107,6 +111,10 @@ class GroupCallStore {
   #iceServers: IceServer[] = [];
   #shareQuality: ScreenQuality | null = null;
   #viewers = new Set<string>();
+  #staleViewers = new Set<string>();
+  #staleTimer: number | undefined;
+  #rewatch = new Set<string>();
+  #suspended = false;
   #preview: string | null = null;
   #previewSentAt = 0;
   #pendingWatch: string | null = null;
@@ -144,7 +152,7 @@ class GroupCallStore {
   }
 
   snapshot(): VoiceSnapshot | null {
-    if (!this.current) {
+    if (!this.current || this.#resumable()) {
       return null;
     }
     return {
@@ -163,6 +171,96 @@ class GroupCallStore {
     this.deafened = snapshot.deafened;
     this.#mutedBeforeDeafen = snapshot.mutedBeforeDeafen;
     await this.join(snapshot.conversationId, selfId);
+  }
+
+  suspend(): boolean {
+    if (!this.#resumable()) {
+      return false;
+    }
+    this.#suspended = true;
+    this.#dismiss();
+    this.#stopCalling();
+    this.#client = null;
+    this.#latest.clear();
+    this.outsidePreviews = {};
+    this.#room?.retire();
+    return true;
+  }
+
+  #resumable(): boolean {
+    return !!this.current && !!this.#room && !this.joining;
+  }
+
+  async resume() {
+    const client = this.#client;
+    const current = this.current;
+    const room = this.#room;
+    if (!client || !current || !room || !this.#suspended) {
+      return;
+    }
+    const stale = () => this.#client !== client || this.#room !== room;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const joined = await client.joinGroupCall(current.conversationId, this.#direct);
+        if (stale()) {
+          return;
+        }
+        this.#reopen(current, room, joined);
+        await trust.prepare(joined.participantIds).catch(() => undefined);
+        for (const peerId of joined.participantIds) {
+          if (stale()) {
+            return;
+          }
+          await room.connect(peerId);
+        }
+        return;
+      } catch (cause) {
+        if (stale()) {
+          return;
+        }
+        if (attempt >= resumeAttempts || !this.#suspended) {
+          this.#showError(describe(cause));
+          await this.leave();
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, resumeRetryDelay));
+        if (stale()) {
+          return;
+        }
+      }
+    }
+  }
+
+  #reopen(current: GroupCurrent, room: VoiceRoom, joined: { callId: string; iceServers: IceServer[] }) {
+    this.#suspended = false;
+    current.id = joined.callId;
+    this.#iceServers = joined.iceServers;
+    room.renew(joined.iceServers);
+    this.#linked.clear();
+    this.#incoming.clear();
+    this.#outgoing.clear();
+    this.#rewatch.clear();
+    if (this.watchingId) {
+      this.#rewatch.add(this.watchingId);
+    }
+    this.#staleViewers = new Set(this.#viewers);
+    this.#dropStaleViewers();
+    const latest = this.#latest.get(current.conversationId);
+    if (latest) {
+      this.update(current.conversationId, latest);
+    }
+    this.#shareState();
+    this.onResume(current.conversationId);
+  }
+
+  #dropStaleViewers() {
+    window.clearTimeout(this.#staleTimer);
+    this.#staleTimer = window.setTimeout(() => {
+      for (const viewer of [...this.#staleViewers]) {
+        this.#staleViewers.delete(viewer);
+        this.#setViewer(viewer, false);
+      }
+    }, staleViewerAfter);
   }
 
   async joinWatching(conversationId: string, selfId: string, peerId: string) {
@@ -195,7 +293,6 @@ class GroupCallStore {
       this.#dismiss();
       this.#direct = preferences.values.directCalls;
       const joined = await this.#client.joinGroupCall(conversationId, this.#direct);
-      await trust.prepare(joined.participantIds);
       this.#iceServers = joined.iceServers;
       room = new VoiceRoom(joined.iceServers, selfId);
       room.directWith = (peerId) =>
@@ -213,7 +310,7 @@ class GroupCallStore {
       this.onJoin(conversationId);
       this.#wire(room);
       this.#started = room.start();
-      await this.#started;
+      await Promise.all([this.#started, trust.prepare(joined.participantIds)]);
       room.setMuted(this.muted);
       room.setDeafened(this.deafened);
       if (this.muted || this.deafened) {
@@ -306,7 +403,7 @@ class GroupCallStore {
     }
 
     const current = this.current;
-    if (!current || current.conversationId !== conversationId) {
+    if (!current || current.conversationId !== conversationId || this.#suspended) {
       return;
     }
     if (!call) {
@@ -518,6 +615,17 @@ class GroupCallStore {
       this.#shareState();
       this.#sendPreview();
       this.#watchPending(peerId);
+      this.#watchAgain(peerId);
+    };
+    room.onPeerReplaced = (peerId) => {
+      this.#linked.delete(peerId);
+      if (this.watchingId === peerId) {
+        this.#rewatch.add(peerId);
+      }
+      if (this.#viewers.has(peerId)) {
+        this.#staleViewers.add(peerId);
+        this.#dropStaleViewers();
+      }
     };
     room.onPeerFailed = (peerId) => {
       room.remove(peerId);
@@ -562,7 +670,10 @@ class GroupCallStore {
         this.#redirectStream(signal.peerId);
       }
       room.setRemoteCamera(signal.peerId, message.camera ?? "");
-      room.setCameraWanted(signal.peerId, message.seeing !== false);
+      room.setCameraWanted(signal.peerId, message.seesCameras !== false);
+      if (!message.camera && !room.camera(signal.peerId)) {
+        this.#dropCamera(signal.peerId);
+      }
       this.states[signal.peerId] = {
         muted: message.muted,
         deafened: message.deafened,
@@ -614,6 +725,14 @@ class GroupCallStore {
     });
     this.#incoming.set(peerId, next);
     await next;
+  }
+
+  #dropCamera(peerId: string) {
+    if (this.cameras[peerId]) {
+      const next = { ...this.cameras };
+      delete next[peerId];
+      this.cameras = next;
+    }
   }
 
   #apply(muted: boolean, deafened: boolean) {
@@ -672,7 +791,7 @@ class GroupCallStore {
       direct: this.#direct,
       viewers,
       camera: this.camera ? cameraCarrier.id : "",
-      seeing: this.#seeing(),
+      seesCameras: this.#seeing(),
     });
     this.#client?.sendSignal(current.id, SignalKind.STATE, payload, "*").catch(() => undefined);
   }
@@ -864,6 +983,7 @@ class GroupCallStore {
       this.#viewersChanged();
       await this.#serve(peerId);
     } else if (this.#viewers.delete(peerId)) {
+      this.#staleViewers.delete(peerId);
       playCue("viewerLeave");
       this.#sender?.remove(peerId);
       this.#syncCapture();
@@ -877,7 +997,7 @@ class GroupCallStore {
     sender.onBroken = () => this.#encoderFailed();
     sender.onSignal = (peerId, kind, payload) => this.#send(peerId, kind, payload);
     sender.onFallback = (peerId) => {
-      if (this.#viewerLocked(peerId)) {
+      if (this.#suspended || this.#viewerLocked(peerId)) {
         return;
       }
       this.#room?.setScreen(peerId, this.#share, this.#shareQuality).catch(() => undefined);
@@ -898,6 +1018,9 @@ class GroupCallStore {
     const sender = this.#sender;
     if (!room || !share || !sender || this.#viewerLocked(peerId)) {
       return;
+    }
+    if (this.#staleViewers.delete(peerId)) {
+      sender.remove(peerId);
     }
     const native = sender.has(peerId) || (await sender.add(peerId, this.#iceServers, room.directWith(peerId)));
     if (this.#share !== share || !this.#viewers.has(peerId)) {
@@ -994,6 +1117,13 @@ class GroupCallStore {
     }
   }
 
+  #watchAgain(peerId: string) {
+    const current = this.current;
+    if (current && this.#rewatch.delete(peerId) && this.watchingId === peerId) {
+      this.#client?.sendSignal(current.id, SignalKind.STATE, watchMessage(true), peerId).catch(() => undefined);
+    }
+  }
+
   #outsidePreview(conversationId: string, userId: string, image: string) {
     if (!validPreview(image)) {
       return;
@@ -1021,6 +1151,9 @@ class GroupCallStore {
     this.#incoming.delete(peerId);
     delete this.states[peerId];
     delete this.previews[peerId];
+    this.#dropCamera(peerId);
+    this.#rewatch.delete(peerId);
+    this.#staleViewers.delete(peerId);
     if (this.#viewers.delete(peerId)) {
       this.#sender?.remove(peerId);
       this.#syncCapture();
@@ -1063,6 +1196,10 @@ class GroupCallStore {
   }
 
   #finish() {
+    this.#suspended = false;
+    window.clearTimeout(this.#staleTimer);
+    this.#staleViewers.clear();
+    this.#rewatch.clear();
     this.#beforeTest = null;
     this.#stopCalling();
     this.stopShare(false);

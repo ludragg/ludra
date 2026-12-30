@@ -30,6 +30,11 @@ if (!signature) {
 }
 
 const { version } = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
+if (!url.pathname.includes(`/v${version}/`)) {
+  console.error(`The installer URL does not belong to v${version}`);
+  process.exit(1);
+}
+
 const platform = { signature, url: url.href };
 
 const manifest = {

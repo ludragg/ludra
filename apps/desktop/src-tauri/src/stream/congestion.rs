@@ -25,12 +25,26 @@ const RESCUED_QUEUE: f64 = 0.1;
 const RESCUED_FOR: Duration = Duration::from_millis(500);
 const RESCUED_REST: Duration = Duration::from_secs(1);
 const RESCUE_CALM: Duration = Duration::from_secs(10);
+const TRIAL_SHARE: f64 = 0.5;
+const TRIAL_SETTLE: Duration = Duration::from_millis(500);
+const TRIAL_FOR: Duration = Duration::from_millis(2500);
+const TRIAL_REST: Duration = Duration::from_secs(10);
+const NATURAL_LOSS: f64 = 0.1;
+const NATURAL_SPREAD: f64 = 1.5;
 
 #[derive(Clone, Copy)]
 struct Episode {
     latest: Instant,
     from: f64,
     starved: bool,
+    packets: usize,
+    lost: usize,
+}
+
+struct Trial {
+    since: Instant,
+    from: f64,
+    loss: f64,
     packets: usize,
     lost: usize,
 }
@@ -54,6 +68,9 @@ pub struct Estimator {
     delays: VecDeque<(Instant, f64)>,
     episode: Option<Episode>,
     cut: Option<Instant>,
+    trial: Option<Trial>,
+    tried: Option<Instant>,
+    natural: f64,
     target: Arc<AtomicU32>,
 }
 
@@ -75,6 +92,9 @@ impl Estimator {
             delays: VecDeque::new(),
             episode: None,
             cut: None,
+            trial: None,
+            tried: None,
+            natural: 0.0,
             target,
         }
     }
@@ -149,26 +169,88 @@ impl Estimator {
         self.minimum < self.floor
     }
 
-    fn overloaded(&self, reports: &[PacketReport]) -> bool {
-        let (loss, queue) = if self.rescued() {
-            (RESCUED_LOSS, RESCUED_QUEUE)
-        } else {
-            (STRAIN_LOSS, STRAIN_QUEUE)
-        };
+    fn loss(&self) -> f64 {
+        if self.packets.len() < STRAIN_SAMPLE {
+            return 0.0;
+        }
         let lost = self.packets.iter().filter(|packet| !packet.arrived).count();
-        let lossy =
-            self.packets.len() >= STRAIN_SAMPLE && lost as f64 > self.packets.len() as f64 * loss;
-        lossy || self.queue(reports).is_some_and(|delay| delay > queue)
+        lost as f64 / self.packets.len() as f64
     }
 
-    fn restart(&mut self, now: Instant) {
-        let bitrate = (self.rate(true) * BACKOFF).min(self.current());
+    fn lossy(&self) -> bool {
+        let limit = if self.rescued() {
+            RESCUED_LOSS
+        } else {
+            STRAIN_LOSS
+        };
+        let natural = if self.natural > 0.0 {
+            self.natural * NATURAL_SPREAD + CLEAN_LOSS
+        } else {
+            0.0
+        };
+        self.loss() > natural.max(limit)
+    }
+
+    fn overloaded(&self, reports: &[PacketReport]) -> bool {
+        let limit = if self.rescued() {
+            RESCUED_QUEUE
+        } else {
+            STRAIN_QUEUE
+        };
+        self.lossy() || self.queue(reports).is_some_and(|delay| delay > limit)
+    }
+
+    fn try_less(&mut self, now: Instant) {
+        self.trial = Some(Trial {
+            since: now,
+            from: self.current(),
+            loss: self.loss(),
+            packets: 0,
+            lost: 0,
+        });
+        self.tried = Some(now);
+        self.minimum = self.rescue;
+        self.restart(now, TRIAL_SHARE);
+    }
+
+    fn judge(&mut self, now: Instant, reports: &[PacketReport]) -> bool {
+        let Some(mut trial) = self.trial.take() else {
+            return false;
+        };
+        for report in reports {
+            if report.departure.saturating_duration_since(trial.since) >= TRIAL_SETTLE {
+                trial.packets += 1;
+                trial.lost += usize::from(!report.arrived);
+            }
+        }
+        if now.duration_since(trial.since) < TRIAL_FOR || trial.packets < STRAIN_SAMPLE {
+            self.trial = Some(trial);
+            return true;
+        }
+        let loss = trial.lost as f64 / trial.packets as f64;
+        self.natural = loss.min(NATURAL_LOSS);
+        self.strained = None;
+        self.calm = None;
+        if loss < trial.loss * TRIAL_SHARE || self.queued(reports) {
+            return true;
+        }
+        self.minimum = self.floor;
+        self.inner = Gcc::new(trial.from, self.minimum, self.maximum);
+        self.packets.clear();
+        true
+    }
+
+    fn restart(&mut self, now: Instant, share: f64) {
+        let bitrate = (self.rate(true) * share).min(self.current());
         self.inner = Gcc::new(bitrate, self.minimum, self.maximum);
         self.cut = Some(now);
         self.episode = None;
     }
 
     fn guard(&mut self, now: Instant, reports: &[PacketReport]) -> bool {
+        if self.judge(now, reports) {
+            return true;
+        }
         if self.overloaded(reports) {
             self.calm = None;
             let (wait, rest) = if self.rescued() {
@@ -181,8 +263,15 @@ impl Estimator {
             if now.duration_since(since) < wait || !rested {
                 return false;
             }
+            let untried = self
+                .tried
+                .is_none_or(|tried| now.duration_since(tried) >= TRIAL_REST);
+            if untried && self.lossy() {
+                self.try_less(now);
+                return true;
+            }
             self.minimum = self.rescue;
-            self.restart(now);
+            self.restart(now, BACKOFF);
             return true;
         }
         self.strained = None;
@@ -206,7 +295,7 @@ impl Estimator {
         if !congested || !rested {
             return false;
         }
-        self.restart(now);
+        self.restart(now, BACKOFF);
         true
     }
 
@@ -259,7 +348,7 @@ impl Estimator {
             .stats()
             .packet_loss
             .is_some_and(|loss| loss > HEAVY_LOSS);
-        if lossy || self.rescued() {
+        if lossy || (self.rescued() && self.natural < CLEAN_LOSS) {
             self.inner.target_bitrate()
         } else {
             self.inner.delay_based_bitrate()

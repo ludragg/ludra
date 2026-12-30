@@ -1,7 +1,7 @@
 import { GtcrnWorkletNode, loadGtcrn } from "@sapphi-red/web-noise-suppressor";
 import gtcrnWasm from "@sapphi-red/web-noise-suppressor/gtcrn.wasm?url";
 import gtcrnWorklet from "@sapphi-red/web-noise-suppressor/gtcrnWorklet.js?url";
-import { detach, onDeviceChange } from "@/services/audio-devices";
+import { onDeviceChange, silentContext } from "@/services/audio-devices";
 import { preferences } from "@/stores/preferences.svelte";
 
 const sampleRate = 48000;
@@ -48,7 +48,7 @@ async function capture(): Promise<MediaStream> {
 }
 
 export class Microphone {
-  readonly context = new AudioContext({ sampleRate });
+  readonly context = silentContext(sampleRate);
   readonly track: MediaStreamTrack;
 
   #stream: MediaStream;
@@ -73,7 +73,6 @@ export class Microphone {
   #unwatch: () => void;
 
   private constructor(stream: MediaStream) {
-    detach(this.context);
     this.#unwatch = onDeviceChange(() => this.reopen());
     this.#stream = stream;
     this.#source = this.context.createMediaStreamSource(stream);

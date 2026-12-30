@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import CallIcon from "@/components/call-icon/call-icon.svelte";
   import CallTile from "@/components/call-tile/call-tile.svelte";
   import CameraFullscreen from "@/components/camera-fullscreen/camera-fullscreen.svelte";
@@ -29,6 +30,13 @@
   let { call, conversation }: { call: GroupCurrent | null; conversation: Conversation } = $props();
 
   const direct = $derived(conversation.kind !== ConversationKind.GROUP);
+  const joined = $derived(!!call);
+
+  $effect(() => {
+    if (joined) {
+      return untrack(() => groupCall.watchCameras());
+    }
+  });
 
   let menu = $state<{ user: User; x: number; y: number } | null>(null);
   let enlargedId = $state<string | null>(null);

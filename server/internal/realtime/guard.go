@@ -68,6 +68,10 @@ type guard struct {
 	profileReads        *limit.Limiter
 	bioChanges          *limit.Limiter
 	githubLinks         *limit.Limiter
+	steamLinks          *limit.Limiter
+	gameSearches        *limit.Limiter
+	gameWallChanges     *limit.Limiter
+	gameArt             *limit.Limiter
 	emailCodeChecks     *limit.Limiter
 }
 
@@ -122,6 +126,10 @@ func newGuard() *guard {
 		profileReads:        limit.New(120, time.Minute),
 		bioChanges:          limit.New(20, 10*time.Minute),
 		githubLinks:         limit.New(5, 10*time.Minute),
+		steamLinks:          limit.New(5, 10*time.Minute),
+		gameSearches:        limit.New(30, time.Minute),
+		gameWallChanges:     limit.New(20, 10*time.Minute),
+		gameArt:             limit.New(30, time.Minute),
 		emailCodeChecks:     limit.New(10, time.Hour),
 	}
 }

@@ -6,7 +6,7 @@ export type VoiceState = {
   viewers?: string[];
   camera?: string;
   locked?: string[];
-  seeing?: boolean;
+  seesCameras?: boolean;
 };
 
 export type VoiceMessage =
@@ -30,7 +30,8 @@ export function stateMessage(state: VoiceState): string {
     viewers: state.viewers,
     camera: state.camera ?? "",
     locked: state.locked,
-    seeing: state.seeing,
+    seeing: state.seesCameras,
+    seesCameras: state.seesCameras,
   });
 }
 
@@ -69,7 +70,7 @@ export function parseVoiceMessage(payload: string): VoiceMessage {
       viewers: ids(data?.viewers),
       locked: ids(data?.locked),
       camera: typeof data?.camera === "string" ? data.camera.slice(0, 64) : "",
-      seeing: typeof data?.seeing === "boolean" ? data.seeing : undefined,
+      seesCameras: typeof data?.seesCameras === "boolean" ? data.seesCameras : undefined,
     };
   } catch {
     return { kind: "state", muted: false, deafened: false, sharing: null };

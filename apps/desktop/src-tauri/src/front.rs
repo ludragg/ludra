@@ -1,5 +1,10 @@
 use tauri::{AppHandle, Manager, Runtime};
 
+#[tauri::command]
+pub fn show_app(app: AppHandle) {
+    show_main(&app);
+}
+
 pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
         return;

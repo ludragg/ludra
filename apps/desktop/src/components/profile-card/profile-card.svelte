@@ -4,12 +4,13 @@
   import GithubMark from "@/components/github-mark/github-mark.svelte";
   import Marquee from "@/components/marquee/marquee.svelte";
   import Status from "@/components/status/status.svelte";
+  import SteamMark from "@/components/steam-mark/steam-mark.svelte";
   import { openExternal } from "@/helpers/external";
   import { Hover } from "@/helpers/hover.svelte";
   import { t } from "@/i18n";
   import type { Presence, Profile } from "@/protocol/ludra/v1/models_pb";
   import { animationUrl, bannerUrl } from "@/services/server";
-  import type { Person } from "@/stores/profiles.svelte";
+  import { profiles, type Person } from "@/stores/profiles.svelte";
   import ProfileBadges from "./profile-badges.svelte";
 
   let {
@@ -52,6 +53,7 @@
   });
   const banner = $derived(profile?.banner ? bannerUrl(person.id, profile.banner) : null);
   const animation = $derived(profile?.animation ? animationUrl(person.id, profile.animation) : null);
+  const steam = $derived(profile?.steam);
 </script>
 
 {#snippet status()}
@@ -93,18 +95,33 @@
             {@render status()}
           </div>
         {/if}
-        {#if profile?.github}
-          <a
-            class="profile-card__github"
-            href="https://github.com/{encodeURIComponent(profile.github)}"
-            target="_blank"
-            rel="noreferrer"
-            aria-label={t("profile.github", { name: user.username })}
-            data-tooltip="github.com/{profile.github}"
-            onclick={openExternal}
-          >
-            <GithubMark />
-          </a>
+        {#if profile?.github || steam}
+          <div class="profile-card__links">
+            {#if profile?.github}
+              <a
+                class="profile-card__link profile-card__link--github"
+                href="https://github.com/{encodeURIComponent(profile.github)}"
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t("profile.github", { name: user.username })}
+                data-tooltip="github.com/{profile.github}"
+                onclick={openExternal}
+              >
+                <GithubMark />
+              </a>
+            {/if}
+            {#if steam}
+              <button
+                type="button"
+                class="profile-card__link"
+                aria-label={t("profile.openGames")}
+                data-tooltip={t("profile.openGames")}
+                onclick={() => profiles.openGames(user)}
+              >
+                <SteamMark />
+              </button>
+            {/if}
+          </div>
         {/if}
       </div>
     </div>
@@ -181,7 +198,7 @@
     padding: 66px 16px 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--spacing-unit);
   }
 
   .profile-card__content--through {
@@ -235,30 +252,47 @@
     flex: 1;
   }
 
-  .profile-card__github {
+  .profile-card__links {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .profile-card__link {
     flex: none;
     width: 30px;
     height: 30px;
+    padding: 0;
     display: grid;
     place-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--border-color);
     border-radius: 8px;
     background: var(--surface-color);
     color: var(--muted-color);
-    transition: background ease 0.1s;
+    transition:
+      background ease 0.12s,
+      opacity ease 0.12s;
   }
 
-  .profile-card__github:hover {
-    background: rgba(255, 255, 255, 0.12);
+  .profile-card__link:hover {
+    background: var(--hover-color);
   }
 
-  .profile-card__github > :global(svg) {
+  .profile-card__link:active {
+    opacity: var(--active-opacity);
+  }
+
+  .profile-card__link > :global(svg) {
     width: 17px;
     height: 17px;
+  }
+
+  .profile-card__link--github > :global(svg) {
     translate: -0.5px 0;
   }
 
-  .profile-card__heading:has(:global(form)) .profile-card__github {
+  .profile-card__heading:has(:global(form)) .profile-card__links {
     display: none;
   }
 

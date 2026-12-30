@@ -2051,6 +2051,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "windows-registry",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

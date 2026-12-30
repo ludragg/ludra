@@ -14,3 +14,10 @@ tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 webview2-com = "0.39"
 windows-core = "0.62"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
